@@ -52,3 +52,4 @@
 ./testbench/top/tb_sdtlb_tag_item.sv
 ./testbench/top/tb_sdior.sv
 ./testbench/top/tb_age_matrix.sv
+./testbench/top/tb_rr_arb.sv

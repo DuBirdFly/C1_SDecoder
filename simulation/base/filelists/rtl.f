@@ -7,6 +7,7 @@
 ./rtl/common/find_first_zero.sv
 ./rtl/common/lod.sv
 ./rtl/common/onehot0_mux.sv
+./rtl/common/rr_arb.sv
 ./rtl/common/syn_fifo.sv
 ./rtl/common/tlb_fill_pointer.sv
 
