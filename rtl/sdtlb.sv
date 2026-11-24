@@ -21,7 +21,7 @@
 // 接口约定 (由外界保证):
 //   1. 装填请求之间至少隔 1 拍: 写数据在请求拍打入后要保持到写阵列那拍结束, 否则在使能
 //      落下的那个沿上数据会变, Latch 会把下一笔的数据写进上一条;
-//   2. 装填 / 置无效的使能与写数据都由上游用 FF 给出 (见 doc/design_plan/AI 易错点.md);
+//   2. 装填 / 置无效的使能与写数据都由上游用 FF 给出
 //   3. 写使能是 "目标 one-hot" 与 "写拍有效" 合成的**一根**网络 (fill_en_vector), 不要拆成
 //      fill_en & fill_vector[i] 两根独立网络: 沿后会混出 "新目标 × 旧使能", 写到别的条目上.
 //
@@ -51,10 +51,9 @@ import sdecoder_pkg::*;
     output SDTLB_TAG_ITEM_t                     cam1_hit_tag_item,
     output SDTLB_DATA_ITEM_t                    cam1_hit_data_item,
 
-    // 装填: sdptw 在 DONE 状态给出的 Page Walk 结果, 一次填一个条目, 请求拍有效.
-    // 注意这里与 camN_req_pa 口径不同: 装填来自 sdptw, 它本来就算在 PA[47:30] 上,
-    // 所以 fill_pa_base 就保持 PA[47:30] (18 位), 不必先补齐到整条 PA 再切回来
-    input  logic                                fill_en,
+    // 装填 (valid & ready 握手)
+    input  logic                                fill_valid,
+    input  logic                                fill_ready,
     input  logic [PA_BASE_WIDTH-1:0]            fill_pa_base,
     input  logic [PA_UP_WIDTH-1:0]              fill_pa_up,
     input  logic [EID_WIDTH-1:0]                fill_eid,
@@ -70,83 +69,6 @@ import sdecoder_pkg::*;
     input  logic [PA_BASE_WIDTH-1:0]            inv_sel_pa
 );
 
-    SDTLB_TAG_ITEM_t  tag_item  [SDTLB_ENTRIES];
-    SDTLB_DATA_ITEM_t data_item [SDTLB_ENTRIES];
-
-    logic [SDTLB_ENTRIES-1:0] cam0_hit_vector;
-    logic [SDTLB_ENTRIES-1:0] cam1_hit_vector;
-    logic [SDTLB_ENTRIES-1:0] cam0_hit_vector_r;
-    logic [SDTLB_ENTRIES-1:0] cam1_hit_vector_r;
-    logic [SDTLB_ENTRIES-1:0] tag_valid_vector;   // 各条目的有效位
-    logic                     fill_en_d;          // 上一拍有装填请求 (做间隔断言用)
-
-    // ---- 装填流水 (设计方案 "装填时序"): T 拍选目标 + 打拍, T+1 拍写阵列 ----
-    logic [SDTLB_ENTRIES-1:0]   fill_vector;      // T 拍选出的目标 (组合)
-    logic [SDTLB_ENTRIES-1:0]   fill_vector_q;    // T+1 拍写阵列的目标
-    logic [SDTLB_ENTRIES-1:0]   fill_occupy;      // 选目标用的占用位图
-    logic                       fill_en_q;
-    logic                       fill_cancel_q;    // 请求拍被判作废
-    logic [SDTLB_ENTRIES-1:0]   fill_en_vector;   // 写阵列的 one-hot 使能 (含目标)
-    logic [PA_BASE_WIDTH-1:0]   fill_pa_base_q;
-    logic [PA_UP_WIDTH-1:0]     fill_pa_up_q;
-    logic [EID_WIDTH-1:0]       fill_eid_q;
-    logic [TOKEN_ID_WIDTH-1:0]  fill_token_id_q;
-    logic [TOKEN_VALUE_WIDTH-1:0] fill_token_value_q;
-    logic [S_PFN_WIDTH-1:0]     fill_s_pfn_q;
-
-    // 请求拍选出的命中 tag / data 快照, 与命中向量在同一沿寄存
-    SDTLB_TAG_ITEM_t  cam0_hit_tag_sel;
-    SDTLB_DATA_ITEM_t cam0_hit_data_sel;
-    SDTLB_TAG_ITEM_t  cam1_hit_tag_sel;
-    SDTLB_DATA_ITEM_t cam1_hit_data_sel;
-    SDTLB_TAG_ITEM_t  cam0_hit_tag_r;
-    SDTLB_DATA_ITEM_t cam0_hit_data_r;
-    SDTLB_TAG_ITEM_t  cam1_hit_tag_r;
-    SDTLB_DATA_ITEM_t cam1_hit_data_r;
-
-    // 注: 设计方案要求多命中时上报 tlb_multi_hit (响应 err 位 + 异常寄存器), 暂不实现;
-    //     多命中时命中数据未定义, 行为与原来一致.
-
-    assign cam0_hit           = |cam0_hit_vector_r;
-    assign cam0_hit_tag_item  = cam0_hit_tag_r;
-    assign cam0_hit_data_item = cam0_hit_data_r;
-    assign cam1_hit           = |cam1_hit_vector_r;
-    assign cam1_hit_tag_item  = cam1_hit_tag_r;
-    assign cam1_hit_data_item = cam1_hit_data_r;
-
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            cam0_hit_vector_r <= '0;
-            cam1_hit_vector_r <= '0;
-            cam0_hit_tag_r    <= '0;
-            cam0_hit_data_r   <= '0;
-            cam1_hit_tag_r    <= '0;
-            cam1_hit_data_r   <= '0;
-        end
-        else begin
-            cam0_hit_vector_r <= cam0_hit_vector;
-            cam1_hit_vector_r <= cam1_hit_vector;
-            cam0_hit_tag_r    <= cam0_hit_tag_sel;
-            cam0_hit_data_r   <= cam0_hit_data_sel;
-            cam1_hit_tag_r    <= cam1_hit_tag_sel;
-            cam1_hit_data_r   <= cam1_hit_data_sel;
-        end
-    end
-
-    // 请求拍的置无效是否覆盖本次装填的地址区间 (只比输入侧寄存器, 不读 Latch)
-    logic fill_inv_hit;
-
-    sdtlb_tag_item_match u_fill_inv_match (
-        .tag_pa_base (fill_pa_base),
-        .tag_pa_up   (fill_pa_up),
-        .pa          (inv_sel_pa),
-        .match       (fill_inv_hit)
-    );
-
-    // 选目标的占用位图: 当前有效位 + 本拍正在写阵列的那个条目 (它下一拍才置 Valid).
-    // 用 fill_en_q 门控: fill_vector_q 在没有装填在飞时也残留着上一次的选择, 不能算占用
-    assign fill_occupy = tag_valid_vector | (fill_en_q ? fill_vector_q : '0);
-
     // 装填目标指针: 有空闲条目时指向最低位空闲条目, TLB 满时指向轮转指针
     tlb_fill_pointer #(
         .TLB_ENTRY_NUMBER   (SDTLB_ENTRIES      )
@@ -157,48 +79,6 @@ import sdecoder_pkg::*;
         .tag_valid_vector   (fill_occupy        ),
         .fill_vector        (fill_vector        )
     );
-
-    // 写阵列拍: 置无效优先, 本次装填丢弃 (不做 "只丢冲突的" 那套细化: inv 期间不关心性能,
-    // 丢一次装填最多多一次 Page Walk; 细化还要在写拍再比一次装填地址, 不值)
-    wire fill_drop = inv_en & (inv_all | inv_sel);
-
-    // 使能和目标必须是**同一根网络**: 写成 "fill_en & fill_vector[i]" 的话两者是两根独立
-    // 更新的网络, 沿后会有一瞬间 "新目标 × 旧的使能", 把这次装填的数据写进另一个
-    // (可能本来就有效的) 条目 —— 实测会出两条一样的映射, 丢一条装填
-    assign fill_en_vector = fill_vector_q & {(SDTLB_ENTRIES){fill_en_q & ~fill_cancel_q & ~fill_drop}};
-
-    wire fill_write_en = |fill_en_vector;
-
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            fill_en_q          <= 1'b0;
-            fill_en_d          <= 1'b0;
-            fill_vector_q      <= '0;
-            fill_cancel_q      <= 1'b0;
-            fill_pa_base_q     <= '0;
-            fill_pa_up_q       <= '0;
-            fill_eid_q         <= '0;
-            fill_token_id_q    <= '0;
-            fill_token_value_q <= '0;
-            fill_s_pfn_q       <= '0;
-        end
-        else begin
-            fill_en_q          <= fill_en;
-            fill_en_d          <= fill_en;
-            fill_vector_q      <= fill_vector;
-            fill_cancel_q      <= inv_en & (inv_all | (inv_sel & fill_inv_hit));
-            // 数据只在请求拍更新: 写阵列那一拍不能让写数据变化, 否则 Latch 会在使能
-            // 还没落下的时候把新数据写进上一条
-            if (fill_en) begin
-                fill_pa_base_q     <= fill_pa_base;
-                fill_pa_up_q       <= fill_pa_up;
-                fill_eid_q         <= fill_eid;
-                fill_token_id_q    <= fill_token_id;
-                fill_token_value_q <= fill_token_value;
-                fill_s_pfn_q       <= fill_s_pfn;
-            end
-        end
-    end
 
     sdtlb_tag u_sdtlb_tag (
         .clk                (clk                ),

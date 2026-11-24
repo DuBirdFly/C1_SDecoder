@@ -108,6 +108,8 @@ flowchart LR
 
 ### SDecoder 内部结构
 
+2 路独立的输入请求进入同一个 SDTLB 做 CAM 查表: 命中时由对应的 SLMD_CALC_CAM 计算出 SLMD, 从该路的响应接口返回 (命中通路); 未命中时写入 SDMQ, 交由 SDPWU_TOP 做 Page Walk, 如果 Page Walk 得到合法的 PTE， 则由 SDMQ 回填 SDTLB, 同时经 SLMD_CALC_SDMQ 计算出 SLMD, 并从未命中队列响应接口返回 (未命中通路)
+
 ```mermaid
 flowchart LR
     TLB@{ shape: win-pane, label: "SDTLB<br/>1 份条目, 2 组输入接口" }
@@ -133,8 +135,6 @@ flowchart LR
 ```
 
 图: SDecoder 内部结构图
-
-2 路独立的输入请求进入同一个 SDTLB 做 CAM 查表: 命中时由对应的 SLMD_CALC_CAM 计算出 SLMD, 从该路的响应接口返回 (命中通路); 未命中时写入 SDMQ, 交由 SDPWU_TOP 做 Page Walk, Page Walk 得到的合法表项由 SDMQ 回填 SDTLB, 同时经 SLMD_CALC_SDMQ 计算出 SLMD, 并从未命中队列响应接口返回 (未命中通路)
 
 各模块的职责如下:
 
@@ -201,9 +201,9 @@ flowchart LR
 4. SDMQ 接收 PTE
    1. 所有 SDPWU 复用一套访存接口, 所以断言 SDMQ 一拍最多接收 1 个 PTE
    2. 接收 PTE 时 CAM 所有 SDMQ 条目, 将命中条目都标记 pte_hit, 且附带用于拼装 SLMD 的信息
-   3. 接收 PTE 时, 按 sideband 中的 SDMQ 条目号, 置起对应条目的 page_walk_finish
+   3. 接收 PTE 时, 按边带信号中记录的该 Page Walk 使用的 SDMQ 条目号, 置起对应条目的 page_walk_finish
 5. 装填 SDTLB
-   1. 如果满足装填条件 `!illegal & !pte_hit & !flushed` (见 SDMQ 一节的 "装填 SDTLB"), 则用该 PTE 装填 SDTLB; 否则不装填
+   1. 如果满足装填条件 `!illegal & !pte_hit & !flushed` (见 SDMQ 一节的 "装填 SDTLB"), 则用该 PTE 装填 SDTLB; 否则不装填 (避免重复装填 SDTLB)
 6. 响应 SLMD
    1. SLMD_CALC_SDMQ 通过 `sdmq_pop_valid` / `sdmq_pop_ready` 从 SDMQ 取走可响应的最老条目, 握手后 SDMQ 在下一拍把该条目的 valid 置为 0
    2. SLMD_CALC_SDMQ 在握手当拍拼装 SLMD, 用 FF 寄存后, 再在响应接口上完成 valid / ready 握手
@@ -336,24 +336,30 @@ flowchart TD
     SDPWU1(("SDPWU[1]"))
     SDPWUN(("SDPWU[N]"))
     SEL(["onehot 选择器"])
-    SDMQ <-->|"sdmq_pw_valid<br/>sdmq_pw_ready"| CTRL
-    CTRL <-->|"pwu_start_valid[0]<br/>pwu_start_ready[0]"| SDPWU0
-    CTRL <-->|"pwu_start_valid[1]<br/>pwu_start_ready[1]"| SDPWU1
-    CTRL <-->|"pwu_start_valid[N]<br/>pwu_start_ready[N]"| SDPWUN
-    SDPWU0 -->|"pwu_finish_valid[0]<br/>pwu_finish_sideband[0]"| SEL
-    SDPWU1 -->|"pwu_finish_valid[1]<br/>pwu_finish_sideband[1]"| SEL
-    SDPWUN -->|"pwu_finish_valid[N]<br/>pwu_finish_sideband[N]"| SEL
-    SEL -->|"pwu_finish_valid<br/>pwu_finish_sideband"| SDMQ
+    SDMQ -->|"sdmq_pw_valid &<br/>sdmq_pw_ready"| CTRL
+    CTRL -->|"pwu_start_valid[0] &<br/>pwu_start_ready[0]"| SDPWU0
+    CTRL -->|"pwu_start_valid[1] &<br/>pwu_start_ready[1]"| SDPWU1
+    CTRL -->|"pwu_start_valid[N] &<br/>pwu_start_ready[N]"| SDPWUN
+    SDPWU0 -->|"pwu_finish_valid[0] &<br/>pwu_finish_ready[0]"| SEL
+    SDPWU1 -->|"pwu_finish_valid[1] &<br/>pwu_finish_ready[1]"| SEL
+    SDPWUN -->|"pwu_finish_valid[N] &<br/>pwu_finish_ready[N]"| SEL
+    SEL -->|"pwu_finish_valid &<br/>pwu_finish_ready"| SDMQ
     classDef gray fill:#d9d9d9,stroke:#666666,color:#000000
     classDef orange fill:#fcd5b4,stroke:#c55a11,color:#000000
     class SDMQ gray
     class CTRL,SDPWU0,SDPWU1,SDPWUN,SEL orange
+    style SDPWU0 stroke-dasharray: 5 5
+    style SDPWU1 stroke-dasharray: 5 5
+    %% 边的编号按上面声明的顺序: 0=SDMQ->CTRL, 1/2=CTRL->SDPWU[0/1], 3=CTRL->SDPWU[N],
+    %%   4/5=SDPWU[0/1]->SEL, 6=SDPWU[N]->SEL, 7=SEL->SDMQ
+    linkStyle 1,2,4,5 stroke-dasharray: 5 5
 ```
 
 图: SDPWU_CTRL 与 SDPWU 的连接关系
 
+所有 SDPWU 复用一套访存接口, 所以断言 SDMQ 一拍最多接收 1 个 PTE. 所以用一个 onehot 选择器将 N 个 "SDPWU 完成 Page Walk 的输出" 合并为 1 个, 并把 `pwu_finish_ready` 按同一路选择送回去, 没被选中的 SDPWU 阻塞在 `FINISH` 状态等待握手
 
-所有 SDPWU 复用一套访存接口, 所以断言 SDMQ 一拍最多接收 1 个 PTE. 所以用一个 onehot 选择器将 N 个 SDPWU 在 Page Walk 完成的输出合并为 1 个.
+注: 由于 SDPWU 之间不可能同拍发生, 所以事实上 SDMQ 能做到无条件随时都接收 pwu_finish_valid, 即 pwu_finish_ready 置为恒 1. 为了后续拓展的便利, 这里依然保留 pwu_finish_valid 和 pwu_finish_ready 的握手形式, 且保留了状态机在 FINISH 状态在没有收到 pwu_finish_ready 时阻塞的特性
 
 ```mermaid
 flowchart LR
@@ -386,26 +392,30 @@ flowchart LR
         S_VALID("pwu_start_valid")
         S_READY("pwu_start_ready")
     end
-    F(["pwu_finish_valid<br/>pwu_finish_sideband"])
+    subgraph HS_FINISH["finish 握手"]
+        direction TB
+        F_VALID("pwu_finish_valid")
+        F_READY("pwu_finish_ready")
+    end
     HS_START <--> IDLE
-    FINISH --> F
+    FINISH <--> HS_FINISH
     WALK <--> TW(["访存接口"])
     classDef iface fill:#ffffff,stroke:#0288d1,color:#01579b
     classDef state fill:#ede9fe,stroke:#7c3aed,color:#3b0764
-    class S_VALID,S_READY,F,TW iface
+    class S_VALID,S_READY,F_VALID,F_READY,TW iface
     class IDLE,WALK,FINISH state
     style SUB fill:#faf5ff,stroke:#a78bfa
-    style HS_START fill:#e1f5fe,stroke:#0288d1,rx:12px
+    style HS_START,HS_FINISH fill:#e1f5fe,stroke:#0288d1,rx:12px
 ```
 
 图: SDPWU 的接口
 
-上图 SDPWU 内的 "IDLE, Page Walk, FINISH" 是 SDPWU 内部状态机的示意. 其中, IDLE 和 FINISH 是 SDPWU 内实际存在的状态机, Page Walk 是多级访存多个状态机的示意
+上图 SDPWU 内的 "IDLE, Page Walk, FINISH" 是 SDPWU 内部状态机的示意. 其中, IDLE 和 FINISH 是 SDPWU 内实际存在的状态机, Page Walk 是多级访存多个状态机状态的示意
 
-SDPWU 的开始采用 valid+ready 握手, 结束为单拍有效信号, 不需要握手
+SDPWU 的开始和结束都用 valid+ready 握手
 
 - pwu_start_valid 是 SDPWU 的输出, pwu_start_ready 是 SDPWU 的输入
-- pwu_finish_valid 和 pwu_finish_sideband 是 SDPWU 的输出, 均为单拍有效信号; sideband 中含 "SDMQ 条目号", "PTE 结果", 以及 "Page Walk 途中的错误信息"
+- pwu_finish_valid 是 SDPWU 的输出, pwu_finish_ready 是 SDPWU 的输入; valid 在 `FINISH` 里保持到握手完成, 握手完成前随 valid 一起给出的边带信息也保持不变 (边带信息主要包括 "本次 Page Walk 使用的 SDMQ 条目号", "PTE 结果" 以及 "Page Walk 途中的错误信息")
 
 ```mermaid
 flowchart TD
@@ -420,7 +430,7 @@ flowchart TD
     SDT_L2_RD_DATA --> SDT_L2_ITEM_CHK
     SDT_L2_ITEM_CHK -->|"illegal"| FINISH
     SDT_L2_ITEM_CHK -->|"!illegal"| FINISH
-    FINISH -->|"pwu_finish_valid"| IDLE
+    FINISH -->|"pwu_finish_valid & pwu_finish_ready"| IDLE
 ```
 
 图: SDPWU 状态机
@@ -432,9 +442,9 @@ flowchart TD
 - `SDT_L1_ITEM_CHK`: 根据一级表表项判定 `illegal` 与段式命中 (详细状态转移关系见后面的状态转移表)
 - `SDT_L2_RD_ADDR`/`SDT_L2_RD_DATA`: 访问二级表, 读二级表表项
 - `SDT_L2_ITEM_CHK`: 根据二级表表项判定 `illegal` 与页式命中 (详细状态转移关系见后面的状态转移表)
-- `FINISH`: Page Walk 结束, 单拍拉高 `pwu_finish_valid` 并附带 `pwu_finish_sideband`; 随后回到 `IDLE`
+- `FINISH`: Page Walk 结束, 拉高 `pwu_finish_valid` 并给出本次 Page Walk 的边带信息, 等 `pwu_finish_ready` 握手完成后回 `IDLE`
 
-`illegal` 是 PTE 结果的统一非法标志, 下表描述了可能出现的非法情况, 这些情况都会作为独立的 sideband 信号在 Page Walk 完成时一并输出
+`illegal` 是 PTE 结果的统一非法标志, 下表描述了可能出现的非法情况, 这些情况都会通过 Page Walk 完成时的边带信息一并输出
 
 表: PTE illegal 说明表
 
@@ -448,7 +458,7 @@ flowchart TD
 
 注: 目前 `SDT_L1_ITEM_CHK` 判断 `pw_pte_malformed` 的情况是段的 1GB 上界超出一级表表项的 32GB 区间, 即 `SEG_BASE + SEG_LEN > 31`
 
-注: `SDT_L2_ITEM_CHK` 不判断 PTE 是否存在字段取值非法的情况 (`pw_pte_malformed`)
+注: SDT_L2_ITEM_CHK 目前不判断 PTE 是否存在字段取值非法 (即 `pw_pte_malformed`) 的情况, 因为目前只要 SDT_L2 的 PTE 的 valid 不是 0, 其他 PTE 字段无论软件怎么填都没事
 
 表: `SDT_L1_ITEM_CHK` 状态转移表
 
@@ -623,7 +633,7 @@ SDMQ 与 SLMD_CALC_SDMQ 握手当拍, SLMD_CALC_SDMQ 用 SDMQ 送出的条目组
 
 发起指 SDMQ 与 SDPWU_CTRL 之间的 `sdmq_pw_valid` / `sdmq_pw_ready` 握手: SDMQ 用 Age Selector 从候选条目里选出最老的一个, 由 SDPWU_CTRL 仲裁一个空闲的 SDPWU 后发起 Page Walk
 
-SDMQ 与 SDPWU_CTRL 握手当拍, SDMQ 送出选中的条目; 握手完成后 SDMQ 在下一拍把该条目的 `page_walk_start` 置为 1, 并把该条目的条目号一并交给 SDPWU_CTRL (由 SDPWU_CTRL 转交给 SDPWU, Page Walk 结束时再随 `pwu_finish_sideband` 带回)
+SDMQ 与 SDPWU_CTRL 握手当拍, SDMQ 送出选中的条目, 且握手当拍 SDMQ 把该 SDMQ 条目的 `page_walk_start` 字段置为 1 (下一拍生效); SDMQ 在 `sdmq_pw_valid` 时的边带信息包括了 SDMQ 的条目号, Page Walk 完成时需要将该 SDMQ 条目号也作为 `sdpwu_finish_valid` 的一个边带信息传回 SDMQ
 
 注: `sdmq_pw_valid` 拉高后到握手完成前, SDMQ 选中的条目不能变化; 没有空闲 SDPWU 时 SDPWU_CTRL 不拉高 `sdmq_pw_ready`, SDMQ 保持当前候选
 
@@ -633,17 +643,19 @@ SDMQ 与 SDPWU_CTRL 握手当拍, SDMQ 送出选中的条目; 握手完成后 SD
 
 SDMQ 收到 `pwu_finish_valid` 后:
 
-1. 用 `pwu_finish_sideband` 中的 SDMQ 条目号找到发起本次 Page Walk 的条目, 置起它的 `page_walk_finish`
+1. 用边带信息中的 SDMQ 条目号找到发起本次 Page Walk 的条目, 置起它的 `page_walk_finish`
 2. 如果 PTE 合法: 用 PTE 覆盖的映射范围与 SDMQ 中剩余条目做 CAM 比较, 命中的条目标记 `pte_hit`, 并写入拼装 SLMD 需要的数据 (`pte_hit_pa_base` / `pte_hit_eid` / `pte_hit_token_id` / `pte_hit_token_value` / `pte_hit_s_pfn`); 发起本次 Page Walk 的条目自身也必然命中
-3. 如果 PTE 非法: 不标记 `pte_hit`, 把 `pwu_finish_sideband` 中的错误位写进发起条目的 `page_walk_err`
+3. 如果 PTE 非法: 不标记 `pte_hit`, 把边带信息中的错误位写进发起条目的 `page_walk_err`
 
 注: 一次 Page Walk 得到的 PTE 可以服务多个 SDMQ 条目, 一次 Page Walk 可能把多个 SDMQ 条目标记为 `pte_hit`
 
+注: 这里不清 SDMQ 的 `page_walk_start` 字段, 它只在条目被重新装填 (`valid` 0→1) 时由 "装填条目" 一并清 0, 详见 "条目内容" 的字段说明
+
 #### 装填 SDTLB
 
-SDMQ 收到 `pwu_finish_valid` 的当拍, 如果本次 PTE 合法, 则可以用这次 Page Walk 的结果装填 SDTLB
+SDMQ 收到 `pwu_finish_valid` 的当拍就进行装填判断: 满足下面的装填条件就当拍给 SDTLB 发 `fill_en`, 不满足就不装填
 
-发起本次 Page Walk 的条目由 `pwu_finish_sideband` 里的 SDMQ 条目号确定; 从发起 Page Walk 到本次 Page Walk 结束, 该条目各字段的取值如下
+发起本次 Page Walk 的条目由 pwu_finish_valid 边带信息里的 SDMQ 条目号确定; 从发起 Page Walk 到本次 Page Walk 结束, 该条目各字段的取值如下
 
 表: Page Walk 完成的当拍发起条目的字段取值
 
@@ -658,7 +670,7 @@ SDMQ 收到 `pwu_finish_valid` 的当拍, 如果本次 PTE 合法, 则可以用�
 
 装填 SDTLB 条件:
 
-- 本次 PTE 合法, 没有 `illegal`
+- 本次 PTE 合法
 - `pte_hit = 0`
 - `flushed = 0`
 
@@ -671,17 +683,22 @@ SDMQ 收到 `pwu_finish_valid` 的当拍, 如果本次 PTE 合法, 则可以用�
 | 0 | 0 | 用本次 PTE 装填 | 正常 SLMD |
 | 1 | 0 | 不装填 (已被别的 PTE 覆盖并装填过) | 正常 SLMD, 用先写入的 `pte_hit_*` 拼装 |
 | 0 | 1 | 不装填 | `sdmq_rsp_flushed` |
-| 1 | 1 | 不装填 | `sdmq_rsp_flushed` (优先级 `pte_hit` > `flushed`) |
+| 1 | 1 | 不装填 | `sdmq_rsp_flushed` (优先级 `flushed` > `pte_hit`) |
 
-注: [TODO] pte_hit = 1, flushed = 1, 这种情况下, 该条目的响应的优先级需要被评审 !!!
 
 注: `pte_hit = 1` 时不装填是为了避免重复装填: 同一个 PA 范围可能被多次 Page Walk 覆盖 (例如 2 个 Miss 请求的 PA 落在同一个段内, 但各自发起了一次 Page Walk), 先完成的那次已经装填过 SDTLB, 后完成的那次不再装填
 
-注: `flushed = 1` 时不装填是因为置无效的语义是把这个范围的旧映射清掉, 而本次 Page Walk 可能早于置无效就读到了 PTE, 此时装填会把软件刚清掉的旧映射又写回 SDTLB; 需要该映射的后续请求重新发起一次 Page Walk
+注: 装填判据用的 `pte_hit` 是判定时刻之前的值, 不含本拍新标记的结果 (因为 pte_hit 是 FF, 所以判定拍也就是 Page Walk 的完成拍进行 `always_ff pte_hit <= 1`, 但下一拍 `pte_hit` 才更新, 这符合设计初衷)
 
-注: 装填判据用的 `pte_hit` 是判定时刻之前的值, 不含本拍新标记的结果
+注: 装填的具体内容见 SDTLB 的 "装填条目" 章节
 
-注: 装填的具体内容见 SDTLB 一节的 "装填条目 (SDTLB)"
+**关于 flush 操作的高优先级说明**
+
+- 假设 Page Walk 的结果把所有 SDMQ 条目都置为 pte_hit, 但因为 SLMD 响应接口一次只能响应一个数据, 所以需要多拍才能把 SDMQ 的条目删完, 在这几拍恰好发生了 flush 操作, 则会出现 pte_hit 和 flushed 均为 1 的情况
+- 因为flushed的语意是把这个范围的旧映射清掉, 极端情况软件发起flush全部SDTLB的操作, 但很久之后才布表完成, 此时如果 SDTLB 还残留了旧的映射关系, 则 CAM 请求则会命中旧的映射关系, 依然乐观认为 SDTLB 的值和 Memory 中的 Page Table 是一致的, 这就会导致错误的结果
+- 诚然 flush 无脑高优先级显得简单粗暴, 因为确实可能发生把不该刷的 SDMQ 条目给刷了, 但这么做代价有限, 无非之后 CAM 请求又得去做一下 Page Walk 罢了
+
+**警告: SDecoder_IS 类的 flush 刷新有问题, 因为压根不能判断 SDMQ 里命中的是段还是页, 如果命中是段, 就很可能把旧的段信息写到 SDTLB 里 !!! 建议无论 SDecoder_IS 还是 SDecoder_IA, SDMQ 里标记为 flushed 的条目都不回填到 SDTLB 里, 至于对外输出的 flushed 标志与响应, 则还需要再讨论.**
 
 ### SDTLB
 
@@ -715,9 +732,9 @@ flowchart LR
 | 写入 | 只允许硬件装填 |
 | 清除 | 由刷新接口置无效 |
 
-注: SDTLB 条目除 `Valid` 用 FF 外, 其余字段都用 Latch. Latch 被同拍读写时行为未知, 因此装填与查表不能同拍进行: 装填在请求拍之后的一拍才写入 Latch (见 "装填时序"). 写阵列那一拍由 SDecoder 顶层反压请求接口的 ready 信号, 保证上游不在该拍发起查表请求 (即 `camN_req_valid` 与写阵列拍不同拍). `inv_sel` 的匹配同样要读 Latch, 所以写阵列那一拍若发生置无效, **置无效优先, 本次装填丢弃** (不写 Latch), 这样所有条目的 Latch 在比较时都是稳定的. SDTLB 内部用排他断言作为违例哨兵
+注: SDTLB 条目除 Valid 用 FF 外, 其余字段都用 Latch. Latch 被同拍读写时行为未知, 因此装填与查表不能同拍进行: 装填当拍写入 Latch, 该拍由 Sdecoder 顶层拉低所有请求端 ready 信号, 反压所有查表请求.
 
-注: 装填是 2 拍流水, 与置无效的仲裁按流水窗口判断: 流水期间针对该装填地址的置无效会让本次装填作废 (`Valid` 不被置起), 详见 "装填条目" 一节
+注: 装填是 3 拍流水 (T+0 选装填条目号, T+1 写 SDTLB_TAG, T+2 写 SDTLB_DATA), 与置无效的仲裁按流水窗口判断: 流水期间针对该装填地址的置无效会让本次装填作废 (`Valid` 不被置起), 详见 "装填条目" 一节
 
 注: 虽然 Page Table 是 "一级表段式代换 (范围 1GB 到 32GB), 二级表页式代换 (固定 1GB)", 但是 SDTLB 段式和页式统一按 "段" 处理, 把 1GB 页看作长度为 1 的段, 页和段都用 `PA_Base` / `PA_Up` 的范围表示, 不设额外的粒度位
 
@@ -773,47 +790,76 @@ SDTLB 只允许硬件回填, 软件不可写入
 
 只有无异常的 PTE 才会回填 SDTLB
 
-##### 装填时序 (2 拍流水)
+##### 装填时序
 
-装填请求 `fill_en` 仍然是 1 拍, 写阵列推迟 1 拍:
+3 拍流水装填: 1 拍计算装填指针, 1 拍写 SDTLB_TAG, 1 拍写 SDTLB_DATA
 
 表: 装填流水
 
 | 拍 | 阶段 | 动作 |
 | --- | --- | --- |
-| T | 选目标 | `tlb_fill_pointer` 按当拍 `Valid` 位图选出目标 one-hot, 与 `fill_en` 及装填数据一起寄存 |
-| T+1 | 写阵列 | 用寄存后的 one-hot 目标写 Latch / 置 `Valid` |
+| T+0 | 选目标 | `tlb_fill_pointer` 按当拍 `Valid` 位图选出目标 one-hot; 与 `fill_en` 合成**一根** one-hot 使能 `fill_en_vector`, 装填数据在 T+0 的沿载入 `fill_*_q` |
+| T+1 | 写 TAG | `icg` 把 `fill_en_vector` 打到 T+1 的高电平半拍, 用 `fill_*_q` 写 Tag 字段 (`PA_Base` / `PA_Up`); 并在 T+1 的沿置 `Valid` |
+| T+2 | 写 DATA | `fill_en_vector` 再打一拍后经 `icg` 在 T+2 的高电平半拍有效, 用 `fill_*_r` (T+1 的沿从 `fill_*_q` 载入) 写 Data 字段 (`EID` / `TokenID` / `TokenValue` / `S_PFN`) |
 
-- 请求拍 T 的装填在 T+1 写入, T+2 起才能被查表命中 (从请求到可命中共 2 拍);
-- 写阵列那一拍 (T+1) 不能查表, SDecoder 顶层按同一条流水算出该拍并反压 `camN_req_valid`;
-- 写阵列那一拍可以和置无效同拍, 但**置无效优先, 本次装填一律丢弃**: 一来刷新期间不关心性能, 丢一次装填最多多一次 Page Walk; 二来这样写阵列拍就不用再比一次装填地址, 硬件更省; 三来 `inv_sel` 的匹配要读条目的 Latch, 同拍写 Latch 会让那个条目的匹配不可靠, 不写最干净. 条目层保留 "置无效优先于装填", 但只是只是作为 `if-else` 的兜底
-- 写使能与写数据都来自寄存器 (T 拍打入), 而且**写使能和写目标必须是同一根网络** (即先合成 one-hot 使能再送进阵列, 不要让阵列自己拿 `fill_en` 和 `fill_vector` 相与): 两个独立更新的网络沿后会有一瞬间 "新目标 × 旧使能", 把这次装填的数据写进另一个 (可能本来就有效的) 条目, 实测会出现两条相同映射并丢一条装填; 目标选择挪到前面一级, 也让 "找最低位空闲条目" 的优先级编码只通向寄存器, 而不是 128 个 Latch 使能;
-- 装填请求之间**至少隔 1 拍** (不能连续两拍各发一笔): 写数据在请求拍打入后必须保持到写阵列拍结束, 否则在写使能落下的那个沿上数据会变, Latch 会把下一笔的数据写进上一条; 代价是装填吞吐减半, 但装填只在 Page Walk 之后发生, 可以接受 (见 [AI 易错点](AI%20易错点.md) 的 "Latch 的写使能要和写数据同源");
-- 选目标读的位图是 `Valid | 本拍正在写入的目标`: 上一笔装填在这一拍写阵列, `Valid` 要下一拍才置起, 不把它算作占用的话, 连续两拍装填会选中同一个条目 (后一笔覆盖前一笔, 丢一次装填);
-- 已知偏差: 选目标读的是 T 拍的 `Valid`, 所以 T 拍同一拍发生的置无效对这次选目标不可见 —— 和置无效同拍发出的那笔装填不会用上刚空出来的条目, 下一笔才会.
+T+0 的装填在 T+1 写 TAG / T+2 写 DATA; T+2 起就能被查表命中 —— 命中后的 DATA 读在 T+3, 那时 DATA 已经写完.
 
-装填与置无效的仲裁 (置无效优先):
+为什么 TAG 和 DATA 要分拍, 而且 TAG 在前:
 
-- 请求拍 T 发生覆盖本装填地址 (`PA_Base` 到 `PA_Up` 的区间) 的 `inv_sel`, 或被 `inv_all` 覆盖, 本次装填**作废** (不写阵列, 不置 `Valid`). 否则 T 拍刚清掉旧映射, T+1 又把它写回去, 就 "复活" 了, 而且在写完之后、失效之前还能被查到;
-- 写阵列拍 T+1 发生任意置无效 (`inv_en & (inv_all | inv_sel)`), 本次装填**丢弃** —— 置无效优先;
-- 其余情况: 装填正常写入, 置无效按正常流程清掉匹配的条目.
+- CAM 查表是 2 拍: T+0 比 TAG 得到 `hit_vector`, T+1 拍用 `hit_vector` 选 DATA;
+- 如果 TAG 和 DATA 同拍写 (都在 T+1), 那么 T+0 发出、正在 T+1 读 DATA 的那笔请求, 读到的是正在被写的新 DATA, 而它比中的是旧 TAG —— 旧 TAG 配新 DATA, 响应就错了;
+- 拆成 "T+1 只写 TAG, T+2 只写 DATA" 后: T+0 的请求在 T+1 读 DATA 时 DATA 还没被写 (读到旧值, 和它比中的旧 TAG 自洽); T+1 的请求被反压; T+2 的请求只比 TAG, 它的 DATA 读在 T+3, 那时 DATA 已经写完;
+- 顺序不能反过来 (先 DATA 后 TAG): 那样 T+0 的请求会在 T+1 读到新 DATA, 却比的是旧 TAG, 一样错.
 
-装填指针 (在 T 的选目标级工作):
+`Valid` 在 T+1 (写 TAG 那拍) 的沿置起, 不等 T+2: T+2 起条目已经能被查表命中, 而它的 DATA 读在 T+3, 那时 DATA 已经写完; 反过来若把 `Valid` 拖到 T+2 才置, T+2 那拍查表会 "假不命中" (映射其实在装) 而重新去 Page Walk.
+
+两级寄存器, 背靠背装填也不需要间隔约束:
+
+- `fill_*_q`: T+0 的沿载入, 给 T+1 的 TAG 写用;
+- `fill_*_r`: T+1 的沿从 `fill_*_q` 载入, 给 T+2 的 DATA 写用; 只有 DATA 侧的字段需要它 (`EID` 11 + `TokenID` 11 + `TokenValue` 10 + `S_PFN` 23 = 55 bit);
+- 使能同样分两级: `fill_en_vector` 是 T+0 组合出来的 one-hot (给 TAG 用), 打一拍后给 DATA 用, 和数据的两级严格同拍;
+- 因为是两套寄存器, 背靠背装填不会互相踩 —— T+2 那拍可以同时 "写上一笔的 DATA" 和 "写这一笔的 TAG" (`fill_*_r` 和 `fill_*_q` 各走各的), 所以装填请求之间**不需要间隔约束**;
+- 使能和写目标必须是**同一根** one-hot 网络 (先合成 one-hot 再送进阵列, 不要让阵列自己拿 `fill_en` 和 `fill_vector` 相与): 两个独立更新的网络沿后会有一瞬间 "新目标 × 旧使能", 把这次装填的数据写进另一个 (可能本来就有效的) 条目, 实测会出现两条相同映射并丢一条装填.
+
+Latch 的写窗口收窄到半拍 (经 `icg`):
+
+- 条目的 Latch 使能不直接接整拍使能, 而是经 `icg` ([icg.sv](rtl/common/icg.sv): 低电平半拍采样使能 + 与门) 变成 "高电平半拍" 有效的信号;
+- TAG 的窗口在 T+1 的高电平半拍, DATA 的窗口在 T+2 的高电平半拍, 关断沿都在下一个数据跳变前半个周期, 所以数据提前到也不会写进上一条;
+- 若直接用整拍使能驱动 Latch, 关断沿正好撞上数据跳变, 会把下一笔的数据写进上一条 (见 [Latch 易错点](Latch%20易错点.md) 的 "连续背靠背装填 Latch").
+
+选目标读的位图是 `Valid | T+1 正在写入的条目`: T+0 这一拍目标还没置 `Valid`, 不把它算作占用的话, 连续两拍装填会选中同一个条目 (后一笔覆盖前一笔, 丢一次装填). 用 `fill_en_vector` 做这一项即可 (一个 OR、零额外 FF).
+
+已知偏差: 选目标读的是 T+0 的 `Valid`, 所以 T+0 同一拍发生的置无效对这次选目标不可见 —— 和置无效同拍发出的那笔装填不会用上刚空出来的条目, 下一笔才会.
+
+反压与置无效仲裁 (置无效优先, 按 T+0 / T+1 / T+2):
+
+表: 各拍的约束
+
+| 拍 | 能不能查表 | 要不要反压 `camN_req_valid` | 置无效仲裁 |
+| --- | --- | --- | --- |
+| T+0 | 能 | 不反压 | 请求拍的 `inv_sel` 覆盖本次装填地址 (或被 `inv_all` 覆盖) 时, 本次装填**作废** (不写阵列) |
+| T+1 | **不能** (两个 CAM 端口都压) | 要 | 任意置无效 (`inv_en` 配上 `inv_all` 或 `inv_sel`) 都让本次装填**丢弃** |
+| T+2 | 能 | 不反压 | 不用仲裁 |
+
+- T+1 那拍两个端口都要压: 一是 TAG 的 Latch 正在被写, 拿它比较结果不可靠; 二是这拍进来的请求要到 T+2 才读 DATA, 而 T+2 正在写 DATA;
+- T+2 不用压: 这拍进来的请求只比 TAG (TAG 已稳定), 它的 DATA 读在 T+3, 那时 DATA 已经写完;
+- 仲裁只在 T+1: `inv_sel` 的匹配读的是 tag 侧 Latch, 只有 T+1 在写它; T+2 只是写 DATA, 不影响匹配, 那拍的 `inv_sel` 就是一次普通失效. 条目层仍保留 "置无效优先于装填" 作 `if-else` 兜底;
+- T+0 作废的理由: T+0 刚清掉旧映射, T+1 又把它写回去就 "复活" 了, 而且在写完之后、失效之前还能被查到.
+
+其余情况: 装填正常写入, 置无效按正常流程清掉匹配的条目.
+
+##### 装填指针
 
 1. 当 SDTLB 有空闲条目时, 则优先装填数据到 SDTLB 的空闲条目中; 若有多条空闲条目, 则优先装填最低位的空闲条目
 2. 当 SDTLB 没有空闲条目时, 将装填数据填入到**伪随机**选择的 SDTLB 条目中, SDTLB 不设多级结构, 被淘汰的条目将被完全丢弃, 如果后续存在条目需要用到这条条目, 则只能通过 Page Walk 重新装填
 
-注: 空闲集合以选目标那一拍 (T) 的 `Valid` 为准, 并且要把该拍正在写入的条目算作占用 (否则连续装填会选中同一个条目); 选目标那一拍发生的置无效要下一拍才对空闲集合可见.
+注: 空闲集合以选目标那一拍 (T+0) 的 `Valid` 为准, 并且要把 T+1 正在写 TAG 的那个条目 (`fill_en_vector`) 算作占用 —— 它在 T+0 这一拍还没置 `Valid`, 不排除的话连续两笔会选中同一个条目 (后一笔覆盖前一笔, 丢一次装填); 选目标那一拍发生的置无效要下一拍才对空闲集合可见.
 
-注: 正常态下 SDTLB 里不会出现两条覆盖同一地址的有效条目 —— 同一个 PA 只会发一次装填请求, 且软件改页表前先失效. 因此 `inv_sel` 最多命中一个条目 (`a_inv_sel_onehot0` 断言). 多命中属于异常态, 由 `tlb_multi_hit` 上报 (暂未实现).
+注: 正常态下 SDTLB 里不会出现两条覆盖同一地址的有效条目 —— 同一个 PA 只会发一次装填请求, 且软件改页表前先失效. 因此 `inv_sel` 最多命中一个条目 (`a_inv_sel_onehot0` 断言). 多命中属于异常状态, 由 `tlb_multi_hit` 上报 (暂未实现).
 
-##### 伪随机指针
-
-早期开发阶段先用 "轮转 $onehot() 指针" 代替
+注: 早期开发阶段先用 "轮转 $onehot() 指针" 代替
 
 ## 接口信号
-
-*缺典型时序图 (待 RTL 定稿后回填): 用 wavedrom_render 生成, 不贴在 markdown 正文里, 生成 svg 转 visio-vsdx 后粘贴到 word 里*
 
 ### 请求接口 (CAM)
 
@@ -966,7 +1012,7 @@ SDTLB 只允许硬件回填, 软件不可写入
 | 7 | `SDecoder_SDT_L1_AccessCnt` | SDTLB Level 1 Access Count, 一级表访问计数寄存器 |
 | 8 | `SDecoder_SDT_L2_AccessCnt` | SDTLB Level 2 Access Count, 二级表访问计数寄存器 |
 
-#### 寄存器
+#### 寄存器描述
 
 ##### SDecoder_IA
 
@@ -1001,3 +1047,11 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 | SDT_L1_BASE[47:4] | 44 | 4 | RW | 0 | 0 | 1 |
 
 <!-- 其他之后写 -->
+
+## 未完成项
+
+1. 缺接口信号典型时序图 (待 RTL 定稿后回填): 用 wavedrom_render 生成, 不贴在 markdown 正文里, 生成 svg 转 visio-vsdx 后粘贴到 word 里
+2. 缺校验位章节: "ECC 校验" 或 "奇偶校验", 待讨论
+3. 缺预取机制: 待讨论
+4. 寄存器描述不完备, 目前只描述了关键功能寄存器, 其他的寄存器可能变动, 先不写在详细设计方案
+5. SDTLB 的装填时序需要随代码的完善而补充
