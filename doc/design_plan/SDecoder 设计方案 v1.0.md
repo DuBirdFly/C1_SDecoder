@@ -798,9 +798,9 @@ SDTLB 只允许硬件回填, 软件不可写入
 
 | 拍 | 阶段 | 动作 |
 | --- | --- | --- |
-| T+0 | 选目标 | `tlb_fill_pointer` 按当拍 `Valid` 位图选出目标 one-hot; 与 `fill_en` 合成**一根** one-hot 使能 `fill_en_vector`, 装填数据在 T+0 的沿载入 `fill_*_q` |
-| T+1 | 写 TAG | `icg` 把 `fill_en_vector` 打到 T+1 的高电平半拍, 用 `fill_*_q` 写 Tag 字段 (`PA_Base` / `PA_Up`); 并在 T+1 的沿置 `Valid` |
-| T+2 | 写 DATA | `fill_en_vector` 再打一拍后经 `icg` 在 T+2 的高电平半拍有效, 用 `fill_*_r` (T+1 的沿从 `fill_*_q` 载入) 写 Data 字段 (`EID` / `TokenID` / `TokenValue` / `S_PFN`) |
+| T+0 | 选目标 | `tlb_fill_pointer` 按当拍 `Valid` 位图选出目标 one-hot; 与 `fill_en` 合成**一根** one-hot 使能 `fill_en_vector`, 装填数据在 T+0 的沿载入 `fill_*_r1` (T+1 有效) |
+| T+1 | 写 TAG | `icg` 把 `fill_en_vector` 打到 T+1 的高电平半拍, 用 `fill_*_r1` 写 Tag 字段 (`PA_Base` / `PA_Up`); 并在 T+1 的沿置 `Valid` |
+| T+2 | 写 DATA | `fill_en_vector` 再打一拍后经 `icg` 在 T+2 的高电平半拍有效, 用 `fill_*_r2` (T+1 的沿从 `fill_*_r1` 载入, T+2 有效) 写 Data 字段 (`EID` / `TokenID` / `TokenValue` / `S_PFN`) |
 
 T+0 的装填在 T+1 写 TAG / T+2 写 DATA; T+2 起就能被查表命中 —— 命中后的 DATA 读在 T+3, 那时 DATA 已经写完.
 
@@ -815,10 +815,10 @@ T+0 的装填在 T+1 写 TAG / T+2 写 DATA; T+2 起就能被查表命中 ——
 
 两级寄存器, 背靠背装填也不需要间隔约束:
 
-- `fill_*_q`: T+0 的沿载入, 给 T+1 的 TAG 写用;
-- `fill_*_r`: T+1 的沿从 `fill_*_q` 载入, 给 T+2 的 DATA 写用; 只有 DATA 侧的字段需要它 (`EID` 11 + `TokenID` 11 + `TokenValue` 10 + `S_PFN` 23 = 55 bit);
+- `fill_*_r1`: T+0 的沿载入 (T+1 有效), 给写 TAG 用;
+- `fill_*_r2`: T+1 的沿从 `fill_*_r1` 载入 (T+2 有效), 给写 DATA 用; 只有 DATA 侧的字段需要它 (`EID` 11 + `TokenID` 11 + `TokenValue` 10 + `S_PFN` 23 = 55 bit);
 - 使能同样分两级: `fill_en_vector` 是 T+0 组合出来的 one-hot (给 TAG 用), 打一拍后给 DATA 用, 和数据的两级严格同拍;
-- 因为是两套寄存器, 背靠背装填不会互相踩 —— T+2 那拍可以同时 "写上一笔的 DATA" 和 "写这一笔的 TAG" (`fill_*_r` 和 `fill_*_q` 各走各的), 所以装填请求之间**不需要间隔约束**;
+- 因为是两套寄存器, 背靠背装填不会互相踩 —— T+2 那拍可以同时 "写上一笔的 DATA" 和 "写这一笔的 TAG" (`fill_*_r2` 和 `fill_*_r1` 各走各的), 所以装填请求之间**不需要间隔约束**;
 - 使能和写目标必须是**同一根** one-hot 网络 (先合成 one-hot 再送进阵列, 不要让阵列自己拿 `fill_en` 和 `fill_vector` 相与): 两个独立更新的网络沿后会有一瞬间 "新目标 × 旧使能", 把这次装填的数据写进另一个 (可能本来就有效的) 条目, 实测会出现两条相同映射并丢一条装填.
 
 Latch 的写窗口收窄到半拍 (经 `icg`):

@@ -69,15 +69,65 @@ import sdecoder_pkg::*;
     input  logic [PA_BASE_WIDTH-1:0]            inv_sel_pa
 );
 
+    logic [SDTLB_ENTRIES-1:0]       fill_en_vector;
+
+    logic [SDTLB_ENTRIES-1:0]       fill_en_vector_r1;
+    logic [PA_BASE_WIDTH-1:0]       fill_pa_base_r1;
+    logic [PA_UP_WIDTH-1:0]         fill_pa_up_r1;
+    logic [EID_WIDTH-1:0]           fill_eid_r1;
+    logic [TOKEN_ID_WIDTH-1:0]      fill_token_id_r1;
+    logic [TOKEN_VALUE_WIDTH-1:0]   fill_token_value_r1;
+    logic [S_PFN_WIDTH-1:0]         fill_s_pfn_r1;
+
+    logic [EID_WIDTH-1:0]           fill_eid_r2;
+    logic [TOKEN_ID_WIDTH-1:0]      fill_token_id_r2;
+    logic [TOKEN_VALUE_WIDTH-1:0]   fill_token_value_r2;
+    logic [S_PFN_WIDTH-1:0]         fill_s_pfn_r2;
+
+    logic [SDTLB_ENTRIES-1:0] occupy_vector;
+
+    assign occupy_vector = tag_valid_vector | fill_en_vector_r1;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            fill_en_vector_r1   <= '0;
+            fill_pa_base_r1     <= '0;
+            fill_pa_up_r1       <= '0;
+            fill_eid_r1         <= '0;
+            fill_token_id_r1    <= '0;
+            fill_token_value_r1 <= '0;
+            fill_s_pfn_r1       <= '0;
+
+            fill_eid_r2         <= '0;
+            fill_token_id_r2    <= '0;
+            fill_token_value_r2 <= '0;
+            fill_s_pfn_r2       <= '0;
+        end
+        else begin
+            fill_en_vector_r1   <= fill_en_vector;
+            fill_pa_base_r1     <= fill_pa_base;
+            fill_pa_up_r1       <= fill_pa_up;
+            fill_eid_r1         <= fill_eid;
+            fill_token_id_r1    <= fill_token_id;
+            fill_token_value_r1 <= fill_token_value;
+            fill_s_pfn_r1       <= fill_s_pfn;
+
+            fill_eid_r2         <= fill_eid_r1;
+            fill_token_id_r2    <= fill_token_id_r1;
+            fill_token_value_r2 <= fill_token_value_r1;
+            fill_s_pfn_r2       <= fill_s_pfn_r1;
+        end
+    end
+
     // 装填目标指针: 有空闲条目时指向最低位空闲条目, TLB 满时指向轮转指针
     tlb_fill_pointer #(
         .TLB_ENTRY_NUMBER   (SDTLB_ENTRIES      )
     ) u_tlb_fill_pointer (
         .clk                (clk                ),
         .rst_n              (rst_n              ),
+        .occupy_vector      (occupy_vector      ),
         .fill_en            (fill_en            ),
-        .tag_valid_vector   (fill_occupy        ),
-        .fill_vector        (fill_vector        )
+        .fill_en_vector     (fill_en_vector     )
     );
 
     sdtlb_tag u_sdtlb_tag (
@@ -93,8 +143,8 @@ import sdecoder_pkg::*;
         .cam1_hit_vector    (cam1_hit_vector    ),
 
         .fill_en_vector     (fill_en_vector     ),
-        .fill_pa_base       (fill_pa_base_q     ),
-        .fill_pa_up         (fill_pa_up_q       ),
+        .fill_pa_base       (fill_pa_base_r1    ),
+        .fill_pa_up         (fill_pa_up_r1      ),
 
         .inv_en             (inv_en             ),
         .inv_all            (inv_all            ),
@@ -106,11 +156,11 @@ import sdecoder_pkg::*;
     );
 
     sdtlb_data u_sdtlb_data (
-        .fill_en_vector     (fill_en_vector     ),
-        .fill_eid           (fill_eid_q         ),
-        .fill_token_id      (fill_token_id_q    ),
-        .fill_token_value   (fill_token_value_q ),
-        .fill_s_pfn         (fill_s_pfn_q       ),
+        .fill_en_vector     (fill_en_vector_r1  ),
+        .fill_eid           (fill_eid_r2        ),
+        .fill_token_id      (fill_token_id_r2   ),
+        .fill_token_value   (fill_token_value_r2),
+        .fill_s_pfn         (fill_s_pfn_r2      ),
 
         .data_item          (data_item          )
     );
@@ -154,7 +204,7 @@ import sdecoder_pkg::*;
 
 `ifdef ASSERT_ON
     // 装填目标必须严格 one-hot (否则这次装填会漏填 / 多填条目)
-    `assert_clk(a_fill_onehot0, (fill_en |-> $onehot(fill_vector)))
+    `assert_clk(a_fill_onehot0, (fill_en |-> $onehot(fill_en_vector)))
 
     // 写阵列拍的目标同样必须严格 one-hot
     `assert_clk(a_fill_write_onehot0, (fill_write_en |-> $onehot(fill_vector_q)))
