@@ -42,7 +42,10 @@ import sdecoder_pkg::*;
     output logic                        cam1_hit,
 
     // 装填写入
+    //   fill_en     : 整拍有效, 用来置 Valid (FF 在沿上采样, 不能用半拍的信号)
+    //   fill_en_icg : 经 icg 收窄到高电平半拍, 只用来写 Tag 字段的 Latch
     input  logic                        fill_en,
+    input  logic                        fill_en_icg,
     input  logic [PA_BASE_WIDTH-1:0]    fill_pa_base,
     input  logic [PA_UP_WIDTH-1:0]      fill_pa_up,
 
@@ -98,8 +101,10 @@ import sdecoder_pkg::*;
         end
     end
 
+    // 写窗口是 fill_en_icg 的高电平半拍: 关断沿在下一个数据跳变前半个周期,
+    // 所以背靠背装填时也不会把下一笔的数据写进这一条
     always_latch begin
-        if (fill_en) begin
+        if (fill_en_icg) begin
             tag_item.pa_base <= fill_pa_base;
             tag_item.pa_up   <= fill_pa_up;
         end

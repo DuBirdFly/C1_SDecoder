@@ -5,6 +5,7 @@
 ./rtl/common/decoder_bin2onehot.sv
 ./rtl/common/encoder_onehot2bin.sv
 ./rtl/common/find_first_zero.sv
+./rtl/common/icg.sv
 ./rtl/common/lod.sv
 ./rtl/common/onehot0_mux.sv
 ./rtl/common/rr_arb.sv
