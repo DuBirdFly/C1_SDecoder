@@ -2,11 +2,21 @@
 `include "sdecoder_pkg.svh"
 `default_nettype none
 
+// 装填的波形示意
+//   - "X" 表示不关心
+//   - "?" 表示输出不可信
+//   - 数字表示 bus 的不同取值 (4/5 就是前后两笔装填写进去的值)
+//
 // clk              __/‾‾\__/‾‾\__/‾‾\__/‾‾\__/‾‾\__/‾‾\__
 // fill_en          __/‾‾‾‾‾\___________/‾‾‾‾‾\___________
 // fill_en_icg      ________/‾‾\______________/‾‾\________
 // tag_valid(ff)    ________/‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
-// tag_item(latch)  3.......???4..............???5........
+// tag_item(latch)  X.......???4..............???5........
+// camN_req_match   X.......???????___________???????_____
+//
+// 注: camN_req_match "?" 长度大概率大于 1 拍, 其中包括半拍 latch 写入
+//     以及半拍的 CAM 组合逻辑比较. 所以需要断言 fill_en_icg 所在的整拍
+//     都不允许进行 camN_req_en 查表 (因为此时 camN_req_match 不可信)
 
 module sdtlb_tag_item
 import sdecoder_pkg::*;
@@ -91,8 +101,11 @@ import sdecoder_pkg::*;
     assign cam1_hit = cam1_req_en && tag_valid && cam1_req_match;
 
 `ifdef ASSERT_ON
-    // fill_pa_base 是 PA[47:30], 所以它的低 5 位就是段下界 PA[34:30]
+    // 装填的时候, fill_pa_up 必须大于等于 fill_pa_base (否则就是非法的装填请求)
     `assert_clk(a_fill_pa_range_valid, ((fill_en == 1'b0) || (fill_pa_up >= fill_pa_base[PA_UP_WIDTH-1:0])))
+
+    // 装填有效的下一拍, 不允许任何查表请求 (camN_req_en), 因为时序无法满足半拍完成 CAM 查表
+    `assert_clk(a_fill_next_cam_exclusive, (fill_en |=> !(cam0_req_en || cam1_req_en)))
 
     wire inv_match_for_assert = tag_valid & inv_en & inv_sel & inv_sel_match;
 `endif
