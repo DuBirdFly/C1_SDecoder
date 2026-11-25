@@ -759,13 +759,11 @@ flowchart LR
 
 命中条件:
 
-1. `Valid = 1`
+1. `Valid == 1`
 2. `PA[47:35] == PA_Base[47:35]`
 3. `PA_Base[34:30] <= PA[34:30] <= PA_Up`
 
 128 个 Tag 并行比较, 得到 onehot0 的 `hit_vector`; 正常情况下最多命中一个 SDTLB 条目, 多命中时数据未定义 
-
-注: 目前考虑响应带上 "多命中异常" 标志, 并登记异常寄存器
 
 SDTLB 的 Tag 类使用组合逻辑进行 CAM 寻找命中条目; `hit_vector` 打 1 拍后再用; 请求拍 T 时刻的命中结果固定在 T+1 时刻有效; SDTLB 的 Data 类字段用 `hit_vector` 选出命中的条目后输出
 
