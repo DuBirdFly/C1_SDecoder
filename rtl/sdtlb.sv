@@ -39,22 +39,21 @@ import sdecoder_pkg::*;
     input  logic [PA_BASE_WIDTH-1:0]            inv_sel_pa
 );
 
-    logic [SDTLB_ENTRIES-1:0]       fill_en_vector;
+    logic [SDTLB_ENTRIES-1:0]     fill_en_vector;
 
-    logic [SDTLB_ENTRIES-1:0]       fill_en_vector_r1;
-    logic [PA_BASE_WIDTH-1:0]       fill_pa_base_r1;
-    logic [PA_UP_WIDTH-1:0]         fill_pa_up_r1;
-    logic [EID_WIDTH-1:0]           fill_eid_r1;
-    logic [TOKEN_ID_WIDTH-1:0]      fill_token_id_r1;
-    logic [TOKEN_VALUE_WIDTH-1:0]   fill_token_value_r1;
-    logic [S_PFN_WIDTH-1:0]         fill_s_pfn_r1;
+    logic [SDTLB_ENTRIES-1:0]     fill_en_vector_r1;
+    logic [PA_BASE_WIDTH-1:0]     fill_pa_base_r1;
+    logic [PA_UP_WIDTH-1:0]       fill_pa_up_r1;
+    logic [EID_WIDTH-1:0]         fill_eid_r1;
+    logic [TOKEN_ID_WIDTH-1:0]    fill_token_id_r1;
+    logic [TOKEN_VALUE_WIDTH-1:0] fill_token_value_r1;
+    logic [S_PFN_WIDTH-1:0]       fill_s_pfn_r1;
 
-    logic [EID_WIDTH-1:0]           fill_eid_r2;
-    logic [TOKEN_ID_WIDTH-1:0]      fill_token_id_r2;
-    logic [TOKEN_VALUE_WIDTH-1:0]   fill_token_value_r2;
-    logic [S_PFN_WIDTH-1:0]         fill_s_pfn_r2;
-
-    logic [SDTLB_ENTRIES-1:0] occupy_vector;
+    logic [SDTLB_ENTRIES-1:0]     fill_en_vector_r2;
+    logic [EID_WIDTH-1:0]         fill_eid_r2;
+    logic [TOKEN_ID_WIDTH-1:0]    fill_token_id_r2;
+    logic [TOKEN_VALUE_WIDTH-1:0] fill_token_value_r2;
+    logic [S_PFN_WIDTH-1:0]       fill_s_pfn_r2;
 
     assign occupy_vector = tag_valid_vector | fill_en_vector_r1;
 
@@ -68,6 +67,7 @@ import sdecoder_pkg::*;
             fill_token_value_r1 <= '0;
             fill_s_pfn_r1       <= '0;
 
+            fill_en_vector_r2   <= '0;
             fill_eid_r2         <= '0;
             fill_token_id_r2    <= '0;
             fill_token_value_r2 <= '0;
@@ -82,6 +82,7 @@ import sdecoder_pkg::*;
             fill_token_value_r1 <= fill_token_value;
             fill_s_pfn_r1       <= fill_s_pfn;
 
+            fill_en_vector_r2   <= fill_en_vector_r1;
             fill_eid_r2         <= fill_eid_r1;
             fill_token_id_r2    <= fill_token_id_r1;
             fill_token_value_r2 <= fill_token_value_r1;
@@ -112,7 +113,7 @@ import sdecoder_pkg::*;
         .cam1_req_pa        (cam1_req_pa        ),
         .cam1_hit_vector    (cam1_hit_vector    ),
 
-        .fill_en_vector     (fill_en_vector     ),
+        .fill_en_vector     (fill_en_vector_r1  ),
         .fill_pa_base       (fill_pa_base_r1    ),
         .fill_pa_up         (fill_pa_up_r1      ),
 
@@ -126,8 +127,11 @@ import sdecoder_pkg::*;
     );
 
     sdtlb_data u_sdtlb_data (
-        .fill_en_vector     (fill_en_vector_r1  ),
-        .fill_eid           (fill_eid_r2        ),
+        .clk                (clk                ),
+        .rst_n              (rst_n              ),
+
+        .fill_en_vector     (fill_en_vector_r2  ),   // T+2 进 icg -> T+3 开窗
+        .fill_eid           (fill_eid_r2        ),   // 数组内部再打一拍, T+3 有效
         .fill_token_id      (fill_token_id_r2   ),
         .fill_token_value   (fill_token_value_r2),
         .fill_s_pfn         (fill_s_pfn_r2      ),
@@ -176,19 +180,19 @@ import sdecoder_pkg::*;
     // 装填目标必须严格 one-hot (否则这次装填会漏填 / 多填条目)
     `assert_clk(a_fill_onehot0, (fill_en |-> $onehot(fill_en_vector)))
 
-    // 送进 DATA 阵列的使能同样必须严格 one-hot (TAG 阵列收的是组合的 fill_en_vector,
-    // 由上面那条 a_fill_onehot0 覆盖; DATA 阵列收的是打了一拍的 _r1)
-    `assert_clk(a_fill_write_onehot0, ((|fill_en_vector_r1) |-> $onehot(fill_en_vector_r1)))
+    // 两个阵列在 icg 之前收到的整拍使能同样必须严格 one-hot (组合那一份由上面的 a_fill_onehot0 管)
+    `assert_clk(a_fill_tag_en_onehot0,  ((|fill_en_vector_r1) |-> $onehot(fill_en_vector_r1)))
+    `assert_clk(a_fill_data_en_onehot0, ((|fill_en_vector_r2) |-> $onehot(fill_en_vector_r2)))
 
-    // 外界约定: 写 Latch 的窗口所在的那一整拍 (T+1, 即 |fill_en_vector_r1 为 1 的拍) 不能查表.
+    // 外界约定: 写 TAG 的窗口所在的那一整拍 (T+2, 即 |fill_en_vector_r2 为 1 的拍) 不能查表.
     // 那拍 tag 正在被改, CAM 组合比较的结果不可信; 条目层也有同一件事的断言 (a_fill_next_cam_exclusive)
-    `assert_clk(a_cam0_req_fill_exclusive, (!(cam0_req_en && (|fill_en_vector_r1))))
-    `assert_clk(a_cam1_req_fill_exclusive, (!(cam1_req_en && (|fill_en_vector_r1))))
+    `assert_clk(a_cam0_req_fill_exclusive, (!(cam0_req_en && (|fill_en_vector_r2))))
+    `assert_clk(a_cam1_req_fill_exclusive, (!(cam1_req_en && (|fill_en_vector_r2))))
 
-    // [TODO] 5.3.1 (写 Latch 窗口那拍有 inv 就丢这次装填) 的哨兵先关掉: 现在 icg 的 E 上
+    // [TODO] 5.3.1 (写 TAG 窗口那拍有 inv 就丢这次装填) 的哨兵先关掉: 现在 icg 的 E 上
     //        还没串 ~inv_any, 直接开会每拍报. 等把 "inv_en & (inv_all | inv_sel)" 门控加到
     //        阵列的 icg 输入之后, 再把这条打开
-    // `assert_clk(a_fill_wr_no_inv, ((|fill_en_vector_r1) |-> !(inv_en && (inv_all || inv_sel))))
+    // `assert_clk(a_fill_wr_no_inv, ((|fill_en_vector_r2) |-> !(inv_en && (inv_all || inv_sel))))
 
     // [TODO] 多命中哨兵等命中的打拍通路补回来再开: 现在本文件还没有 camN_hit_vector_r
     // 两条有效条目覆盖同一个 PA 时响应数据未定义 (设计方案要求上报 tlb_multi_hit, 暂未实现)

@@ -18,8 +18,6 @@ import sdecoder_pkg::*;
     input  logic [PA_WIDTH-1:0]                 cam1_req_pa,
     output logic [SDTLB_ENTRIES-1:0]            cam1_hit_vector,
 
-    // 装填写入: 已经门控好的 one-hot 写使能 (每条一位, 由 tlb_fill_pointer 的出口给出).
-    // 它在本拍是整拍有效: 一路直接给条目置 Valid, 一路经 icg 收窄到下一拍的高电平半拍再去写 Latch
     input  logic [SDTLB_ENTRIES-1:0]            fill_en_vector,
     input  logic [PA_BASE_WIDTH-1:0]            fill_pa_base,
     input  logic [PA_UP_WIDTH-1:0]              fill_pa_up,
@@ -36,14 +34,25 @@ import sdecoder_pkg::*;
     output logic [SDTLB_ENTRIES-1:0]            tag_valid_vector
 );
 
-    // icg 的 Q: 比 fill_en_vector 晚一拍, 只在高电平半拍有效
     logic [SDTLB_ENTRIES-1:0] fill_en_vector_icg;
+
+    logic [PA_BASE_WIDTH-1:0] fill_pa_base_r;
+    logic [PA_UP_WIDTH-1:0]   fill_pa_up_r;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            fill_pa_base_r <= '0;
+            fill_pa_up_r   <= '0;
+        end
+        else begin
+            fill_pa_base_r <= fill_pa_base;
+            fill_pa_up_r   <= fill_pa_up;
+        end
+    end
 
     genvar genvar_i;
     generate
         for (genvar_i = 0; genvar_i < SDTLB_ENTRIES; genvar_i++) begin : gen_tag_item
-            // 把使能收窄到高电平半拍再给 Latch, 这样写窗口关断沿离下一笔数据跳变还有半个周期,
-            // 背靠背装填也不会把下一笔的数据写进上一条 (见 doc/design_plan/Latch 易错点.md)
             icg u_icg (
                 .CP             (clk                             ),
                 .E              (fill_en_vector[genvar_i]        ),
@@ -62,10 +71,10 @@ import sdecoder_pkg::*;
                 .cam1_req_pa      (cam1_req_pa),
                 .cam1_hit         (cam1_hit_vector[genvar_i]),
 
-                .fill_en          (fill_en_vector[genvar_i]),       // 置 Valid (整拍)
-                .fill_en_icg      (fill_en_vector_icg[genvar_i]),   // 写 Latch (半拍)
-                .fill_pa_base     (fill_pa_base),
-                .fill_pa_up       (fill_pa_up),
+                .fill_en          (fill_en_vector[genvar_i]),
+                .fill_en_icg      (fill_en_vector_icg[genvar_i]),
+                .fill_pa_base     (fill_pa_base_r),
+                .fill_pa_up       (fill_pa_up_r),
 
                 .inv_en           (inv_en),
                 .inv_all          (inv_all),

@@ -1,0 +1,67 @@
+{
+    "head": {
+        "text": "sdtlb_fill (装填时序)"
+        // "tock": 0,
+        // "every": 1
+    },
+    "signal": [
+        {
+            "name": "clk",
+            "wave": "hlhlhlhlhlhl",
+            "period": 1
+        },
+        {
+            "name": "fill_en",
+            "wave": "0.1.0......."
+        },
+        {},
+        {
+            "name": "fill_en_vector",
+            "wave": "0.1.0......."
+        },
+        {
+            "name": "fill_en_vector_r1",
+            "wave": "0...1.0.....",
+            "node": ".....a......"
+        },
+        {
+            "name": "fill_en_vector_r2",
+            "wave": "0.....1.0...",
+            "node": ".......b...."
+        },
+        {},
+        {
+            "name": "tlb_tag_valid (ff)",
+            "wave": "0.....1.0...",
+            "node": ".......e...."
+        },
+        {
+            "name": "tlb_tag_fill_en_icg",
+            "wave": "0.....10....",
+            "node": "......c....."
+        },
+        {
+            "name": "tlb_tag_item (latch)",
+            "wave": "3.....x4...."
+        },
+        {},
+        {
+            "name": "tlb_data_fill_en_icg",
+            "wave": "0.......10..",
+            "node": "........d..."
+        },
+        {
+            "name": "tlb_data_item (latch)",
+            "wave": "3.......x4.."
+        },
+    ],
+    "edge": [
+        "a-~>c",
+        "b-~>d",
+        "a-~>e"
+    ],
+    "config": {
+        "hscale": 1,
+        "skin": "narrow"
+    }
+}
