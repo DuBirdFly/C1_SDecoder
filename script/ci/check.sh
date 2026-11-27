@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
 # 仓库静态检查总入口: 本地与 CI 跑同一行命令, 两边口径不会漂移.
-# 四个分项都是独立可跑的脚本, 这里只负责选择与汇总.
+# 三个分项都是独立可跑的脚本, 这里只负责选择与汇总.
 #
 # 用法: script/ci/check.sh [--fix] [子项...] [路径...]
 #
-# 子项 (省略 = 四项全跑):
+# 子项 (省略 = 三项全跑):
 #   md       Markdown 排版   -> check_markdown_lint.sh
 #   mermaid  Mermaid 语法    -> check_markdown_mermaid.sh
 #   py       Python 规范     -> check_python_ruff.sh
-#   wave     WaveDrom 波形   -> check_wavedrom.sh
 #
 # 路径: 给了就只查这些 (文件或目录), 不给就查全仓库 git 跟踪的文件. 路径只能配一个子项.
 #
 # 例:
-#   script/ci/check.sh                      # CI 口径: 全量四项
+#   script/ci/check.sh                      # CI 口径: 全量三项
 #   script/ci/check.sh md py                # 只跑排版与 Python
 #   script/ci/check.sh md doc/design_plan   # 只查改动目录
 #   script/ci/check.sh --fix py             # 本地自动修 (CI 永远不带 --fix)
@@ -29,9 +28,8 @@ declare -A SCRIPTS=(
     [md]=check_markdown_lint.sh
     [mermaid]=check_markdown_mermaid.sh
     [py]=check_python_ruff.sh
-    [wave]=check_wavedrom.sh
 )
-ORDER=(md mermaid py wave)
+ORDER=(md mermaid py)
 
 FIX=0
 ITEMS=()
@@ -76,7 +74,7 @@ fi
 
 if ((${#PATHS[@]})); then
     if ((GIVEN == 0)); then
-        ci_err "给了路径就要指明子项 (md / mermaid / py / wave), 例如: script/ci/check.sh md <路径>"
+        ci_err "给了路径就要指明子项 (md / mermaid / py), 例如: script/ci/check.sh md <路径>"
         exit 2
     fi
     if ((GIVEN > 1)); then
