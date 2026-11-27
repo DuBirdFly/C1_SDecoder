@@ -73,12 +73,8 @@ module tb_sdtlb_cam;
     logic [REQ_ID_WIDTH-1:0]    cam1_miss_id;
 
     logic                       fill_en;
-    logic [PA_BASE_WIDTH-1:0]   fill_pa_base;
-    logic [PA_UP_WIDTH-1:0]     fill_pa_up;
-    logic [EID_WIDTH-1:0]       fill_eid;
-    logic [TOKEN_ID_WIDTH-1:0]  fill_token_id;
-    logic [TOKEN_VALUE_WIDTH-1:0] fill_token_value;
-    logic [S_PFN_WIDTH-1:0]     fill_s_pfn;
+    SDTLB_TAG_ITEM_t            fill_tag_item;
+    SDTLB_DATA_ITEM_t           fill_data_item;
 
     logic                       inv_en;
     logic                       inv_all;
@@ -131,12 +127,8 @@ module tb_sdtlb_cam;
         .cam1_miss_id   (cam1_miss_id   ),
 
         .fill_en            (fill_en            ),
-        .fill_pa_base       (fill_pa_base       ),
-        .fill_pa_up         (fill_pa_up         ),
-        .fill_eid           (fill_eid           ),
-        .fill_token_id      (fill_token_id      ),
-        .fill_token_value   (fill_token_value   ),
-        .fill_s_pfn         (fill_s_pfn         ),
+        .fill_tag_item      (fill_tag_item      ),
+        .fill_data_item     (fill_data_item     ),
 
         .inv_en             (inv_en             ),
         .inv_all            (inv_all            ),
@@ -263,12 +255,8 @@ module tb_sdtlb_cam;
         cam1_req_pa = '0;
         cam1_req_id = '0;
         fill_en     = 1'b0;
-        fill_pa_base = '0;
-        fill_pa_up   = '0;
-        fill_eid     = '0;
-        fill_token_id    = '0;
-        fill_token_value = '0;
-        fill_s_pfn   = '0;
+        fill_tag_item  = '0;
+        fill_data_item = '0;
         inv_en      = 1'b0;
         inv_all     = 1'b0;
         inv_sel     = 1'b0;
@@ -284,12 +272,8 @@ module tb_sdtlb_cam;
         $display("装填一个段: PA[47:35]=0x100, PA[34:30]=%0d..%0d", SEG_BASE, SEG_END);
         @(posedge clk);
         fill_en      <= 1'b1;
-        fill_pa_base <= FILL_PA_BASE;
-        fill_pa_up   <= FILL_PA_UP;
-        fill_eid     <= FILL_EID;
-        fill_token_id    <= FILL_TOKEN_ID;
-        fill_token_value <= FILL_TOKEN_VALUE;
-        fill_s_pfn   <= FILL_S_PFN;
+        fill_tag_item  <= EXP_TAG;
+        fill_data_item <= EXP_DATA;
         @(posedge clk);
         fill_en <= 1'b0;
         // 装填请求拍是 T+0, T+2 写 TAG (那拍禁止查表), T+3 写 DATA 且起就能查表

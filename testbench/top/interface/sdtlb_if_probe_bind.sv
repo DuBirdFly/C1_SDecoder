@@ -19,12 +19,12 @@ bind sdtlb sdtlb_if_probe u_sdtlb_if_probe_bind (
     .cam1_hit_data_item (cam1_hit_data_item),
 
     .fill_en            (fill_en),
-    .fill_pa_base       (fill_pa_base),
-    .fill_pa_up         (fill_pa_up),
-    .fill_eid           (fill_eid),
-    .fill_token_id      (fill_token_id),
-    .fill_token_value   (fill_token_value),
-    .fill_s_pfn         (fill_s_pfn),
+    .fill_pa_base       (fill_tag_item.pa_base),
+    .fill_pa_up         (fill_tag_item.pa_up),
+    .fill_eid           (fill_data_item.eid),
+    .fill_token_id      (fill_data_item.token_id),
+    .fill_token_value   (fill_data_item.token_value),
+    .fill_s_pfn         (fill_data_item.s_pfn),
 
     .inv_en             (inv_en),
     .inv_all            (inv_all),

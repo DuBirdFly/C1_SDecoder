@@ -35,12 +35,8 @@ import sdecoder_pkg::*;
     output logic [REQ_ID_WIDTH-1:0]             cam1_miss_id,
 
     input  logic                                fill_en,
-    input  logic [PA_BASE_WIDTH-1:0]            fill_pa_base,
-    input  logic [PA_UP_WIDTH-1:0]              fill_pa_up,
-    input  logic [EID_WIDTH-1:0]                fill_eid,
-    input  logic [TOKEN_ID_WIDTH-1:0]           fill_token_id,
-    input  logic [TOKEN_VALUE_WIDTH-1:0]        fill_token_value,
-    input  logic [S_PFN_WIDTH-1:0]              fill_s_pfn,
+    input  SDTLB_TAG_ITEM_t                     fill_tag_item,
+    input  SDTLB_DATA_ITEM_t                    fill_data_item,
 
     input  logic                                inv_en,
     input  logic                                inv_all,
@@ -58,14 +54,14 @@ import sdecoder_pkg::*;
     logic                         cam0_req_en_st1;
     logic [PA_WIDTH-1:0]          cam0_req_pa_st1;
     logic [REQ_ID_WIDTH-1:0]      cam0_req_id_st1;
-    SDTLB_TAG_ITEM_t              cam0_hit_tag_sel_st1;
+    SDTLB_TAG_ITEM_t              cam0_hit_tag_st1;
     logic [SDTLB_ENTRIES-1:0]     cam0_hit_vector_st2;
     logic                         cam0_hit_st2;
     logic                         cam0_req_en_st2;
     logic [PA_WIDTH-1:0]          cam0_req_pa_st2;
     logic [REQ_ID_WIDTH-1:0]      cam0_req_id_st2;
     SDTLB_TAG_ITEM_t              cam0_hit_tag_st2;
-    SDTLB_DATA_ITEM_t             cam0_hit_data_sel_st2;
+    SDTLB_DATA_ITEM_t             cam0_hit_data_st2;
     logic                         cam0_hit_st3;
     logic                         cam0_req_en_st3;
     logic [PA_WIDTH-1:0]          cam0_req_pa_st3;
@@ -81,14 +77,14 @@ import sdecoder_pkg::*;
     logic                         cam1_req_en_st1;
     logic [PA_WIDTH-1:0]          cam1_req_pa_st1;
     logic [REQ_ID_WIDTH-1:0]      cam1_req_id_st1;
-    SDTLB_TAG_ITEM_t              cam1_hit_tag_sel_st1;
+    SDTLB_TAG_ITEM_t              cam1_hit_tag_st1;
     logic [SDTLB_ENTRIES-1:0]     cam1_hit_vector_st2;
     logic                         cam1_hit_st2;
     logic                         cam1_req_en_st2;
     logic [PA_WIDTH-1:0]          cam1_req_pa_st2;
     logic [REQ_ID_WIDTH-1:0]      cam1_req_id_st2;
     SDTLB_TAG_ITEM_t              cam1_hit_tag_st2;
-    SDTLB_DATA_ITEM_t             cam1_hit_data_sel_st2;
+    SDTLB_DATA_ITEM_t             cam1_hit_data_st2;
     logic                         cam1_hit_st3;
     logic                         cam1_req_en_st3;
     logic [PA_WIDTH-1:0]          cam1_req_pa_st3;
@@ -100,54 +96,30 @@ import sdecoder_pkg::*;
     logic [SDTLB_ENTRIES-1:0]     occupy_vector;
 
     logic [SDTLB_ENTRIES-1:0]     fill_en_vector_st0;
-
     logic [SDTLB_ENTRIES-1:0]     fill_en_vector_st1;
-    logic [PA_BASE_WIDTH-1:0]     fill_pa_base_st1;
-    logic [PA_UP_WIDTH-1:0]       fill_pa_up_st1;
-    logic [EID_WIDTH-1:0]         fill_eid_st1;
-    logic [TOKEN_ID_WIDTH-1:0]    fill_token_id_st1;
-    logic [TOKEN_VALUE_WIDTH-1:0] fill_token_value_st1;
-    logic [S_PFN_WIDTH-1:0]       fill_s_pfn_st1;
-
     logic [SDTLB_ENTRIES-1:0]     fill_en_vector_st2;
-    logic [EID_WIDTH-1:0]         fill_eid_st2;
-    logic [TOKEN_ID_WIDTH-1:0]    fill_token_id_st2;
-    logic [TOKEN_VALUE_WIDTH-1:0] fill_token_value_st2;
-    logic [S_PFN_WIDTH-1:0]       fill_s_pfn_st2;
+
+    SDTLB_TAG_ITEM_t              fill_tag_item_st1;
+    SDTLB_DATA_ITEM_t             fill_data_item_st1;
+    SDTLB_DATA_ITEM_t             fill_data_item_st2;
 
     assign occupy_vector = tag_valid_vector | fill_en_vector_st1;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             fill_en_vector_st1   <= '0;
-            fill_pa_base_st1     <= '0;
-            fill_pa_up_st1       <= '0;
-            fill_eid_st1         <= '0;
-            fill_token_id_st1    <= '0;
-            fill_token_value_st1 <= '0;
-            fill_s_pfn_st1       <= '0;
-
             fill_en_vector_st2   <= '0;
-            fill_eid_st2         <= '0;
-            fill_token_id_st2    <= '0;
-            fill_token_value_st2 <= '0;
-            fill_s_pfn_st2       <= '0;
         end
         else begin
             fill_en_vector_st1   <= fill_en_vector_st0;
-            fill_pa_base_st1     <= fill_pa_base;
-            fill_pa_up_st1       <= fill_pa_up;
-            fill_eid_st1         <= fill_eid;
-            fill_token_id_st1    <= fill_token_id;
-            fill_token_value_st1 <= fill_token_value;
-            fill_s_pfn_st1       <= fill_s_pfn;
-
             fill_en_vector_st2   <= fill_en_vector_st1;
-            fill_eid_st2         <= fill_eid_st1;
-            fill_token_id_st2    <= fill_token_id_st1;
-            fill_token_value_st2 <= fill_token_value_st1;
-            fill_s_pfn_st2       <= fill_s_pfn_st1;
         end
+    end
+
+    always_ff @(posedge clk) begin
+        fill_tag_item_st1  <= fill_tag_item;
+        fill_data_item_st1 <= fill_data_item;
+        fill_data_item_st2 <= fill_data_item_st1;
     end
 
     // 装填目标指针: 有空闲条目时指向最低位空闲条目, TLB 满时指向轮转指针
@@ -173,9 +145,9 @@ import sdecoder_pkg::*;
         .cam1_req_pa        (cam1_req_pa        ),
         .cam1_hit_vector    (cam1_hit_vector    ),
 
-        .fill_en_vector     (fill_en_vector_st1  ),
-        .fill_pa_base       (fill_pa_base_st1    ),
-        .fill_pa_up         (fill_pa_up_st1      ),
+        .fill_en_vector     (fill_en_vector_st1                 ),
+        .fill_pa_base       (fill_tag_item_st1.pa_base          ),
+        .fill_pa_up         (fill_tag_item_st1.pa_up            ),
 
         .inv_en             (inv_en             ),
         .inv_all            (inv_all            ),
@@ -190,17 +162,15 @@ import sdecoder_pkg::*;
         .clk                (clk                ),
         .rst_n              (rst_n              ),
 
-        .fill_en_vector     (fill_en_vector_st2  ),   // T+2 进 icg -> T+3 开窗
-        .fill_eid           (fill_eid_st2        ),   // 数组内部再打一拍, T+3 有效
-        .fill_token_id      (fill_token_id_st2   ),
-        .fill_token_value   (fill_token_value_st2),
-        .fill_s_pfn         (fill_s_pfn_st2      ),
+        .fill_en_vector     (fill_en_vector_st2                 ),
+        .fill_eid           (fill_data_item_st2.eid             ),
+        .fill_token_id      (fill_data_item_st2.token_id        ),
+        .fill_token_value   (fill_data_item_st2.token_value     ),
+        .fill_s_pfn         (fill_data_item_st2.s_pfn           ),
 
         .data_item          (data_item          )
     );
 
-    // ---- 查表流水 (见 wavedrom sdtlb_cam_req) ----
-    // st0: 组合比较得到命中向量与 hit
     assign cam0_hit_st0 = |cam0_hit_vector;
     assign cam1_hit_st0 = |cam1_hit_vector;
 
@@ -211,7 +181,7 @@ import sdecoder_pkg::*;
     ) u_onehot0_mux_tag0 (
         .sel    (cam0_hit_vector_st1),
         .din    (tag_item),
-        .dout   (cam0_hit_tag_sel_st1)
+        .dout   (cam0_hit_tag_st1)
     );
 
     onehot0_mux #(
@@ -220,7 +190,7 @@ import sdecoder_pkg::*;
     ) u_onehot0_mux_tag1 (
         .sel    (cam1_hit_vector_st1),
         .din    (tag_item),
-        .dout   (cam1_hit_tag_sel_st1)
+        .dout   (cam1_hit_tag_st1)
     );
 
     // st2: 用再打一拍后的命中向量选 DATA
@@ -230,7 +200,7 @@ import sdecoder_pkg::*;
     ) u_onehot0_mux_data0 (
         .sel    (cam0_hit_vector_st2),
         .din    (data_item),
-        .dout   (cam0_hit_data_sel_st2)
+        .dout   (cam0_hit_data_st2)
     );
 
     onehot0_mux #(
@@ -239,7 +209,7 @@ import sdecoder_pkg::*;
     ) u_onehot0_mux_data1 (
         .sel    (cam1_hit_vector_st2),
         .din    (data_item),
-        .dout   (cam1_hit_data_sel_st2)
+        .dout   (cam1_hit_data_st2)
     );
 
     assign cam0_hit_st2 = |cam0_hit_vector_st2;
@@ -304,12 +274,12 @@ import sdecoder_pkg::*;
             cam1_req_id_st1     <= cam1_req_id;
 
             cam0_hit_vector_st2 <= cam0_hit_vector_st1;
-            cam0_hit_tag_st2    <= cam0_hit_tag_sel_st1;
+            cam0_hit_tag_st2    <= cam0_hit_tag_st1;
             cam0_req_en_st2     <= cam0_req_en_st1;
             cam0_req_pa_st2     <= cam0_req_pa_st1;
             cam0_req_id_st2     <= cam0_req_id_st1;
             cam1_hit_vector_st2 <= cam1_hit_vector_st1;
-            cam1_hit_tag_st2    <= cam1_hit_tag_sel_st1;
+            cam1_hit_tag_st2    <= cam1_hit_tag_st1;
             cam1_req_en_st2     <= cam1_req_en_st1;
             cam1_req_pa_st2     <= cam1_req_pa_st1;
             cam1_req_id_st2     <= cam1_req_id_st1;
@@ -319,13 +289,13 @@ import sdecoder_pkg::*;
             cam0_req_pa_st3     <= cam0_req_pa_st2;
             cam0_req_id_st3     <= cam0_req_id_st2;
             cam0_hit_tag_st3    <= cam0_hit_tag_st2;
-            cam0_hit_data_st3   <= cam0_hit_data_sel_st2;
+            cam0_hit_data_st3   <= cam0_hit_data_st2;
             cam1_hit_st3        <= cam1_hit_st2;
             cam1_req_en_st3     <= cam1_req_en_st2;
             cam1_req_pa_st3     <= cam1_req_pa_st2;
             cam1_req_id_st3     <= cam1_req_id_st2;
             cam1_hit_tag_st3    <= cam1_hit_tag_st2;
-            cam1_hit_data_st3   <= cam1_hit_data_sel_st2;
+            cam1_hit_data_st3   <= cam1_hit_data_st2;
         end
     end
 
@@ -364,10 +334,10 @@ import sdecoder_pkg::*;
 
     // SDecoder 只处理 Mem 空间 (PA[47] = 1 是 IO 空间): 查表 / 装填 / 置无效地址的 PA[47] 都必须为 0.
     // 口径: camN_req_pa 是整条 PA[47:0] (bit[PA_WIDTH-1] 就是 PA[47]),
-    //       fill_pa_base 是 PA[47:30] (bit[PA_BASE_WIDTH-1] 才是 PA[47])
+    //       fill_tag_item.pa_base 是 PA[47:30] (bit[PA_BASE_WIDTH-1] 才是 PA[47])
     `assert_clk(a_cam0_pa47_zero, (cam0_req_en |-> !cam0_req_pa[PA_WIDTH-1]))
     `assert_clk(a_cam1_pa47_zero, (cam1_req_en |-> !cam1_req_pa[PA_WIDTH-1]))
-    `assert_clk(a_fill_pa47_zero, (fill_en |-> !fill_pa_base[PA_BASE_WIDTH-1]))
+    `assert_clk(a_fill_pa47_zero, (fill_en |-> !fill_tag_item.pa_base[PA_BASE_WIDTH-1]))
     `assert_clk(a_inv_sel_pa47_zero,  ((inv_en && inv_sel) |-> !inv_sel_pa[PA_BASE_WIDTH-1]))
 
     // 同一次软件刷新只允许一种方式: inv_en 当拍 inv_all 与 inv_sel 不能同时为 1
