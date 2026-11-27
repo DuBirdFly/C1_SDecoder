@@ -765,7 +765,7 @@ flowchart LR
 
 128 个 Tag 并行比较, 得到 onehot0 的 `hit_vector`; 正常情况下最多命中一个 SDTLB 条目, 多命中时数据未定义 
 
-查表是 3 拍流水 (时序见 [sdtlb_req_cam.json5](wavedrom_render/sdtlb/sdtlb_req_cam.json5)):
+查表是 3 拍流水 (时序见 [sdtlb_cam_req.json5](wavedrom_render/sdtlb/sdtlb_cam_req.json5)):
 
 表: 查表流水
 

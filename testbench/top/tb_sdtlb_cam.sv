@@ -4,7 +4,7 @@
 
 // sdtlb 查表流水 + 未命中请求的单元自检 (不使用 UVM)
 //
-// 时序口径见 doc/design_plan/wavedrom_render/sdtlb/sdtlb_req_cam.json5:
+// 时序口径见 doc/design_plan/wavedrom_render/sdtlb/sdtlb_cam_req.json5:
 //   st0 (请求拍): 组合比较得到命中向量
 //   st1         : 命中向量打拍, 组合选 Tag, 组合出未命中请求
 //   st2         : 命中向量再打一拍, 组合出 hit, 组合选 DATA
@@ -212,12 +212,12 @@ module tb_sdtlb_cam;
             en_v = (i_hit >= 0) && (i_hit < NSTIM) ? stim_en[i_hit] : 1'b0;
             pa_v = (i_hit >= 0) && (i_hit < NSTIM) ? stim_pa[i_hit] : '0;
             if (use_cam1) begin
-                chk($sformatf("第 %0d 拍 cam1_req_id_s3", c), (dut.cam1_req_id_s3 === stim_id0(i_hit)));
+                chk($sformatf("第 %0d 拍 cam1_req_id_st3", c), (dut.cam1_req_id_st3 === stim_id0(i_hit)));
             end
             else begin
-                chk($sformatf("第 %0d 拍 cam0_req_en_s3", c), (dut.cam0_req_en_s3 === en_v));
-                chk($sformatf("第 %0d 拍 cam0_req_pa_s3", c), (dut.cam0_req_pa_s3 === pa_v));
-                chk($sformatf("第 %0d 拍 cam0_req_id_s3", c), (dut.cam0_req_id_s3 === stim_id0(i_hit)));
+                chk($sformatf("第 %0d 拍 cam0_req_en_st3", c), (dut.cam0_req_en_st3 === en_v));
+                chk($sformatf("第 %0d 拍 cam0_req_pa_st3", c), (dut.cam0_req_pa_st3 === pa_v));
+                chk($sformatf("第 %0d 拍 cam0_req_id_st3", c), (dut.cam0_req_id_st3 === stim_id0(i_hit)));
             end
 
             // 未命中请求 (晚 1 拍); 只有"有请求且没命中"才发
@@ -247,7 +247,7 @@ module tb_sdtlb_cam;
             if ($test$plusargs("DBG")) begin
                 $display("cyc=%0d pa=%h req=%b | st0=%b s1=%b s2=%b s3=%b | hit=%b | miss_en=%b miss_pa=%h",
                          c, cam0_req_pa, cam0_req_en,
-                         dut.cam0_hit_st0, dut.cam0_hit_s1, dut.cam0_hit_s2, dut.cam0_hit_s3,
+                         dut.cam0_hit_st0, dut.cam0_hit_st1, dut.cam0_hit_st2, dut.cam0_hit_st3,
                          cam0_hit, cam0_miss_en, cam0_miss_pa);
             end
 

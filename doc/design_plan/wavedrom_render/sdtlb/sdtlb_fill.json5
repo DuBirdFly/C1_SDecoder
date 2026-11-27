@@ -16,24 +16,24 @@
         },
         {},
         {
-            "name": "fill_en_vector",
+            "name": "fill_en_vector_st0",
             "wave": "0.1.0......."
         },
         {
-            "name": "fill_en_vector_r1",
+            "name": "fill_en_vector_st1",
             "wave": "0...1.0.....",
-            "node": ".....a......"
+            "node": "....a......."
         },
         {
-            "name": "fill_en_vector_r2",
+            "name": "fill_en_vector_st2",
             "wave": "0.....1.0...",
-            "node": ".......b...."
+            "node": "......b....."
         },
         {},
         {
             "name": "tlb_tag_valid (ff)",
             "wave": "0.....1.0...",
-            "node": ".......e...."
+            "node": "......e...."
         },
         {
             "name": "tlb_tag_fill_en_icg",
@@ -55,7 +55,7 @@
             "name": "tlb_data_item (latch)",
             "wave": "3.......x4..",
             "data": ["old", "new"]
-        },
+        }
     ],
     "edge": [
         "a-~>c",
