@@ -14,7 +14,7 @@
 // tag_item(latch)  X.......???4..............???5........
 // camN_req_match   X.......???????___________???????_____
 //
-// 注: camN_req_match "?" 长度大概率大于 1 拍, 其中包括半拍 latch 写入
+// 注: camN_req_match 的 "?" 长度大概率大于 1 拍, 其中包括半拍 latch 写入
 //     以及半拍的 CAM 组合逻辑比较. 所以需要断言 fill_en_icg 所在的整拍
 //     都不允许进行 camN_req_en 查表 (因为此时 camN_req_match 不可信)
 
@@ -77,7 +77,7 @@ import sdecoder_pkg::*;
     );
 
     // 同拍 inv + fill: 置无效优先, 本次装填丢弃.
-    // note: inv 分支刻意不带 tag_valid, 否则条目当前无效时清位分支不会被选中
+    // note: inv 分支刻意不带 tag_valid, 否则条目当前 !valid 时 inv 分支不会被选中
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             tag_valid <= 1'b0;

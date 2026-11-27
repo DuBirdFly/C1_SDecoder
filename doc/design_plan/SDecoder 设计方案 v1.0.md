@@ -179,7 +179,7 @@ flowchart LR
 2. 命中: 两路 cam 请求对 SDTLB 进行条目查询, 命中后将 data 输出
 3. 计算: 将 data, PA, id 送到对应的 SLMD_CALC 模块, 计算出 SLMD
 
-注: CAM 命中到响应输出的通路不设 FIFO, `SLMD_CALC_CAM[n]` 接收 data, PA, id 后, 拼装成 SLMD 输出到响应接口上
+注: CAM 命中到响应输出的通路不设 FIFO, `SLMD_CALC_CAM[n]` 接收 data, PA, id 后, 拼装成 SLMD 输出到响应接口上. SDTLB 的查表本身是 3 拍流水 (见 SDTLB 一节的 "访问条目"), 所以 `data` 比请求晚 3 拍到达; `PA` / `id` 要由顶层按同样的拍数对齐后才能送进 `SLMD_CALC_CAM`
 
 注: 由于不设 FIFO, 所以上级模块应尽快从响应接口取走数据, 取走不及时会反压该路的请求接口 (请求端 ready 拉低); 如果上游有能力做到无条件接收响应, 则可以在例化 SDecoder 时将响应端的 ready 信号置为常 1
 
@@ -192,7 +192,7 @@ flowchart LR
 ### 未命中通路
 
 1. 接收: cam0 和 cam1 两组接口独立握手, 两路可以同拍并行接收请求
-2. 未命中: cam0 和 cam1 的未命中都写入同一个 SDMQ, 支持同拍写入 2 个请求, 只要 SDMQ 还有足够的空间就可以接收请求
+2. 未命中: SDTLB 在查表流水的 st1 给出 `camN_miss_en` / `camN_miss_pa` / `camN_miss_id` (比命中响应早 2 拍), cam0 和 cam1 的未命中都写入同一个 SDMQ, 支持同拍写入 2 个请求, 只要 SDMQ 还有足够的空间就可以接收请求
    1. 由于 2 路共用 SDMQ, 且 2 路 cam 请求机会均等, 所以 SDMQ 将满时同时反压 2 路 cam 请求
 3. Page Walk: SDPWU_TOP 从 SDMQ 取请求, 并分发给空闲的 SDPWU 做 Page Walk
    1. SDMQ 按年龄从老到年轻取请求, 仲裁到空闲的 SDPWU 后, 把该条目标记为 page_walk_start
@@ -765,7 +765,23 @@ flowchart LR
 
 128 个 Tag 并行比较, 得到 onehot0 的 `hit_vector`; 正常情况下最多命中一个 SDTLB 条目, 多命中时数据未定义 
 
-SDTLB 的 Tag 类使用组合逻辑进行 CAM 寻找命中条目; `hit_vector` 打 1 拍后再用; 请求拍 T 时刻的命中结果固定在 T+1 时刻有效; SDTLB 的 Data 类字段用 `hit_vector` 选出命中的条目后输出
+查表是 3 拍流水 (时序见 [sdtlb_req_cam.json5](wavedrom_render/sdtlb/sdtlb_req_cam.json5)):
+
+表: 查表流水
+
+| 拍 | 阶段 | 动作 |
+| --- | --- | --- |
+| st0 | 请求拍 | 128 个 Tag 并行比较 (组合), 得到 `camN_hit_vector` / `camN_hit` |
+| st1 | 打一拍 | `hit_vector` / `hit` / `req_en` / `req_pa` / `req_id` 打拍; 用打拍后的 `hit_vector` 组合选出 **Tag 字段**; 组合出未命中请求 |
+| st2 | 再打一拍 | `hit_vector` / `req_en` / `req_pa` / `req_id` / Tag 再打拍; 用打拍后的 `hit_vector` 组合选出 **Data 字段**, 并组合出 `camN_hit` |
+| st3 | 输出 | `hit` / Tag / Data / `req_en` / `req_pa` / `req_id` 一起打拍, 作为响应输出 (`camN_hit_id` 即 `req_id`) |
+
+- 所以**响应比请求晚 3 拍**: 请求拍发起, 3 拍后 `camN_hit` 给出命中结果和 Tag / Data;
+- `req_en` / `req_pa` / `req_id` 跟着流水一路打到 st3, 和响应同拍, 供响应侧拼装使用 (SDTLB 自己不消费);
+- 未命中请求 `camN_miss_en` / `camN_miss_pa` / `camN_miss_id` 在 **st1** 就发出 (比命中响应早 2 拍), `PA` / `id` 原样转发请求拍那笔, 让 SDMQ 能早点开始 Page Walk; 只有"有请求且没命中"才发;
+- 命中响应 `camN_hit` / `camN_hit_tag_item` / `camN_hit_data_item` / `camN_hit_id` 在 st3 一起给出, `id` 和响应同拍, 响应侧不用自己再对齐;
+- Tag 的选出放在 st1、Data 的选出放在 st2, 是为了让 Data 那一次 `onehot0_mux` 独占一拍 (128 路 CAM 比较 + 128 路 Data 选择放不进同一拍);
+- Tag 字段在 st2 再打一拍, 只是为了和 Data 在 st3 对齐输出
 
 命中后的 SLA 计算:
 

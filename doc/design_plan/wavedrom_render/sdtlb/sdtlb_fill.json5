@@ -42,7 +42,8 @@
         },
         {
             "name": "tlb_tag_item (latch)",
-            "wave": "3.....x4...."
+            "wave": "3.....x4....",
+            "data": ["old", "new"]
         },
         {},
         {
@@ -52,7 +53,8 @@
         },
         {
             "name": "tlb_data_item (latch)",
-            "wave": "3.......x4.."
+            "wave": "3.......x4..",
+            "data": ["old", "new"]
         },
     ],
     "edge": [

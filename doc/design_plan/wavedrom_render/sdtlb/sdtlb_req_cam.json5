@@ -11,11 +11,12 @@
         },
         {
             "name": "(input) camN_req_en",
-            "wave": "010...|.1..0..."
+            "wave": "010...|.1..0...",
+            "node": ".a......bcd...."
         },
         {
             "name": "(input) camN_req_pa",
-            "wave": "x3x...|.393x...",
+            "wave": "x4x...|.494x...",
             "data": [
                 "hit",
                 "hit",
@@ -24,24 +25,26 @@
             ]
         },
         {
-            "name": "(output) camN_miss_req_en",
-            "wave": "0.........10..."
+            "name": "(output) camN_miss_en",
+            "wave": "0.........10...",
+            "node": "..........f...."
         },
         {
-            "name": "(output) camN_miss_req_pa",
+            "name": "(output) camN_miss_pa",
             "wave": "x.........9x..."
         },
         {
             "name": "(output) camN_hit",
-            "wave": "0...10|....1010"
+            "wave": "0...10|....1010",
+            "node": "....e......g.h."
         },
         {
             "name": "(output) camN_hit_tag_item",
-            "wave": "x...3x|....3x3x"
+            "wave": "x...4x|....4x4x"
         },
         {
             "name": "(output) camN_hit_data_item",
-            "wave": "x...3x|....3x3x"
+            "wave": "x...4x|....4x4x"
         },
         {},
         // ================================================
@@ -51,11 +54,11 @@
         },
         {
             "name": "camN_req_pa_st0",
-            "wave": "x4x...|.4=4x..."
+            "wave": "x4x...|.494x..."
         },
         {
             "name": "(comb) camN_hit_vector_st0",
-            "wave": "x4x...|.4=4x..."
+            "wave": "x4x...|.494x..."
         },
         {
             "name": "(comb) camN_hit_st0",
@@ -112,24 +115,34 @@
         {},
         // ================================================
         {
-            "name": "(ff) camN_req_en_st4",
+            "name": "(ff) camN_req_en_st3",
             "wave": "0...10|....1..0"
         },
         {
-            "name": "(ff) camN_req_pa_st4",
+            "name": "(ff) camN_req_pa_st3",
             "wave": "x...4x|....4=4x"
         },
         {
-            "name": "(comb) camN_hit_st2",
+            "name": "(ff) camN_hit_st3",
             "wave": "0...10|....1010"
         },
         {
-            "name": "(ff) camN_hit_tag_item_st4",
+            "name": "(ff) camN_hit_tag_item_st3",
             "wave": "x...4x|....4x4x"
         },
         {
-            "name": "(ff) camN_hit_data_item_st4",
+            "name": "(ff) camN_hit_data_item_st3",
             "wave": "x...4x|....4x4x"
         }
-    ]
+    ],
+    "edge": [
+        "a~->e",
+        "b~->g",
+        "c-~>f",
+        "d-~>h"
+    ],
+    "config": {
+        "hscale": 1,
+        "skin": "default"
+    }
 }
