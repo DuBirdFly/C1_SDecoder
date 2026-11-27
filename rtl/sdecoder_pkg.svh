@@ -36,6 +36,22 @@ package sdecoder_pkg;
     localparam SLA_WIDTH = 53;
     localparam CAM_RSP_ERR_WIDTH = 1;
 
+    typedef struct packed {
+        logic [REQ_ID_WIDTH-1:0]            id;
+        logic [PA_WIDTH-1:0]                pa;
+    } SDTLB_REQ_ITEM_t;
+
+    typedef struct packed {
+        SDTLB_REQ_ITEM_t                    req_item;
+        SDTLB_TAG_ITEM_t                    tag_item;
+        SDTLB_DATA_ITEM_t                   data_item;
+    } SDTLB_HIT_ITEM_t;
+
+    typedef struct packed {
+        SDTLB_TAG_ITEM_t                    tag_item;
+        SDTLB_DATA_ITEM_t                   data_item;
+    } SDTLB_FILL_ITEM_t;
+
     // 响应包: id + eid + token_id + token_value + sla + err (见设计方案 "响应接口 (CAM)")
     typedef struct packed {
         logic [REQ_ID_WIDTH-1:0]        id;

@@ -16,14 +16,18 @@ import sdecoder_pkg::*;
 );
 
     // 所有 input 打 1 拍
+    // 注: sdtlb_if 还没有 req_id, 这里先补 0 (env 重做时再加)
     logic                       cam0_req_en_r;
-    logic [PA_WIDTH-1:0]        cam0_req_pa_r;
+    SDTLB_REQ_ITEM_t            cam0_req_item_r;
     logic                       cam1_req_en_r;
-    logic [PA_WIDTH-1:0]        cam1_req_pa_r;
+    SDTLB_REQ_ITEM_t            cam1_req_item_r;
 
     logic                       fill_en_r;
-    SDTLB_TAG_ITEM_t            fill_tag_item_r;
-    SDTLB_DATA_ITEM_t           fill_data_item_r;
+    SDTLB_FILL_ITEM_t           fill_item_r;
+
+    // 命中响应 (结构体) 拆成 sdtlb_if 的平铺信号
+    SDTLB_HIT_ITEM_t            cam0_hit_item_w;
+    SDTLB_HIT_ITEM_t            cam1_hit_item_w;
 
     logic                       inv_en_r;
     logic                       inv_all_r;
@@ -32,14 +36,13 @@ import sdecoder_pkg::*;
 
     always_ff @(posedge sdtlb_if.clk or negedge sdtlb_if.rst_n) begin
         if (!sdtlb_if.rst_n) begin
-            cam0_req_en_r <= 1'b0;
-            cam0_req_pa_r <= '0;
-            cam1_req_en_r <= 1'b0;
-            cam1_req_pa_r <= '0;
+            cam0_req_en_r   <= 1'b0;
+            cam0_req_item_r <= '0;
+            cam1_req_en_r   <= 1'b0;
+            cam1_req_item_r <= '0;
 
-            fill_en_r        <= 1'b0;
-            fill_tag_item_r  <= '0;
-            fill_data_item_r <= '0;
+            fill_en_r   <= 1'b0;
+            fill_item_r <= '0;
 
             inv_en_r         <= 1'b0;
             inv_all_r        <= 1'b0;
@@ -47,18 +50,18 @@ import sdecoder_pkg::*;
             inv_sel_pa_r         <= '0;
         end
         else begin
-            cam0_req_en_r <= sdtlb_if.cam0_req_en;
-            cam0_req_pa_r <= sdtlb_if.cam0_req_pa;
-            cam1_req_en_r <= sdtlb_if.cam1_req_en;
-            cam1_req_pa_r <= sdtlb_if.cam1_req_pa;
+            cam0_req_en_r   <= sdtlb_if.cam0_req_en;
+            cam0_req_item_r <= '{id: '0, pa: sdtlb_if.cam0_req_pa};
+            cam1_req_en_r   <= sdtlb_if.cam1_req_en;
+            cam1_req_item_r <= '{id: '0, pa: sdtlb_if.cam1_req_pa};
 
-            fill_en_r        <= sdtlb_if.fill_en;
-            fill_tag_item_r.pa_base <= sdtlb_if.fill_pa_base;
-            fill_tag_item_r.pa_up   <= sdtlb_if.fill_pa_up;
-            fill_data_item_r.eid         <= sdtlb_if.fill_eid;
-            fill_data_item_r.token_id    <= sdtlb_if.fill_token_id;
-            fill_data_item_r.token_value <= sdtlb_if.fill_token_value;
-            fill_data_item_r.s_pfn       <= sdtlb_if.fill_s_pfn;
+            fill_en_r <= sdtlb_if.fill_en;
+            fill_item_r.tag_item.pa_base     <= sdtlb_if.fill_pa_base;
+            fill_item_r.tag_item.pa_up       <= sdtlb_if.fill_pa_up;
+            fill_item_r.data_item.eid        <= sdtlb_if.fill_eid;
+            fill_item_r.data_item.token_id   <= sdtlb_if.fill_token_id;
+            fill_item_r.data_item.token_value <= sdtlb_if.fill_token_value;
+            fill_item_r.data_item.s_pfn      <= sdtlb_if.fill_s_pfn;
 
             inv_en_r         <= sdtlb_if.inv_en;
             inv_all_r        <= sdtlb_if.inv_all;
@@ -73,27 +76,27 @@ import sdecoder_pkg::*;
         .rst_n              (sdtlb_if.rst_n         ),
 
         .cam0_req_en        (cam0_req_en_r          ),
-        .cam0_req_pa        (cam0_req_pa_r          ),
-        .cam0_req_id        ('0                     ),   // TODO: env 还没驱动 req_id
-        .cam0_hit           (sdtlb_if.cam0_hit      ),
-        .cam0_hit_tag_item  (sdtlb_if.cam0_hit_tag_item ),
-        .cam0_hit_data_item (sdtlb_if.cam0_hit_data_item),
+        .cam0_req_item      (cam0_req_item_r        ),
+        .cam0_hit_en        (sdtlb_if.cam0_hit      ),
+        .cam0_hit_item      (cam0_hit_item_w        ),
 
         .cam1_req_en        (cam1_req_en_r          ),
-        .cam1_req_pa        (cam1_req_pa_r          ),
-        .cam1_req_id        ('0                     ),   // TODO: env 还没驱动 req_id
-        .cam1_hit           (sdtlb_if.cam1_hit      ),
-        .cam1_hit_tag_item  (sdtlb_if.cam1_hit_tag_item ),
-        .cam1_hit_data_item (sdtlb_if.cam1_hit_data_item),
+        .cam1_req_item      (cam1_req_item_r        ),
+        .cam1_hit_en        (sdtlb_if.cam1_hit      ),
+        .cam1_hit_item      (cam1_hit_item_w        ),
 
         .fill_en            (fill_en_r              ),
-        .fill_tag_item      (fill_tag_item_r        ),
-        .fill_data_item     (fill_data_item_r       ),
+        .fill_item          (fill_item_r            ),
 
         .inv_en             (inv_en_r               ),
         .inv_all            (inv_all_r              ),
         .inv_sel             (inv_sel_r               ),
         .inv_sel_pa             (inv_sel_pa_r               )
     );
+
+    assign sdtlb_if.cam0_hit_tag_item  = cam0_hit_item_w.tag_item;
+    assign sdtlb_if.cam0_hit_data_item = cam0_hit_item_w.data_item;
+    assign sdtlb_if.cam1_hit_tag_item  = cam1_hit_item_w.tag_item;
+    assign sdtlb_if.cam1_hit_data_item = cam1_hit_item_w.data_item;
 
 endmodule

@@ -51,30 +51,21 @@ module tb_sdtlb_cam;
     logic                       rst_n;
 
     logic                       cam0_req_en;
-    logic [PA_WIDTH-1:0]        cam0_req_pa;
-    logic [REQ_ID_WIDTH-1:0]    cam0_req_id;
-    logic                       cam0_hit;
-    SDTLB_TAG_ITEM_t            cam0_hit_tag_item;
-    SDTLB_DATA_ITEM_t           cam0_hit_data_item;
-    logic [REQ_ID_WIDTH-1:0]    cam0_hit_id;
+    SDTLB_REQ_ITEM_t            cam0_req_item;
+    logic                       cam0_hit_en;
+    SDTLB_HIT_ITEM_t            cam0_hit_item;
     logic                       cam0_miss_en;
-    logic [PA_WIDTH-1:0]        cam0_miss_pa;
-    logic [REQ_ID_WIDTH-1:0]    cam0_miss_id;
+    SDTLB_REQ_ITEM_t            cam0_miss_item;
 
     logic                       cam1_req_en;
-    logic [PA_WIDTH-1:0]        cam1_req_pa;
-    logic [REQ_ID_WIDTH-1:0]    cam1_req_id;
-    logic                       cam1_hit;
-    SDTLB_TAG_ITEM_t            cam1_hit_tag_item;
-    SDTLB_DATA_ITEM_t           cam1_hit_data_item;
-    logic [REQ_ID_WIDTH-1:0]    cam1_hit_id;
+    SDTLB_REQ_ITEM_t            cam1_req_item;
+    logic                       cam1_hit_en;
+    SDTLB_HIT_ITEM_t            cam1_hit_item;
     logic                       cam1_miss_en;
-    logic [PA_WIDTH-1:0]        cam1_miss_pa;
-    logic [REQ_ID_WIDTH-1:0]    cam1_miss_id;
+    SDTLB_REQ_ITEM_t            cam1_miss_item;
 
     logic                       fill_en;
-    SDTLB_TAG_ITEM_t            fill_tag_item;
-    SDTLB_DATA_ITEM_t           fill_data_item;
+    SDTLB_FILL_ITEM_t           fill_item;
 
     logic                       inv_en;
     logic                       inv_all;
@@ -105,30 +96,21 @@ module tb_sdtlb_cam;
         .rst_n              (rst_n              ),
 
         .cam0_req_en        (cam0_req_en        ),
-        .cam0_req_pa        (cam0_req_pa        ),
-        .cam0_req_id        (cam0_req_id        ),
-        .cam0_hit           (cam0_hit           ),
-        .cam0_hit_tag_item  (cam0_hit_tag_item  ),
-        .cam0_hit_data_item (cam0_hit_data_item ),
-        .cam0_hit_id        (cam0_hit_id        ),
-        .cam0_miss_en   (cam0_miss_en   ),
-        .cam0_miss_pa   (cam0_miss_pa   ),
-        .cam0_miss_id   (cam0_miss_id   ),
+        .cam0_req_item      (cam0_req_item      ),
+        .cam0_hit_en        (cam0_hit_en        ),
+        .cam0_hit_item      (cam0_hit_item      ),
+        .cam0_miss_en       (cam0_miss_en       ),
+        .cam0_miss_item     (cam0_miss_item     ),
 
         .cam1_req_en        (cam1_req_en        ),
-        .cam1_req_pa        (cam1_req_pa        ),
-        .cam1_req_id        (cam1_req_id        ),
-        .cam1_hit           (cam1_hit           ),
-        .cam1_hit_tag_item  (cam1_hit_tag_item  ),
-        .cam1_hit_data_item (cam1_hit_data_item ),
-        .cam1_hit_id        (cam1_hit_id        ),
-        .cam1_miss_en   (cam1_miss_en   ),
-        .cam1_miss_pa   (cam1_miss_pa   ),
-        .cam1_miss_id   (cam1_miss_id   ),
+        .cam1_req_item      (cam1_req_item      ),
+        .cam1_hit_en        (cam1_hit_en        ),
+        .cam1_hit_item      (cam1_hit_item      ),
+        .cam1_miss_en       (cam1_miss_en       ),
+        .cam1_miss_item     (cam1_miss_item     ),
 
         .fill_en            (fill_en            ),
-        .fill_tag_item      (fill_tag_item      ),
-        .fill_data_item     (fill_data_item     ),
+        .fill_item          (fill_item          ),
 
         .inv_en             (inv_en             ),
         .inv_all            (inv_all            ),
@@ -146,9 +128,13 @@ module tb_sdtlb_cam;
     end
 `endif
 
-    // 第 i 拍激励的 id (越界返回 0)
+    // 第 i 拍激励的 id / pa (越界返回 0)
     function automatic logic [REQ_ID_WIDTH-1:0] stim_id0(input int i);
         return (i >= 0) && (i < NSTIM) ? stim_id[i] : '0;
+    endfunction
+
+    function automatic logic [PA_WIDTH-1:0] stim_pa0(input int i);
+        return (i >= 0) && (i < NSTIM) ? stim_pa[i] : '0;
     endfunction
 
     task automatic chk(input string name, input logic cond);
@@ -165,6 +151,7 @@ module tb_sdtlb_cam;
         logic [PA_WIDTH-1:0] pa_v;
         logic                exp_hit_v;
         logic                exp_miss_v;
+        SDTLB_REQ_ITEM_t     exp_req_v;
         int                  i_hit;
         int                  i_miss;
 
@@ -173,11 +160,15 @@ module tb_sdtlb_cam;
         for (int c = 0; c < NCHECK; c++) begin
             @(posedge clk);
             cam0_req_en <= (c < NSTIM) ? stim_en[c] : 1'b0;
-            cam0_req_pa <= (c < NSTIM) ? stim_pa[c] : '0;
-            cam0_req_id <= (c < NSTIM) ? stim_id[c] : '0;
             cam1_req_en <= (c < NSTIM) ? stim_en[c] : 1'b0;
-            cam1_req_pa <= (c < NSTIM) ? stim_pa[c] : '0;
-            cam1_req_id <= (c < NSTIM) ? stim_id[c] : '0;
+            if (c < NSTIM) begin
+                cam0_req_item <= '{id: stim_id[c], pa: stim_pa[c]};
+                cam1_req_item <= '{id: stim_id[c], pa: stim_pa[c]};
+            end
+            else begin
+                cam0_req_item <= '0;
+                cam1_req_item <= '0;
+            end
             @(negedge clk);
 
             // ---- 采样本拍输出 ----
@@ -185,31 +176,33 @@ module tb_sdtlb_cam;
             i_miss = c - LAT_MISS;
 
             // 响应 (晚 3 拍)
-            en_v     = (i_hit >= 0) && (i_hit < NSTIM) ? stim_en[i_hit]  : 1'b0;
+            en_v      = (i_hit >= 0) && (i_hit < NSTIM) ? stim_en[i_hit]  : 1'b0;
             exp_hit_v = (i_hit >= 0) && (i_hit < NSTIM) ? stim_hit[i_hit] : 1'b0;
+            exp_req_v = '{id: stim_id0(i_hit), pa: stim_pa0(i_hit)};
             if (use_cam1) begin
-                chk($sformatf("第 %0d 拍 cam1_hit", c), (cam1_hit === exp_hit_v));
-                chk($sformatf("第 %0d 拍 cam1_hit_id", c), (cam1_hit_id === stim_id0(i_hit)));
+                chk($sformatf("第 %0d 拍 cam1_hit_en", c), (cam1_hit_en === exp_hit_v));
+                chk($sformatf("第 %0d 拍 cam1_hit_item.req_item", c),
+                    (cam1_hit_item.req_item === exp_req_v));
             end
             else begin
-                chk($sformatf("第 %0d 拍 cam0_hit", c), (cam0_hit === exp_hit_v));
-                chk($sformatf("第 %0d 拍 cam0_hit_id", c), (cam0_hit_id === stim_id0(i_hit)));
+                chk($sformatf("第 %0d 拍 cam0_hit_en", c), (cam0_hit_en === exp_hit_v));
+                chk($sformatf("第 %0d 拍 cam0_hit_item.req_item", c),
+                    (cam0_hit_item.req_item === exp_req_v));
                 if (exp_hit_v) begin
-                    chk($sformatf("第 %0d 拍 cam0_hit_tag_item", c),  (cam0_hit_tag_item  === EXP_TAG));
-                    chk($sformatf("第 %0d 拍 cam0_hit_data_item", c), (cam0_hit_data_item === EXP_DATA));
+                    chk($sformatf("第 %0d 拍 cam0_hit_item.tag_item", c),  (cam0_hit_item.tag_item  === EXP_TAG));
+                    chk($sformatf("第 %0d 拍 cam0_hit_item.data_item", c), (cam0_hit_item.data_item === EXP_DATA));
                 end
             end
 
-            // 请求信息 (req_en / req_pa / req_id) 也要一路跟到 st3, 和响应同拍
+            // 请求信息 (req_en / req_item) 也要一路跟到 st3, 和响应同拍
             en_v = (i_hit >= 0) && (i_hit < NSTIM) ? stim_en[i_hit] : 1'b0;
-            pa_v = (i_hit >= 0) && (i_hit < NSTIM) ? stim_pa[i_hit] : '0;
             if (use_cam1) begin
-                chk($sformatf("第 %0d 拍 cam1_req_id_st3", c), (dut.cam1_req_id_st3 === stim_id0(i_hit)));
+                chk($sformatf("第 %0d 拍 cam1_req_en_st3", c), (dut.cam1_req_en_st3 === en_v));
+                chk($sformatf("第 %0d 拍 cam1_req_item_st3", c), (dut.cam1_req_item_st3 === exp_req_v));
             end
             else begin
                 chk($sformatf("第 %0d 拍 cam0_req_en_st3", c), (dut.cam0_req_en_st3 === en_v));
-                chk($sformatf("第 %0d 拍 cam0_req_pa_st3", c), (dut.cam0_req_pa_st3 === pa_v));
-                chk($sformatf("第 %0d 拍 cam0_req_id_st3", c), (dut.cam0_req_id_st3 === stim_id0(i_hit)));
+                chk($sformatf("第 %0d 拍 cam0_req_item_st3", c), (dut.cam0_req_item_st3 === exp_req_v));
             end
 
             // 未命中请求 (晚 1 拍); 只有"有请求且没命中"才发
@@ -218,10 +211,8 @@ module tb_sdtlb_cam;
                              (stim_en[i_miss] && !stim_hit[i_miss]) : 1'b0;
                 chk($sformatf("第 %0d 拍 cam1_miss_en", c), (cam1_miss_en === exp_miss_v));
                 if (exp_miss_v) begin
-                    chk($sformatf("第 %0d 拍 cam1_miss_pa", c),
-                        (cam1_miss_pa === stim_pa[i_miss]));
-                    chk($sformatf("第 %0d 拍 cam1_miss_id", c),
-                        (cam1_miss_id === stim_id[i_miss]));
+                    exp_req_v = '{id: stim_id[i_miss], pa: stim_pa[i_miss]};
+                    chk($sformatf("第 %0d 拍 cam1_miss_item", c), (cam1_miss_item === exp_req_v));
                 end
             end
             else begin
@@ -229,18 +220,16 @@ module tb_sdtlb_cam;
                              (stim_en[i_miss] && !stim_hit[i_miss]) : 1'b0;
                 chk($sformatf("第 %0d 拍 cam0_miss_en", c), (cam0_miss_en === exp_miss_v));
                 if (exp_miss_v) begin
-                    chk($sformatf("第 %0d 拍 cam0_miss_pa", c),
-                        (cam0_miss_pa === stim_pa[i_miss]));
-                    chk($sformatf("第 %0d 拍 cam0_miss_id", c),
-                        (cam0_miss_id === stim_id[i_miss]));
+                    exp_req_v = '{id: stim_id[i_miss], pa: stim_pa[i_miss]};
+                    chk($sformatf("第 %0d 拍 cam0_miss_item", c), (cam0_miss_item === exp_req_v));
                 end
             end
 
             if ($test$plusargs("DBG")) begin
-                $display("cyc=%0d pa=%h req=%b | st0=%b s1=%b s2=%b s3=%b | hit=%b | miss_en=%b miss_pa=%h",
-                         c, cam0_req_pa, cam0_req_en,
-                         dut.cam0_hit_st0, dut.cam0_hit_st1, dut.cam0_hit_st2, dut.cam0_hit_st3,
-                         cam0_hit, cam0_miss_en, cam0_miss_pa);
+                $display("cyc=%0d pa=%h req=%b | st0=%b st1=%b st2=%b | hit_en=%b | miss_en=%b miss_pa=%h",
+                         c, cam0_req_item.pa, cam0_req_en,
+                         dut.cam0_hit_en_st0, dut.cam0_hit_en_st1, dut.cam0_hit_en_st2,
+                         cam0_hit_en, cam0_miss_en, cam0_miss_item.pa);
             end
 
         end
@@ -249,14 +238,11 @@ module tb_sdtlb_cam;
     initial begin
         // 复位期间所有输入拉 0
         cam0_req_en = 1'b0;
-        cam0_req_pa = '0;
-        cam0_req_id = '0;
+        cam0_req_item = '0;
         cam1_req_en = 1'b0;
-        cam1_req_pa = '0;
-        cam1_req_id = '0;
+        cam1_req_item = '0;
         fill_en     = 1'b0;
-        fill_tag_item  = '0;
-        fill_data_item = '0;
+        fill_item = '0;
         inv_en      = 1'b0;
         inv_all     = 1'b0;
         inv_sel     = 1'b0;
@@ -272,8 +258,7 @@ module tb_sdtlb_cam;
         $display("装填一个段: PA[47:35]=0x100, PA[34:30]=%0d..%0d", SEG_BASE, SEG_END);
         @(posedge clk);
         fill_en      <= 1'b1;
-        fill_tag_item  <= EXP_TAG;
-        fill_data_item <= EXP_DATA;
+        fill_item <= '{tag_item: EXP_TAG, data_item: EXP_DATA};   // 赋值语境, 合法
         @(posedge clk);
         fill_en <= 1'b0;
         // 装填请求拍是 T+0, T+2 写 TAG (那拍禁止查表), T+3 写 DATA 且起就能查表

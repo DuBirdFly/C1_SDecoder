@@ -11,12 +11,17 @@
             "period": 1
         },
         {
-            "name": "fill_en",
-            "wave": "0.1.0......."
+            "name": "pipeline",
+            "wave": "x.=.=.=.xxxx",
+            "data": [
+                "ST0",
+                "ST1",
+                "ST2"
+            ]
         },
         {},
         {
-            "name": "fill_en_vector_st0",
+            "name": "fill_en",
             "wave": "0.1.0......."
         },
         {
