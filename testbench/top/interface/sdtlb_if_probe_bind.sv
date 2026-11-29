@@ -6,13 +6,13 @@ bind sdtlb sdtlb_if_probe u_sdtlb_if_probe_bind (
     .clk                (clk),
     .rst_n              (rst_n),
 
-    .cam0_req_en        (cam0_req_en),
+    .cam0_req_en        (cam0_req_valid),   // 探针端口还叫 req_en, 接 RTL 的 req_valid
     .cam0_req_pa        (cam0_req_item.pa),
     .cam0_hit           (cam0_hit_en),
     .cam0_hit_tag_item  (cam0_hit_item.tag_item),
     .cam0_hit_data_item (cam0_hit_item.data_item),
 
-    .cam1_req_en        (cam1_req_en),
+    .cam1_req_en        (cam1_req_valid),   // 探针端口还叫 req_en, 接 RTL 的 req_valid
     .cam1_req_pa        (cam1_req_item.pa),
     .cam1_hit           (cam1_hit_en),
     .cam1_hit_tag_item  (cam1_hit_item.tag_item),

@@ -75,12 +75,14 @@ import sdecoder_pkg::*;
         .clk                (sdtlb_if.clk           ),
         .rst_n              (sdtlb_if.rst_n         ),
 
-        .cam0_req_en        (cam0_req_en_r          ),
+        .cam0_req_valid     (cam0_req_en_r          ),
+        // .cam0_req_ready 先悬空: env 还没有按 ready 反压的行为
         .cam0_req_item      (cam0_req_item_r        ),
         .cam0_hit_en        (sdtlb_if.cam0_hit      ),
         .cam0_hit_item      (cam0_hit_item_w        ),
 
-        .cam1_req_en        (cam1_req_en_r          ),
+        .cam1_req_valid     (cam1_req_en_r          ),
+        // .cam1_req_ready 先悬空: env 还没有按 ready 反压的行为
         .cam1_req_item      (cam1_req_item_r        ),
         .cam1_hit_en        (sdtlb_if.cam1_hit      ),
         .cam1_hit_item      (cam1_hit_item_w        ),

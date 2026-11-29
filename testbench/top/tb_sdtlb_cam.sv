@@ -53,14 +53,16 @@ module tb_sdtlb_cam;
     logic                       clk;
     logic                       rst_n;
 
-    logic                       cam0_req_en;
+    logic                       cam0_req_valid;
+    logic                       cam0_req_ready;
     SDTLB_REQ_ITEM_t            cam0_req_item;
     logic                       cam0_hit_en;
     SDTLB_HIT_ITEM_t            cam0_hit_item;
     logic                       cam0_miss_en;
     SDTLB_REQ_ITEM_t            cam0_miss_item;
 
-    logic                       cam1_req_en;
+    logic                       cam1_req_valid;
+    logic                       cam1_req_ready;
     SDTLB_REQ_ITEM_t            cam1_req_item;
     logic                       cam1_hit_en;
     SDTLB_HIT_ITEM_t            cam1_hit_item;
@@ -100,14 +102,16 @@ module tb_sdtlb_cam;
         .clk                (clk                ),
         .rst_n              (rst_n              ),
 
-        .cam0_req_en        (cam0_req_en        ),
+        .cam0_req_valid     (cam0_req_valid     ),
+        .cam0_req_ready     (cam0_req_ready     ),
         .cam0_req_item      (cam0_req_item      ),
         .cam0_hit_en        (cam0_hit_en        ),
         .cam0_hit_item      (cam0_hit_item      ),
         .cam0_miss_en       (cam0_miss_en       ),
         .cam0_miss_item     (cam0_miss_item     ),
 
-        .cam1_req_en        (cam1_req_en        ),
+        .cam1_req_valid     (cam1_req_valid     ),
+        .cam1_req_ready     (cam1_req_ready     ),
         .cam1_req_item      (cam1_req_item      ),
         .cam1_hit_en        (cam1_hit_en        ),
         .cam1_hit_item      (cam1_hit_item      ),
@@ -166,8 +170,8 @@ module tb_sdtlb_cam;
         // (这样组合的 st0 在整拍内稳定, 第一级寄存器在下一拍才采到, 不会借用半拍)
         for (int c = 0; c < NCHECK; c++) begin
             @(posedge clk);
-            cam0_req_en <= (c < NSTIM) ? stim_en[c] : 1'b0;
-            cam1_req_en <= (c < NSTIM) ? stim_en[c] : 1'b0;
+            cam0_req_valid <= (c < NSTIM) ? stim_en[c] : 1'b0;
+            cam1_req_valid <= (c < NSTIM) ? stim_en[c] : 1'b0;
             if (c < NSTIM) begin
                 cam0_req_item <= '{id: stim_id[c], pa: stim_pa[c]};
                 cam1_req_item <= '{id: stim_id[c], pa: stim_pa[c]};
@@ -181,6 +185,10 @@ module tb_sdtlb_cam;
             // ---- 采样本拍输出 ----
             i_hit  = c - LAT_HIT;
             i_miss = c - LAT_MISS;
+
+            // 本 tb 的查表激励都发在"没有装填在途"的时候, 所以 ready 应该一直是 1
+            chk($sformatf("第 %0d 拍 camN_req_ready", c),
+                (cam0_req_ready === 1'b1) && (cam1_req_ready === 1'b1));
 
             // 响应 (晚 3 拍)
             en_v      = (i_hit >= 0) && (i_hit < NSTIM) ? stim_en[i_hit]  : 1'b0;
@@ -234,7 +242,7 @@ module tb_sdtlb_cam;
 
             if ($test$plusargs("DBG")) begin
                 $display("cyc=%0d pa=%h req=%b | st0=%b st1=%b st2=%b | hit_en=%b | miss_en=%b miss_pa=%h",
-                         c, cam0_req_item.pa, cam0_req_en,
+                         c, cam0_req_item.pa, cam0_req_valid,
                          dut.cam0_hit_en_st0, dut.cam0_hit_en_st1, dut.cam0_hit_en_st2,
                          cam0_hit_en, cam0_miss_en, cam0_miss_item.pa);
             end
@@ -244,9 +252,9 @@ module tb_sdtlb_cam;
 
     initial begin
         // 复位期间所有输入拉 0
-        cam0_req_en = 1'b0;
+        cam0_req_valid = 1'b0;
         cam0_req_item = '0;
-        cam1_req_en = 1'b0;
+        cam1_req_valid = 1'b0;
         cam1_req_item = '0;
         fill_valid  = 1'b0;
         fill_item = '0;
@@ -276,21 +284,21 @@ module tb_sdtlb_cam;
         inv_sel_pa  <= {OTHER_HI, 5'd4};
 
         @(negedge clk);
-        chk("装填在途 T+1 拍 inv_ready 必须为 0", (inv_ready === 1'b0));
-        @(posedge clk);
-        @(negedge clk);
-        chk("装填在途 T+2 拍 inv_ready 必须为 0", (inv_ready === 1'b0));
-        @(posedge clk);
-        @(negedge clk);
-        chk("装填在途 T+3 拍 inv_ready 必须为 0", (inv_ready === 1'b0));
-        @(posedge clk);
-        @(negedge clk);
-        chk("装填在途结束后 inv_ready 放开",     (inv_ready === 1'b1));
-        // 这拍会被接受, 之后连占 3 拍 (地址不匹配, 所以不会清掉条目)
+        chk("装填在途也立即接受置无效",               (inv_ready === 1'b1));
+        chk("装填在途 T+1 拍 camN_req_ready 必须为 0", (cam0_req_ready === 1'b0));
+        @(posedge clk);                     // E 这一拍把 inv_start 采进去, 之后才可以撤 valid
         inv_valid <= 1'b0;
-        inv_sel   <= 1'b0;
-        repeat (3) @(posedge clk);
         @(negedge clk);
+        chk("置无效占用期第 1 拍 inv_ready 拉低",      (inv_ready === 1'b0));
+        chk("装填在途 T+2 拍 camN_req_ready 必须为 0", (cam0_req_ready === 1'b0));
+        @(posedge clk);
+        @(negedge clk);
+        chk("装填在途 T+3 拍 camN_req_ready 必须为 0", (cam0_req_ready === 1'b0));
+        @(posedge clk);
+        @(negedge clk);
+        chk("装填在途结束后 camN_req_ready 放开",    (cam0_req_ready === 1'b1));
+        chk("置无效结束后 inv_ready 重新有效",       (inv_ready === 1'b1));
+        inv_sel   <= 1'b0;
         chk("装填后条目变成有效", (dut.tag_valid_vector[0] === 1'b1));
 
         // ------------------------------------------------------------------
@@ -320,43 +328,68 @@ module tb_sdtlb_cam;
         run_cam(.use_cam1(1'b1));
 
         // ------------------------------------------------------------------
-        // 4) 置无效: 空闲时当拍接受, 连占 3 拍, 最后 1 拍才把命中条目拉成无效;
-        //    接受那拍允许再收一笔装填 (handshake: fill_valid/fill_ready)
+        // 4) 置无效: 空闲时当拍接受, 握手当拍 + 后 2 拍都算占用, 最后 1 拍才把命中条目拉成无效;
+        //    占用期间不收新装填 (fill_ready = ~inv_busy), 装填等占用结束才被收
         $display("");
         $display("--------------------------------------------------------------");
         $display("置无效: 空闲时立即接受, 命中条目的 Valid 被拉低");
-        @(posedge clk);                     // c: 拉起置无效, 同拍发一笔装填 (换个段)
+        @(posedge clk);                     // c: 拉起置无效, 同拍也发一笔装填 (换个段)
         inv_valid  <= 1'b1;
         inv_sel    <= 1'b1;
         inv_sel_pa <= FILL_PA_BASE;
         fill_valid <= 1'b1;
         fill_item  <= '{tag_item: EXP_TAG2, data_item: EXP_DATA};
-        @(negedge clk);                     // c
-        chk("空闲时 inv_ready 立即有效", (inv_ready === 1'b1));
-        chk("空闲时 fill_ready 立即有效", (fill_ready === 1'b1));
-        @(posedge clk);                     // -> c+1: 两者都被接受
-        fill_valid <= 1'b0;
+        @(negedge clk);                     // c: 置无效被接受, 装填被挡住
+        chk("空闲时 inv_ready 立即有效",          (inv_ready === 1'b1));
+        chk("置无效握手当拍 fill_ready 就拉低",   (fill_ready === 1'b0));
+        @(posedge clk);                     // -> c+1: 握手完成, valid 可以撤
+        inv_valid <= 1'b0;
         @(negedge clk);                     // c+1
         chk("置无效期间 inv_ready 拉低",        (inv_ready === 1'b0));
-        chk("置无效占用期间 fill_ready 拉低",   (fill_ready === 1'b0));
-        chk("同拍发起的装填已进流水",           (dut.fill_busy === 1'b1));
+        chk("占用期间 fill_valid 有效也不收",   (fill_ready === 1'b0));
+        chk("装填还没进流水",                   (dut.fill_busy_cnt === 2'd0));
         chk("置无效第 1 拍还没生效",            (dut.tag_valid_vector[0] === 1'b1));
-        // 占用期间再拉 fill_valid: ready 为 0, 不该被收
-        fill_valid <= 1'b1;
         @(posedge clk);                     // -> c+2
         @(negedge clk);                     // c+2
-        chk("占用期间 fill_valid 有效也不收",   (fill_ready === 1'b0));
         chk("置无效第 2 拍还没生效",            (dut.tag_valid_vector[0] === 1'b1));
-        fill_valid <= 1'b0;
-        @(posedge clk);                     // -> c+3: inv_done (c+2) 已生效
+        chk("占用期间仍然不收装填",             (fill_ready === 1'b0));
+        @(posedge clk);                     // -> c+3: inv_done (c+2) 生效; 装填这拍被收
         @(negedge clk);                     // c+3
         chk("置无效最后 1 拍生效, 条目变无效",  (dut.tag_valid_vector[0] === 1'b0));
-        chk("同拍发起的装填写进了另一条",       (dut.tag_valid_vector[1] === 1'b1));
+        chk("占用结束后 fill_ready 放开",       (fill_ready === 1'b1));
+        @(posedge clk);                     // -> c+4: 装填进流水
+        fill_valid <= 1'b0;
+        @(negedge clk);                     // c+4
+        chk("装填在占用结束后被收下",           (dut.fill_busy_cnt === 2'd1));
+        @(posedge clk);                     // -> c+5: 条目的 valid 置起
+        @(negedge clk);                     // c+5
+        chk("等下来的装填重新占用了刚清掉的条目", (dut.tag_valid_vector[0] === 1'b1));
+        chk("置无效结束后 inv_ready 重新有效",  (inv_ready === 1'b1));
+        inv_sel <= 1'b0;
+
+        // ------------------------------------------------------------------
+        // 5) 置无效 vs 装填的先后: 装填在途时给出"匹配该装填"的置无效,
+        //    最终必须是置无效赢 (装填先落进条目, 3 拍后被置无效清掉)
+        $display("");
+        $display("--------------------------------------------------------------");
+        $display("装填在途的置无效: 装填先落地, 置无效 3 拍后把它清掉");
+        @(posedge clk);                     // T+0: 发起装填 (进最低空闲条目 0)
+        fill_valid <= 1'b1;
+        fill_item  <= '{tag_item: EXP_TAG, data_item: EXP_DATA};
+        @(posedge clk);                     // T+1: 装填在途, 给匹配的置无效
+        fill_valid <= 1'b0;
+        inv_valid  <= 1'b1;
+        inv_sel    <= 1'b1;
+        inv_sel_pa <= FILL_PA_BASE;
+        @(posedge clk);                     // -> T+2: 装填已经把 valid 置起来 (落进 entry 1)
+        @(negedge clk);
+        chk("装填先落地 (valid=1)",        (dut.tag_valid_vector[1] === 1'b1));
+        @(posedge clk);                     // -> T+3
+        @(posedge clk);                     // -> T+4: 置无效生效
+        @(negedge clk);
+        chk("置无效后清掉 (置无效赢)",     (dut.tag_valid_vector[1] === 1'b0));
         inv_valid <= 1'b0;
         inv_sel   <= 1'b0;
-        repeat (3) @(posedge clk);
-        @(negedge clk);
-        chk("置无效结束后 inv_ready 重新有效",  (inv_ready === 1'b1));
 
         // ------------------------------------------------------------------
         $display("");
