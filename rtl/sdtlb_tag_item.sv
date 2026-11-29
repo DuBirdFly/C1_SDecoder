@@ -104,7 +104,10 @@ import sdecoder_pkg::*;
     // 装填的时候, fill_pa_up 必须大于等于 fill_pa_base (否则就是非法的装填请求)
     `assert_clk(a_fill_pa_range_valid, ((fill_en == 1'b0) || (fill_pa_up >= fill_pa_base[PA_UP_WIDTH-1:0])))
 
-    // 装填有效的下一拍, 不允许任何查表请求 (camN_req_en), 因为时序无法满足半拍完成 CAM 查表
+    // 装填有效当拍 (T+1, 给 icg 布防) 和下一拍 (T+2, 正式写 Latch) 都不允许查表:
+    // 前者是为了不在写窗口打开时命中一个还在装的条目, 后者是 Latch 正在被写、比较结果不可信.
+    // sdtlb 顶层还有一条覆盖 T+0 / T+1 / T+2 三拍的断言 (a_camN_req_fill_exclusive), 这里是条目自己那部分
+    `assert_clk(a_fill_cam_exclusive,      (fill_en |->  !(cam0_req_en || cam1_req_en)))
     `assert_clk(a_fill_next_cam_exclusive, (fill_en |=> !(cam0_req_en || cam1_req_en)))
 
     wire inv_match_for_assert = tag_valid & inv_en & inv_sel & inv_sel_match;

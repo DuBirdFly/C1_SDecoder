@@ -18,7 +18,7 @@ bind sdtlb sdtlb_if_probe u_sdtlb_if_probe_bind (
     .cam1_hit_tag_item  (cam1_hit_item.tag_item),
     .cam1_hit_data_item (cam1_hit_item.data_item),
 
-    .fill_en            (fill_en),
+    .fill_en            (fill_valid),    // 探针端口还叫 fill_en, 接 RTL 的 fill_valid
     .fill_pa_base       (fill_item.tag_item.pa_base),
     .fill_pa_up         (fill_item.tag_item.pa_up),
     .fill_eid           (fill_item.data_item.eid),
@@ -26,7 +26,7 @@ bind sdtlb sdtlb_if_probe u_sdtlb_if_probe_bind (
     .fill_token_value   (fill_item.data_item.token_value),
     .fill_s_pfn         (fill_item.data_item.s_pfn),
 
-    .inv_en             (inv_en),
+    .inv_en             (inv_valid),     // 探针端口还叫 inv_en, 接 RTL 的 inv_valid
     .inv_all            (inv_all),
     .inv_sel            (inv_sel),
     .inv_sel_pa         (inv_sel_pa)

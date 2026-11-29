@@ -85,10 +85,12 @@ import sdecoder_pkg::*;
         .cam1_hit_en        (sdtlb_if.cam1_hit      ),
         .cam1_hit_item      (cam1_hit_item_w        ),
 
-        .fill_en            (fill_en_r              ),
+        .fill_valid         (fill_en_r              ),
+        // .fill_ready 先悬空: env 还是"发一拍 fill_en 就走", 等 env 重做时改成握手
         .fill_item          (fill_item_r            ),
 
-        .inv_en             (inv_en_r               ),
+        .inv_valid          (inv_en_r               ),
+        // .inv_ready 先悬空: env 还没有"拉着 inv_valid 等 ready"的行为, 等 env 重做时接上
         .inv_all            (inv_all_r              ),
         .inv_sel             (inv_sel_r               ),
         .inv_sel_pa             (inv_sel_pa_r               )
