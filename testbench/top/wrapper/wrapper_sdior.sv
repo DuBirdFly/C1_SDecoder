@@ -2,8 +2,8 @@
 
 // sdior 的仿真 wrapper (不是 RTL):
 //   只把 sdior_if 与未改动的 sdior 连起来, 不插任何寄存器 / Latch, 也不改变时序.
-//   目的是让 tb / UVM env 只跟接口打交道 (与 wrapper_sdtlb 的组织方式一致),
-//   sdior 本身没有 Latch, 所以这里不需要像 sdtlb 那样对输入打拍.
+//   目的是让 tb / UVM env 只跟接口打交道 (和 sdtlb 一样有独立的接口层),
+//   sdior 本身没有 Latch, 所以不需要额外的输入打拍.
 module wrapper_sdior
 import sdecoder_pkg::*;
 (

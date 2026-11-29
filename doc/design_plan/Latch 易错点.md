@@ -22,7 +22,7 @@ Latch 有个特性是**禁止同拍同时进行读写**, 否则可能导致数�
 
 但是写 Testbench 时, 不能因为上述原因主动修改 rtl 的代码, 给 rtl 代码里的 Latch 前主动给 "读 Latch" 或 "写 Latch" 前加 FF 打 1 拍, 因为 RTL 对时序节拍要求一般比较严格, 尤其是 Latch 一般都在数据通路上, 打拍很可能导致其他控制通路整体要大修改 (要改也是其他地方改, 比如 SDTLB 这种 Latch 相关模块, 只需要约定 "上游保证读端口和写端口的接口信号来自于 FF" 即可满足仿真条件)
 
-所以 testbench 应使用 `wrapper_sdtlb.sv` 作为 sdtlb 的顶层, 而不是直接例化 sdtlb, `wrapper_sdtlb.sv` 里仅对仿真而言做了输入打拍操作, 这样即不会影响 rtl, 又可以解决这个仿真问题
+早期在 testbench 里用一个 `wrapper_sdtlb.sv` 给 sdtlb 的所有输入打 1 拍来规避这个问题 (不改进 RTL, 只改仿真环境). 现在 SDTLB 的 Latch 写窗口已经用 `icg` 收窄到半拍 (见 "Latch 的写使能要和写数据同源" 一节), 写使能和写数据都在低电平半拍内稳定, 这个 wrapper 已经删掉, testbench 直接例化 sdtlb
 
 ## Latch 的写使能要和写数据同源
 

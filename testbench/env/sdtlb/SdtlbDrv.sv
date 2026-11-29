@@ -1,11 +1,17 @@
 `ifndef _SDTLB_DRV_SV_
 `define _SDTLB_DRV_SV_
 
+// SDTLB 的 driver: 三个接口都是 valid / ready 握手
+//   每个端口一个 task, driver 里 fork-join 并行驱动 (某个端口等 ready 时不挡别的端口)
+//   查表请求的 id 由 driver 自己发号 (每次 +1), scoreboard 从 monitor 采样到的 req_item 里拿
 class SdtlbDrv extends uvm_driver#(SdtlbItem);
 
     `uvm_component_utils(SdtlbDrv)
 
     virtual sdtlb_if vif;
+
+    // 查表请求号 (0 起, 每次发请求 +1)
+    logic [REQ_ID_WIDTH-1:0] req_id_cnt = '0;
 
     function new(string name = "SdtlbDrv", uvm_component parent = null);
         super.new(name, parent);
@@ -18,23 +24,20 @@ class SdtlbDrv extends uvm_driver#(SdtlbItem);
         end
     endfunction
 
+    function automatic logic [REQ_ID_WIDTH-1:0] next_id();
+        next_id = req_id_cnt;
+        req_id_cnt = req_id_cnt + 1'b1;
+    endfunction
+
     // 复位期间把接口输入拉低, 等复位释放
     task signal_reset();
-        vif.drv.cam0_req_en      <= 1'b0;
-        vif.drv.cam0_req_pa      <= '0;
-        vif.drv.cam1_req_en      <= 1'b0;
-        vif.drv.cam1_req_pa      <= '0;
-        vif.drv.fill_en          <= 1'b0;
-        vif.drv.fill_pa_base     <= '0;
-        vif.drv.fill_pa_up       <= '0;
-        vif.drv.fill_eid         <= '0;
-        vif.drv.fill_token_id    <= '0;
-        vif.drv.fill_token_value <= '0;
-        vif.drv.fill_s_pfn       <= '0;
-        vif.drv.inv_en           <= 1'b0;
-        vif.drv.inv_all          <= 1'b0;
-        vif.drv.inv_sel          <= 1'b0;
-        vif.drv.inv_sel_pa       <= '0;
+        vif.drv.cam0_req_valid <= 1'b0;
+        vif.drv.cam1_req_valid <= 1'b0;
+        vif.drv.fill_valid     <= 1'b0;
+        vif.drv.inv_valid      <= 1'b0;
+        vif.drv.inv_all        <= 1'b0;
+        vif.drv.inv_sel        <= 1'b0;
+        vif.drv.inv_sel_pa     <= '0;
 
         do @(vif.drv); while (vif.rst_n !== 1'b1);
         repeat (5) @(vif.drv);
@@ -52,6 +55,7 @@ class SdtlbDrv extends uvm_driver#(SdtlbItem);
                 @(vif.drv);
             end
             else begin
+                // 三个端口并行: 各自等自己的 ready, 互不阻塞
                 fork
                     cam0_req_drive(req);
                     cam1_req_drive(req);
@@ -69,48 +73,53 @@ class SdtlbDrv extends uvm_driver#(SdtlbItem);
         end
     endtask
 
+    // ---------------------------------------------------------------
+    // 握手驱动的统一套路: 拉 valid (带 payload) -> 拍到 ready 为 1 -> 撤 valid
+    //   clocking block 的 output #1 / input #1 保证不会和 DUT 抢同一个时序点
+    // ---------------------------------------------------------------
     task cam0_req_drive(SdtlbItem tr);
         if (tr.cam0_req_en) begin
-            vif.drv.cam0_req_en <= 1'b1;
-            vif.drv.cam0_req_pa <= tr.cam0_req_pa;
-            @(vif.drv);
-            vif.drv.cam0_req_en <= 1'b0;
+            vif.drv.cam0_req_valid <= 1'b1;
+            vif.drv.cam0_req_item  <= '{id: next_id(), pa: tr.cam0_req_pa};
+            do @(vif.drv); while (vif.drv.cam0_req_ready !== 1'b1);
+            vif.drv.cam0_req_valid <= 1'b0;
         end
     endtask
 
     task cam1_req_drive(SdtlbItem tr);
         if (tr.cam1_req_en) begin
-            vif.drv.cam1_req_en <= 1'b1;
-            vif.drv.cam1_req_pa <= tr.cam1_req_pa;
-            @(vif.drv);
-            vif.drv.cam1_req_en <= 1'b0;
+            vif.drv.cam1_req_valid <= 1'b1;
+            vif.drv.cam1_req_item  <= '{id: next_id(), pa: tr.cam1_req_pa};
+            do @(vif.drv); while (vif.drv.cam1_req_ready !== 1'b1);
+            vif.drv.cam1_req_valid <= 1'b0;
         end
     endtask
 
     task fill_drive(SdtlbItem tr);
         if (tr.fill_en) begin
-            vif.drv.fill_pa_base     <= tr.fill_pa_base;
-            vif.drv.fill_pa_up       <= tr.fill_pa_up;
-            vif.drv.fill_eid         <= tr.fill_eid;
-            vif.drv.fill_token_id    <= tr.fill_token_id;
-            vif.drv.fill_token_value <= tr.fill_token_value;
-            vif.drv.fill_s_pfn       <= tr.fill_s_pfn;
-            vif.drv.fill_en          <= 1'b1;
-            @(vif.drv);
-            vif.drv.fill_en          <= 1'b0;
+            vif.drv.fill_item  <= '{
+                tag_item : '{pa_base: tr.fill_pa_base, pa_up: tr.fill_pa_up},
+                data_item: '{eid: tr.fill_eid, token_id: tr.fill_token_id,
+                             token_value: tr.fill_token_value, s_pfn: tr.fill_s_pfn}
+            };
+            vif.drv.fill_valid <= 1'b1;
+            do @(vif.drv); while (vif.drv.fill_ready !== 1'b1);
+            vif.drv.fill_valid <= 1'b0;
         end
     endtask
 
+    // 置无效: payload 在握手当拍被 DUT 锁存, 所以握完手就能撤
     task inv_drive(SdtlbItem tr);
-        if (tr.inv_all || tr.inv_sel) begin
-            vif.drv.inv_en     <= 1'b1;
+        if (tr.inv_en) begin
+            vif.drv.inv_valid  <= 1'b1;
             vif.drv.inv_all    <= tr.inv_all;
             vif.drv.inv_sel    <= tr.inv_sel;
             vif.drv.inv_sel_pa <= tr.inv_sel_pa;
-            @(vif.drv);
-            vif.drv.inv_en     <= 1'b0;
+            do @(vif.drv); while (vif.drv.inv_ready !== 1'b1);
+            vif.drv.inv_valid  <= 1'b0;
             vif.drv.inv_all    <= 1'b0;
             vif.drv.inv_sel    <= 1'b0;
+            vif.drv.inv_sel_pa <= '0;
         end
     endtask
 

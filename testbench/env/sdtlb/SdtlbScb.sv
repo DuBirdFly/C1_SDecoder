@@ -1,16 +1,16 @@
 `ifndef _SDTLB_SCB_SV_
 `define _SDTLB_SCB_SV_
 
-// SDTLB 的 scoreboard: 维护 128 条目的参考模型, 逐拍比对查表响应
-//   一个 item 描述一拍 (可能同时有查表 / 装填 / 置无效), 处理顺序与 RTL 一致:
-//     查表 -> 装填 -> 置无效 (请求看到的是装填 / 置无效之前的状态)
-//   模型语义与 RTL 一致:
-//     - 装填是 2 拍流水: 请求拍 T 选目标 (空闲优先, 最低位空闲条目; 满表时用轮转指针并步进),
-//       T+1 拍才写阵列. 选目标用的占用位图 = 当前 valid | 本拍正在写阵列的那个条目
-//     - 装填被丢弃的两种情况 (与 RTL 一致): 请求拍有 inv_sel 覆盖本装填地址 (作废);
-//       写阵列拍出现任意置无效 (置无效优先)
-//     - 命中: valid && 高位 (PA[47:35]) 相等 && pa_base[4:0] <= PA[34:30] <= pa_up
-//     - 置无效: inv_all 清全部; inv_sel 清被覆盖的条目 (含无效条目), 同拍与装填时置无效优先
+// SDTLB 的 scoreboard: 维护 128 条目的参考模型, 逐拍比对
+//
+// 时序口径 (与 RTL 一致):
+//   查表   : 请求被接受 (valid & ready) 的那一拍按"当时的模型状态"预测结果;
+//            第 1 拍出未命中请求 (miss_item), 第 3 拍出响应 (hit_en + hit_item)
+//   装填   : 被接受后 3 拍才可见 (T+2 置 valid, T+3 写完 DATA); 在途期间用 occ[] 占住目标,
+//            选目标规则同 tlb_fill_pointer (空闲优先取最低位, 满表时用轮转指针并步进)
+//   置无效 : 被接受后 3 拍生效 (RTL 里参数在握手当拍锁存, 第 3 拍才拉低 tag_valid)
+//
+// 每拍的处理顺序: 先让到期的事件落到模型上, 再比对到期的响应, 最后接受这一拍的新事件
 class SdtlbScb extends uvm_scoreboard;
 
     `uvm_component_utils(SdtlbScb)
@@ -27,25 +27,47 @@ class SdtlbScb extends uvm_scoreboard;
         logic [S_PFN_WIDTH-1:0]         s_pfn;
     } entry_t;
 
+    // 一次被接受的查表请求的预测结果
+    typedef struct {
+        int                             due;        // 第几拍出结果
+        bit                             hit;
+        logic [REQ_ID_WIDTH-1:0]        id;
+        logic [PA_WIDTH-1:0]            pa;
+        SDTLB_TAG_ITEM_t                tag;
+        SDTLB_DATA_ITEM_t               data;
+    } exp_t;
+
+    typedef struct {
+        int                             due;
+        int                             target;
+        entry_t                         entry;
+    } fill_t;
+
+    typedef struct {
+        int                             due;
+        bit                             all;
+        bit                             sel;
+        logic [PA_BASE_WIDTH-1:0]       pa;
+    } inv_t;
+
     entry_t  mdl[SDTLB_ENTRIES];
-    int unsigned victim;        // 轮转指针 (只在没有空闲条目时装填后步进, 复位指向 0 号)
+    bit      occ[SDTLB_ENTRIES];        // 在途装填占住的目标 (还没写进 mdl)
+    int unsigned victim;                // 满表时的轮转指针
 
-    // 装填流水: T 拍选目标, T+1 拍写阵列 (Latch + Valid FF), T+2 拍起可命中
-    //   wr_*  : 本拍正在写阵列的那一笔 (占用目条目, 但还不算命中可见)
-    //   vis_* : 上一拍写完了, 这一拍起对查表可见
-    bit      wr_valid;
-    bit      wr_cancel;         // 这一笔在请求拍就被判作废
-    int      wr_target;
-    entry_t  wr_entry;
-    int      vis_target;
-    entry_t  vis_entry;
-    bit      vis_written;       // 上一拍写完的那一笔是否真的写了
+    exp_t    hitq0[$];
+    exp_t    hitq1[$];
+    exp_t    missq0[$];
+    exp_t    missq1[$];
+    fill_t   fillq[$];
+    inv_t    invq[$];
 
-    int req_cnt  = 0;
-    int fill_cnt = 0;
-    int fill_drop_cnt = 0;
-    int inv_cnt  = 0;
-    int err_cnt  = 0;
+    int cycle = 0;
+    int req_cnt      = 0;
+    int hit_cnt      = 0;
+    int miss_cnt     = 0;
+    int fill_cnt     = 0;
+    int inv_cnt      = 0;
+    int err_cnt      = 0;
 
     function new(string name = "SdtlbScb", uvm_component parent = null);
         super.new(name, parent);
@@ -57,17 +79,14 @@ class SdtlbScb extends uvm_scoreboard;
         foreach (mdl[i]) begin
             mdl[i] = '{default: '0};
             mdl[i].valid = 1'b0;
+            occ[i]       = 1'b0;
         end
-        victim      = 0;
-        wr_valid    = 1'b0;
-        wr_cancel   = 1'b0;
-        wr_target   = 0;
-        wr_entry    = '{default: '0};
-        vis_target  = 0;
-        vis_entry   = '{default: '0};
-        vis_written = 1'b0;
+        victim = 0;
     endfunction
 
+    // ---------------------------------------------------------------
+    // 参考模型的小工具
+    // ---------------------------------------------------------------
     // 地址是否落在条目覆盖的范围内 (不含 valid)
     function automatic bit in_range(input logic [PA_WIDTH-1:0] pa, input entry_t e);
         logic [PA_BASE_WIDTH-PA_UP_WIDTH-1:0] high;
@@ -79,15 +98,7 @@ class SdtlbScb extends uvm_scoreboard;
                (up <= e.pa_up);
     endfunction
 
-    // 两个条目覆盖的地址范围是否重叠 (高位不同 => 不重叠)
-    function automatic bit overlap(input entry_t a, input entry_t b);
-        if (a.pa_base[PA_BASE_WIDTH-1:PA_UP_WIDTH] != b.pa_base[PA_BASE_WIDTH-1:PA_UP_WIDTH]) begin
-            return 1'b0;
-        end
-        return !((a.pa_up < b.pa_base[PA_UP_WIDTH-1:0]) || (a.pa_base[PA_UP_WIDTH-1:0] > b.pa_up));
-    endfunction
-
-    // 地址是否落在条目覆盖的范围内 (inv_sel 用): inv_sel_pa 就是 PA[47:30], 18 bit
+    // inv_sel_pa 是 PA[47:30], 直接拿 18 位比
     function automatic bit in_range_base(input logic [PA_BASE_WIDTH-1:0] base, input entry_t e);
         logic [PA_BASE_WIDTH-PA_UP_WIDTH-1:0] high;
         logic [PA_UP_WIDTH-1:0]               up;
@@ -98,9 +109,9 @@ class SdtlbScb extends uvm_scoreboard;
                (up <= e.pa_up);
     endfunction
 
-    // 预测一个端口在给定请求下的响应; 多条命中时按 onehot0_mux 的行为取最后一条
+    // 预测一个端口的响应; 多条命中时按 onehot0_mux 的行为取最后一条
     function automatic void predict(input logic [PA_WIDTH-1:0] pa,
-                                    output logic hit,
+                                    output bit hit,
                                     output SDTLB_TAG_ITEM_t tag,
                                     output SDTLB_DATA_ITEM_t data);
         hit  = 1'b0;
@@ -116,146 +127,275 @@ class SdtlbScb extends uvm_scoreboard;
         end
     endfunction
 
-    // 比对单个端口
-    function void check_port(input string        port,
-                              input bit            en,
-                              input logic [PA_WIDTH-1:0] pa,
-                              input logic          act_hit,
-                              input SDTLB_TAG_ITEM_t  act_tag,
-                              input SDTLB_DATA_ITEM_t act_data);
-        logic            exp_hit;
-        SDTLB_TAG_ITEM_t exp_tag;
-        SDTLB_DATA_ITEM_t exp_data;
+    // ---------------------------------------------------------------
+    // 到期事件: 先落到模型上
+    // ---------------------------------------------------------------
+    function void apply_due_fills();
+        foreach (fillq[i]) begin
+            if (fillq[i].due == cycle) begin
+                mdl[fillq[i].target] = fillq[i].entry;
+                mdl[fillq[i].target].valid = 1'b1;
+                occ[fillq[i].target] = 1'b0;
+                fill_cnt++;
+            end
+        end
+        // 丢掉已经到期的 (剩下的都比 cycle 晚)
+        begin
+            fill_t keep[$];
+            foreach (fillq[i]) begin
+                if (fillq[i].due != cycle) begin
+                    keep.push_back(fillq[i]);
+                end
+            end
+            fillq = keep;
+        end
+    endfunction
 
-        if (!en) begin
-            // 没发请求时响应必须全 0
-            if ((act_hit !== 1'b0) || (act_tag !== '0) || (act_data !== '0)) begin
+    function void apply_due_invs();
+        inv_t keep[$];
+        foreach (invq[i]) begin
+            if (invq[i].due == cycle) begin
+                inv_cnt++;
+                if (invq[i].all) begin
+                    foreach (mdl[j]) begin
+                        mdl[j].valid = 1'b0;
+                    end
+                end
+                else if (invq[i].sel) begin
+                    foreach (mdl[j]) begin
+                        // 同 RTL: 匹配不看 valid, 无效条目也会被"清"一次
+                        if (in_range_base(invq[i].pa, mdl[j])) begin
+                            mdl[j].valid = 1'b0;
+                        end
+                    end
+                end
+                else begin
+                    err_cnt++;
+                    `uvm_error("SCB_INV", "置无效被接受但 inv_all / inv_sel 都是 0")
+                end
+            end
+            else begin
+                keep.push_back(invq[i]);
+            end
+        end
+        invq = keep;
+    endfunction
+
+    // ---------------------------------------------------------------
+    // 响应比对
+    // ---------------------------------------------------------------
+    // exp_req: 这一拍是否有一笔"到期的"查表请求; exp.hit: 它是否命中.
+    // hit_en 只表示命中响应 (未命中的那笔只有 +1 拍的 miss 请求), 所以只有命中才该有响应
+    function void check_one(input string port, input exp_t exp, input bit exp_req,
+                            input logic act_en, input SDTLB_HIT_ITEM_t act_item);
+        if (!(exp_req && exp.hit)) begin
+            if (act_en) begin
                 err_cnt++;
-                `uvm_error(
-                    "SCB_IDLE",
-                    $sformatf("%s 未请求但响应非 0: hit=%b tag=%h data=%h",
-                              port, act_hit, act_tag, act_data)
-                )
+                `uvm_error("SCB_HIT", $sformatf("%s 第 %0d 拍多出响应: %h", port, cycle, act_item))
             end
             return;
         end
 
-        predict(pa, exp_hit, exp_tag, exp_data);
-        if ((act_hit !== exp_hit) || (act_tag !== exp_tag) || (act_data !== exp_data)) begin
+        if (!act_en) begin
             err_cnt++;
             `uvm_error(
-                "SCB_REQ",
-                $sformatf("%s pa=0x%0h: hit=%b/exp %b, tag=%h/exp %h, data=%h/exp %h",
-                          port, pa, act_hit, exp_hit, act_tag, exp_tag, act_data, exp_data)
+                "SCB_HIT",
+                $sformatf("%s 第 %0d 拍缺响应: id=%0d pa=0x%0h", port, cycle, exp.id, exp.pa)
+            )
+            return;
+        end
+
+        hit_cnt++;
+        if (act_item.req_item.id !== exp.id) begin
+            err_cnt++;
+            `uvm_error(
+                "SCB_HIT",
+                $sformatf("%s 响应的 id 不对: %0d / exp %0d", port, act_item.req_item.id, exp.id)
+            )
+        end
+        if (act_item.req_item.pa !== exp.pa) begin
+            err_cnt++;
+            `uvm_error(
+                "SCB_HIT",
+                $sformatf("%s 响应的 pa 不对: 0x%0h / exp 0x%0h", port, act_item.req_item.pa, exp.pa)
+            )
+        end
+        if (act_item.tag_item !== exp.tag) begin
+            err_cnt++;
+            `uvm_error(
+                "SCB_HIT",
+                $sformatf("%s tag 不对: %h / exp %h", port, act_item.tag_item, exp.tag)
+            )
+        end
+        if (act_item.data_item !== exp.data) begin
+            err_cnt++;
+            `uvm_error(
+                "SCB_HIT",
+                $sformatf("%s data 不对: %h / exp %h", port, act_item.data_item, exp.data)
             )
         end
     endfunction
 
+    function void check_hits(SdtlbItem tr);
+        exp_t exp;
+        bit   exp_en;
+
+        // cam0
+        exp_en = 1'b0;
+        if ((hitq0.size() != 0) && (hitq0[0].due == cycle)) begin
+            exp    = hitq0.pop_front();
+            exp_en = 1'b1;
+        end
+        check_one("cam0", exp, exp_en, tr.cam0_hit_en, tr.cam0_hit_item);
+
+        // cam1
+        exp_en = 1'b0;
+        if ((hitq1.size() != 0) && (hitq1[0].due == cycle)) begin
+            exp    = hitq1.pop_front();
+            exp_en = 1'b1;
+        end
+        check_one("cam1", exp, exp_en, tr.cam1_hit_en, tr.cam1_hit_item);
+    endfunction
+
+    function void check_miss_one(input string port, input exp_t exp, input bit exp_en,
+                                 input logic act_en, input SDTLB_REQ_ITEM_t act_item);
+        if (!exp_en) begin
+            if (act_en) begin
+                err_cnt++;
+                `uvm_error("SCB_MISS", $sformatf("%s 第 %0d 拍多出未命中请求", port, cycle))
+            end
+            return;
+        end
+        if (!act_en) begin
+            err_cnt++;
+            `uvm_error("SCB_MISS", $sformatf("%s 第 %0d 拍缺未命中请求", port, cycle))
+            return;
+        end
+        miss_cnt++;
+        if ((act_item.id !== exp.id) || (act_item.pa !== exp.pa)) begin
+            err_cnt++;
+            `uvm_error(
+                "SCB_MISS",
+                $sformatf("%s 未命中请求不对: id=%0d pa=0x%0h / exp id=%0d pa=0x%0h",
+                          port, act_item.id, act_item.pa, exp.id, exp.pa)
+            )
+        end
+    endfunction
+
+    function void check_miss(SdtlbItem tr);
+        exp_t exp;
+        bit   exp_en;
+
+        exp_en = 1'b0;
+        if ((missq0.size() != 0) && (missq0[0].due == cycle)) begin
+            exp    = missq0.pop_front();
+            exp_en = !exp.hit;          // 只有没命中的才发未命中请求
+        end
+        check_miss_one("cam0", exp, exp_en, tr.cam0_miss_en, tr.cam0_miss_item);
+
+        exp_en = 1'b0;
+        if ((missq1.size() != 0) && (missq1[0].due == cycle)) begin
+            exp    = missq1.pop_front();
+            exp_en = !exp.hit;
+        end
+        check_miss_one("cam1", exp, exp_en, tr.cam1_miss_en, tr.cam1_miss_item);
+    endfunction
+
+    // ---------------------------------------------------------------
+    // 接受这一拍的新事件
+    // ---------------------------------------------------------------
+    function void accept_cam_port(input string port, input bit valid, input bit ready,
+                                  input SDTLB_REQ_ITEM_t req);
+        exp_t exp;
+        if (!(valid && ready)) begin
+            return;
+        end
+        req_cnt++;
+        predict(req.pa, exp.hit, exp.tag, exp.data);
+        exp.id   = req.id;
+        exp.pa   = req.pa;
+        exp.due  = cycle + 3;
+        if (port == "cam0") begin
+            hitq0.push_back(exp);
+        end
+        else begin
+            hitq1.push_back(exp);
+        end
+        exp.due = cycle + 1;
+        if (port == "cam0") begin
+            missq0.push_back(exp);
+        end
+        else begin
+            missq1.push_back(exp);
+        end
+    endfunction
+
+    function void accept_fill(SdtlbItem tr);
+        bit occ_all[SDTLB_ENTRIES];
+        int free_idx;
+        fill_t f;
+
+        if (!(tr.fill_valid && tr.fill_ready)) begin
+            return;
+        end
+
+        free_idx = -1;
+        for (int unsigned i = 0; i < SDTLB_ENTRIES; i++) begin
+            occ_all[i] = mdl[i].valid | occ[i];
+        end
+        for (int unsigned i = 0; i < SDTLB_ENTRIES; i++) begin
+            if (!occ_all[i]) begin
+                free_idx = int'(i);
+                break;
+            end
+        end
+
+        f.entry.valid       = 1'b1;
+        f.entry.pa_base     = tr.fill_item.tag_item.pa_base;
+        f.entry.pa_up       = tr.fill_item.tag_item.pa_up;
+        f.entry.eid         = tr.fill_item.data_item.eid;
+        f.entry.token_id    = tr.fill_item.data_item.token_id;
+        f.entry.token_value = tr.fill_item.data_item.token_value;
+        f.entry.s_pfn       = tr.fill_item.data_item.s_pfn;
+
+        if (free_idx >= 0) begin
+            f.target = free_idx;
+        end
+        else begin
+            f.target = int'(victim);
+            victim   = (victim + 1) % SDTLB_ENTRIES;
+        end
+        occ[f.target] = 1'b1;
+        f.due = cycle + 3;
+        fillq.push_back(f);
+    endfunction
+
+    function void accept_inv(SdtlbItem tr);
+        inv_t v;
+        if (!(tr.inv_valid && tr.inv_ready)) begin
+            return;
+        end
+        v.due = cycle + 3;
+        v.all = tr.inv_all;
+        v.sel = tr.inv_sel;
+        v.pa  = tr.inv_sel_pa;
+        invq.push_back(v);
+    endfunction
+
+    // ---------------------------------------------------------------
     function void write(SdtlbItem tr);
-        entry_t e;
-        bit     inv_any;
-        bit     write_now;
-        bit     cancel_now;
-        int     free_idx;
-        bit     occ_valid[SDTLB_ENTRIES];
+        apply_due_fills();
+        apply_due_invs();
 
-        inv_any = tr.inv_en && (tr.inv_all || tr.inv_sel);
+        check_hits(tr);
+        check_miss(tr);
 
-        // 1) 上一拍写完的装填, 这一拍起对查表可见
-        if (vis_written) begin
-            mdl[vis_target] = vis_entry;
-            fill_cnt++;
-        end
+        accept_cam_port("cam0", tr.cam0_req_valid, tr.cam0_req_ready, tr.cam0_req_item);
+        accept_cam_port("cam1", tr.cam1_req_valid, tr.cam1_req_ready, tr.cam1_req_item);
+        accept_fill(tr);
+        accept_inv(tr);
 
-        // 2) 本拍写阵列的那一笔 = 上一拍的请求; 这一拍有置无效就丢弃 (置无效优先)
-        write_now = wr_valid && !wr_cancel && !inv_any;
-
-        // 3) 查表: 用本拍状态算期望 (本拍写阵列的那笔还没置 Valid, 本拍 inv 也还没生效)
-        check_port("cam0", tr.cam0_req_en, tr.cam0_req_pa,
-                   tr.cam0_hit, tr.cam0_tag, tr.cam0_data);
-        check_port("cam1", tr.cam1_req_en, tr.cam1_req_pa,
-                   tr.cam1_hit, tr.cam1_tag, tr.cam1_data);
-        if (tr.cam0_req_en || tr.cam1_req_en) begin
-            req_cnt++;
-        end
-
-        // 4) 选目标 (本拍有装填请求时): 占用位图 = 本拍状态 | 本拍正在写阵列的条目
-        cancel_now = 1'b0;
-        free_idx   = -1;
-        if (tr.fill_en) begin
-            for (int unsigned i = 0; i < SDTLB_ENTRIES; i++) begin
-                occ_valid[i] = mdl[i].valid;
-            end
-            if (write_now) begin
-                occ_valid[wr_target] = 1'b1;
-            end
-
-            for (int unsigned i = 0; i < SDTLB_ENTRIES; i++) begin
-                if (!occ_valid[i]) begin
-                    free_idx = int'(i);
-                    break;
-                end
-            end
-
-            e.valid       = 1'b1;
-            e.pa_base     = tr.fill_pa_base;
-            e.pa_up       = tr.fill_pa_up;
-            e.eid         = tr.fill_eid;
-            e.token_id    = tr.fill_token_id;
-            e.token_value = tr.fill_token_value;
-            e.s_pfn       = tr.fill_s_pfn;
-
-            // 请求拍被判作废: 本拍 inv_sel 覆盖本次装填的地址
-            cancel_now = inv_any && (tr.inv_all || in_range_base(tr.inv_sel_pa, e));
-
-            if (free_idx >= 0) begin
-                wr_target = free_idx;
-            end
-            else begin
-                wr_target = int'(victim);
-                victim    = (victim + 1) % SDTLB_ENTRIES;
-            end
-        end
-
-        if (wr_valid && !write_now) begin
-            fill_drop_cnt++;
-        end
-
-        // 5) 置无效: inv_en 当拍才生效, 且只允许 inv_all / inv_sel 之一
-        if (tr.inv_all || tr.inv_sel) begin
-            inv_cnt++;
-            if (!tr.inv_en) begin
-                err_cnt++;
-                `uvm_error("SCB_INV", "置无效脉冲没有带 inv_en")
-            end
-            if (tr.inv_all && tr.inv_sel) begin
-                err_cnt++;
-                `uvm_error("SCB_INV", "inv_all 与 inv_sel 同拍为 1")
-            end
-            if (tr.inv_all) begin
-                foreach (mdl[i]) begin
-                    mdl[i].valid = 1'b0;
-                end
-            end
-            if (tr.inv_sel) begin
-                foreach (mdl[i]) begin
-                    // 同 RTL: inv_match 不看 valid, 无效条目也会被"清"一次
-                    if (in_range_base(tr.inv_sel_pa, mdl[i])) begin
-                        mdl[i].valid = 1'b0;
-                    end
-                end
-            end
-        end
-
-        // 6) 流水前移: 本拍的请求进 wr_*, 本拍 writes 的进 vis_*
-        vis_target  = wr_target;
-        vis_entry   = wr_entry;
-        vis_written = write_now;
-        wr_valid    = tr.fill_en;
-        wr_cancel   = cancel_now;
-        if (tr.fill_en) begin
-            wr_entry = e;
-        end
+        cycle++;
     endfunction
 
     function void check_phase(uvm_phase phase);
@@ -263,10 +403,15 @@ class SdtlbScb extends uvm_scoreboard;
 
         `uvm_info(
             "SCB",
-            $sformatf("req=%0d fill=%0d drop=%0d inv=%0d err=%0d",
-                      req_cnt, fill_cnt, fill_drop_cnt, inv_cnt, err_cnt),
+            $sformatf("cycle=%0d req=%0d hit_rsp=%0d miss=%0d fill=%0d inv=%0d err=%0d",
+                      cycle, req_cnt, hit_cnt, miss_cnt, fill_cnt, inv_cnt, err_cnt),
             UVM_LOW
         )
+
+        if (hitq0.size() || hitq1.size() || missq0.size() || missq1.size() ||
+            fillq.size() || invq.size()) begin
+            `uvm_warning("SCB", "仿真结束时还有没到期的期望, 可能有响应没被检查到")
+        end
 
         if (err_cnt != 0) begin
             `uvm_error("SCB", $sformatf("%0d 条比对错误", err_cnt))

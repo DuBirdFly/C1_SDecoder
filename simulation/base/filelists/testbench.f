@@ -26,7 +26,6 @@
 ./testbench/top/interface/age_matrix_if.sv
 
 // Testbench wrapper files
-./testbench/top/wrapper/wrapper_sdtlb.sv
 ./testbench/top/model/sdpwu_mem_model.sv
 ./testbench/top/interface/sdtlb_if_probe_bind.sv
 ./testbench/top/wrapper/wrapper_sdior.sv
