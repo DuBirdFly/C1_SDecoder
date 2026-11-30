@@ -78,7 +78,9 @@ class SdpwuScb extends uvm_scoreboard;
         end
         else if (l1_word[L1_TYPE_BIT] && (req_up >= seg_base) && (req_up <= seg_base + seg_len)) begin
             res.hit         = 1'b1;
-            res.s_pfn       = l1_word[L1_S_PFN_LSB +: S_PFN_WIDTH] + {18'b0, req_up - seg_base};
+            res.pa_base     = {pa[PA_WIDTH-1:PA_HIGH_LSB], seg_base};
+            res.pa_up       = seg_base + seg_len;
+            res.s_pfn       = l1_word[L1_S_PFN_LSB +: S_PFN_WIDTH];
             res.eid         = l1_word[L1_EID_LSB +: EID_WIDTH];
             res.token_id    = l1_word[L1_TOKEN_ID_LSB +: TOKEN_ID_WIDTH];
             res.token_value = l1_word[L1_TOKEN_VALUE_LSB +: TOKEN_VALUE_WIDTH];
@@ -96,6 +98,8 @@ class SdpwuScb extends uvm_scoreboard;
             end
             else begin
                 res.hit         = 1'b1;
+                res.pa_base     = pa[PA_WIDTH-1:PA_BASE_LSB];
+                res.pa_up       = req_up;
                 res.s_pfn       = l2_word[L2_S_PFN_LSB +: S_PFN_WIDTH];
                 res.eid         = l2_word[L2_EID_LSB +: EID_WIDTH];
                 res.token_id    = l2_word[L2_TOKEN_ID_LSB +: TOKEN_ID_WIDTH];
@@ -138,13 +142,14 @@ class SdpwuScb extends uvm_scoreboard;
                         err_cnt++;
                         `uvm_error(
                             "SCB_FINISH",
-                            $sformatf("sdmq_idx=%0d: got hit=%0b eid=%h tok=%h tokv=%h pfn=%h err=%b, exp hit=%0b eid=%h tok=%h tokv=%h pfn=%h err=%b",
+                            $sformatf("sdmq_idx=%0d: got hit=%0b base=%h up=%0d eid=%h tok=%h tokv=%h pfn=%h err=%b, exp hit=%0b base=%h up=%0d eid=%h tok=%h tokv=%h pfn=%h err=%b",
                                       tr.sdmq_idx,
-                                      tr.finish_item.hit, tr.finish_item.eid,
+                                      tr.finish_item.hit, tr.finish_item.pa_base, tr.finish_item.pa_up,
+                                      tr.finish_item.eid,
                                       tr.finish_item.token_id, tr.finish_item.token_value,
                                       tr.finish_item.s_pfn, tr.finish_item.err,
-                                      exp.hit, exp.eid, exp.token_id, exp.token_value,
-                                      exp.s_pfn, exp.err)
+                                      exp.hit, exp.pa_base, exp.pa_up, exp.eid, exp.token_id,
+                                      exp.token_value, exp.s_pfn, exp.err)
                         )
                     end
                 end

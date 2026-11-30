@@ -54,3 +54,4 @@
 ./testbench/top/tb_rr_arb.sv
 ./testbench/top/tb_icg.sv
 ./testbench/top/tb_sdtlb_cam.sv
+./testbench/top/tb_sdmq.sv

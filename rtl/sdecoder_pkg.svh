@@ -4,6 +4,7 @@
 package sdecoder_pkg;
 
     localparam PA_WIDTH      = 48; // PA[47:0]
+    localparam PA_MEM_WIDTH  = PA_WIDTH - 1; // PA[46:0], Mem 空间实际使用的 PA 位数 (PA[47] 恒 0)
     localparam PA_BASE_WIDTH = 18; // PA[47:30]
     localparam PA_UP_WIDTH   = 5;  // PA[34:30]
     localparam L2_BASE_WIDTH = 45; // SDecoder_PTBR_L2 [47:3]
@@ -152,9 +153,14 @@ package sdecoder_pkg;
     } SDPWU_START_t;
 
     // SDPWU -> SDMQ 的 Page Walk 结果 (sideband)
+    //   s_pfn 是 PTE 里的原始字段 (段式的 S_PFN 是段基址, 不是本请求的 SLA 基址);
+    //   SLA 的段内偏移由下游 SLMD_CALC 用 pa_base 与请求 PA 现算.
+    //   pa_base / pa_up 是本次 PTE 覆盖的 Tag 范围 (SDTLB 装填 / SDMQ 的 PTE 命中比较共用).
     typedef struct packed {
         logic [SDMQ_IDX_WIDTH-1:0]      sdmq_idx;
         logic                           hit;
+        logic [PA_BASE_WIDTH-1:0]       pa_base;
+        logic [PA_UP_WIDTH-1:0]         pa_up;
         logic [EID_WIDTH-1:0]           eid;
         logic [TOKEN_ID_WIDTH-1:0]      token_id;
         logic [TOKEN_VALUE_WIDTH-1:0]   token_value;
@@ -162,13 +168,23 @@ package sdecoder_pkg;
         logic [SDMQ_RSP_ERR_WIDTH-1:0]  err;
     } SDPWU_FINISH_t;
 
+    // SDMQ 条目 (字段见设计方案 "条目内容"); 也是 SDMQ -> SLMD_CALC_SDMQ 的弹出内容
     typedef struct packed {
-        logic                       valid;
-        logic                       flushed;
-        logic                       page_walking;
-        logic                       responsed;
-        logic [REQ_ID_WIDTH-1:0]    id;
-        logic [PA_WIDTH-1:0]        pa;
+        // 数据类
+        logic [PA_MEM_WIDTH-1:0]        req_pa;               // 未命中请求的 PA[46:0]
+        logic [REQ_ID_WIDTH-1:0]        req_id;               // 未命中请求的 req_id
+        logic [PA_BASE_WIDTH-1:0]       pte_hit_pa_base;      // 用于拼装 SLMD
+        logic [EID_WIDTH-1:0]           pte_hit_eid;          // 用于拼装 SLMD
+        logic [TOKEN_ID_WIDTH-1:0]      pte_hit_token_id;     // 用于拼装 SLMD
+        logic [TOKEN_VALUE_WIDTH-1:0]   pte_hit_token_value;  // 用于拼装 SLMD
+        logic [S_PFN_WIDTH-1:0]         pte_hit_s_pfn;        // 用于拼装 SLMD
+        // 控制类
+        logic                           valid;                // 条目有效位
+        logic                           flushed;              // 被软件置无效 (刷新)
+        logic                           page_walk_start;      // 已分配给 SDPWU 开始过 Page Walk
+        logic                           page_walk_finish;     // 该条目的 Page Walk 已结束
+        logic [SDMQ_RSP_ERR_WIDTH-1:0]  page_walk_err;        // Page Walk 异常错误位
+        logic                           pte_hit;              // PTE 结果命中了当前条目
     } SDMQ_ITEM_t;
 
 

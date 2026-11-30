@@ -87,6 +87,8 @@ import sdecoder_pkg::*;
     logic                          chk_done;      // 本次判定已经有结论, 直接进 FINISH
     logic                          chk_hit;
     logic [SDMQ_RSP_ERR_WIDTH-1:0] chk_err;
+    logic [PA_BASE_WIDTH-1:0]      chk_pa_base;   // 本次 PTE 覆盖的 Tag 基址
+    logic [PA_UP_WIDTH-1:0]        chk_pa_up;     // 本次 PTE 覆盖的 Tag 上界
     logic [S_PFN_WIDTH-1:0]        chk_s_pfn;
     logic [EID_WIDTH-1:0]          chk_eid;
     logic [TOKEN_ID_WIDTH-1:0]     chk_token_id;
@@ -96,6 +98,8 @@ import sdecoder_pkg::*;
         chk_done        = 1'b0;
         chk_hit         = 1'b0;
         chk_err         = '0;
+        chk_pa_base     = '0;
+        chk_pa_up       = '0;
         chk_s_pfn       = '0;
         chk_eid         = '0;
         chk_token_id    = '0;
@@ -125,11 +129,13 @@ import sdecoder_pkg::*;
                 chk_err[SDMQ_RSP_ERR_PAGE_FAULT_BIT] = 1'b1;
             end
             else if (l1_seg_hit) begin
-                // 段式命中: SLA[52:30] = S_PFN + (PA[34:30] - SEG_BASE)
+                // 段式命中: 返回 PTE 原始的 S_PFN 与 Tag 范围;
+                // SLA[52:30] = S_PFN + (PA[34:30] - PA_Base[34:30]) 由 SLMD_CALC 计算
                 chk_done        = 1'b1;
                 chk_hit         = 1'b1;
-                chk_s_pfn       = l1_word_q[L1_S_PFN_LSB +: S_PFN_WIDTH] +
-                                  {18'b0, req_up - l1_seg_base};
+                chk_pa_base     = {req_q.pa[PA_WIDTH-1:PA_HIGH_LSB], l1_seg_base};
+                chk_pa_up       = l1_seg_base + l1_seg_len;
+                chk_s_pfn       = l1_word_q[L1_S_PFN_LSB +: S_PFN_WIDTH];
                 chk_eid         = l1_word_q[L1_EID_LSB +: EID_WIDTH];
                 chk_token_id    = l1_word_q[L1_TOKEN_ID_LSB +: TOKEN_ID_WIDTH];
                 chk_token_value = l1_word_q[L1_TOKEN_VALUE_LSB +: TOKEN_VALUE_WIDTH];
@@ -154,8 +160,11 @@ import sdecoder_pkg::*;
                 chk_err[SDMQ_RSP_ERR_PAGE_FAULT_BIT] = 1'b1;
             end
             else begin
+                // 页式命中: SLA[52:30] = S_PFN, Tag 范围就是本请求的 1GB 页
                 chk_done        = 1'b1;
                 chk_hit         = 1'b1;
+                chk_pa_base     = req_q.pa[PA_WIDTH-1:PA_BASE_LSB];
+                chk_pa_up       = req_q.pa[PA_BASE_LSB +: PA_UP_WIDTH];
                 chk_s_pfn       = l2_word_q[L2_S_PFN_LSB +: S_PFN_WIDTH];
                 chk_eid         = l2_word_q[L2_EID_LSB +: EID_WIDTH];
                 chk_token_id    = l2_word_q[L2_TOKEN_ID_LSB +: TOKEN_ID_WIDTH];
@@ -210,6 +219,7 @@ import sdecoder_pkg::*;
                 S_L1_CHK: begin
                     if (chk_done) begin
                         finish_q <= '{sdmq_idx: req_q.sdmq_idx, hit: chk_hit,
+                                      pa_base: chk_pa_base, pa_up: chk_pa_up,
                                       eid: chk_eid, token_id: chk_token_id,
                                       token_value: chk_token_value, s_pfn: chk_s_pfn,
                                       err: chk_err};
@@ -236,6 +246,7 @@ import sdecoder_pkg::*;
 
                 S_L2_CHK: begin
                     finish_q <= '{sdmq_idx: req_q.sdmq_idx, hit: chk_hit,
+                                  pa_base: chk_pa_base, pa_up: chk_pa_up,
                                   eid: chk_eid, token_id: chk_token_id,
                                   token_value: chk_token_value, s_pfn: chk_s_pfn,
                                   err: chk_err};
