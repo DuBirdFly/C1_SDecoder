@@ -130,7 +130,8 @@ import sdecoder_pkg::*;
 
     logic                           fill_en;
     logic [SDTLB_ENTRIES-1:0]       fill_en_vector_st0;     // comb
-    logic [SDTLB_ENTRIES-1:0]       fill_en_vector_st1;     // ff
+    logic [SDTLB_ENTRIES-1:0]       fill_en_vector_st0_r1;  // ff
+    logic [SDTLB_ENTRIES-1:0]       fill_en_vector_st1;     // comb
     logic [SDTLB_ENTRIES-1:0]       fill_en_vector_st2;     // ff
 
     SDTLB_FILL_ITEM_t               fill_item_st1;          // ff
@@ -264,14 +265,16 @@ import sdecoder_pkg::*;
     assign fill_busy    = fill_en | (fill_busy_cnt != '0);
     assign fill_ready   = ~inv_busy;
 
+    assign fill_en_vector_st1 = inv_busy ? '0 : fill_en_vector_st0_r1;
+
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            fill_en_vector_st1   <= '0;
-            fill_en_vector_st2   <= '0;
+            fill_en_vector_st0_r1   <= '0;
+            fill_en_vector_st2      <= '0;
         end
         else begin
-            fill_en_vector_st1   <= fill_en_vector_st0;
-            fill_en_vector_st2   <= fill_en_vector_st1;
+            fill_en_vector_st0_r1   <= fill_en_vector_st0;
+            fill_en_vector_st2      <= fill_en_vector_st1;
         end
     end
 
@@ -364,7 +367,7 @@ import sdecoder_pkg::*;
         .cam1_req_pa        (cam1_req_item.pa   ),
         .cam1_hit_vector    (cam1_hit_vector_st0),
 
-        .fill_en_vector     (inv_busy ? '0 : fill_en_vector_st1 ),
+        .fill_en_vector     (fill_en_vector_st1                 ),
         .fill_pa_base       (fill_item_st1.tag_item.pa_base     ),
         .fill_pa_up         (fill_item_st1.tag_item.pa_up       ),
 

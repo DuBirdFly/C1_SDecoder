@@ -20,6 +20,7 @@
 //   6. 置无效: inv_en 单拍脉冲, 当拍 fill_ready 拉低 (共 2 拍), 下一拍清条目;
 //      置无效期间 (在途装填正要写 TAG Latch 那拍) 的在途装填整个丢弃.
 //   7. 连续 N 拍置无效可以流水: 每一笔各自生效, fill_ready 低 N+1 拍.
+//   8. 满表淘汰 + 置无效: 被丢的装填不能写坏淘汰目标的 DATA (TAG 没写, DATA 也不能写).
 module tb_sdtlb_cam;
 
     import sdecoder_pkg::*;
@@ -51,6 +52,11 @@ module tb_sdtlb_cam;
                                              token_value: FILL_TOKEN_VALUE, s_pfn: FILL_S_PFN};
     // 第二笔装填换个段 (段外地址那一侧的), 这样置无效 (只命中第一段) 不会把它清掉
     localparam SDTLB_TAG_ITEM_t  EXP_TAG2 = '{pa_base: {OTHER_HI, 5'd3}, pa_up: 5'd5};
+
+    // 满表淘汰用例里 entry 0 的期望值 (第 i 笔装填的 eid / token_id / s_pfn 都是 i+1)
+    localparam SDTLB_TAG_ITEM_t  EXP_TAG_E0  = '{pa_base: '0, pa_up: '0};
+    localparam SDTLB_DATA_ITEM_t EXP_DATA_E0 = '{eid: 11'h001, token_id: 11'h001,
+                                                 token_value: 10'h000, s_pfn: 23'h00001};
 
     logic                       clk;
     logic                       rst_n;
@@ -414,6 +420,50 @@ module tb_sdtlb_cam;
         @(negedge clk);                     // c+3
         chk("第 2 笔生效, 条目 1 变无效",        (dut.tag_valid_vector[1] === 1'b0));
         chk("占用结束 fill_ready 放开",          (fill_ready === 1'b1));
+
+        // ------------------------------------------------------------------
+        // 7) 满表淘汰 + 置无效: 被丢的装填不能写坏淘汰目标的 DATA
+        //    TAG 的写使能被 inv_busy 门掉后, 淘汰目标还是旧映射、tag_valid 也还是 1;
+        //    这时 DATA 如果照写, 之后查表就会命中 "旧 TAG + 新 DATA"
+        $display("");
+        $display("--------------------------------------------------------------");
+        $display("满表淘汰 + 置无效: 被丢的装填不能写坏淘汰目标的 DATA");
+        @(posedge clk);                     // 连续装填 128 条, 第 i 笔落在 entry i (空闲优先取最低位)
+        fill_valid <= 1'b1;
+        for (int i = 0; i < SDTLB_ENTRIES; i++) begin
+            fill_item <= '{
+                tag_item : '{pa_base: {13'(i), 5'd0}, pa_up: 5'd0},
+                data_item: '{eid: 11'(i + 1), token_id: 11'(i + 1),
+                             token_value: 10'(i), s_pfn: 23'(i + 1)}
+            };
+            @(posedge clk);
+        end
+        // 表已经满了, 这一笔会淘汰 entry 0 (轮转指针的初始位置)
+        fill_item <= '{
+            tag_item : '{pa_base: {13'h0fff, 5'd0}, pa_up: 5'd0},
+            data_item: '{eid: 11'h7aa, token_id: 11'h7bb, token_value: 10'h2aa, s_pfn: 23'h5aa5a}
+        };
+        @(posedge clk);                     // 上一拍接受了这笔; 这一拍给它一拍不匹配的置无效
+        fill_valid <= 1'b0;
+        inv_en     <= 1'b1;
+        inv_sel    <= 1'b1;
+        inv_sel_pa <= {13'h0ffe, 5'd0};
+        @(posedge clk);
+        inv_en  <= 1'b0;
+        inv_sel <= 1'b0;
+        repeat (5) @(posedge clk);          // 等装填 / 置无效流水排空
+        @(posedge clk);                     // 查淘汰目标 entry 0 (PA = 0)
+        cam0_req_valid <= 1'b1;
+        cam0_req_item  <= '{id: 8'h70, pa: '0};
+        @(posedge clk);
+        cam0_req_valid <= 1'b0;
+        cam0_req_item  <= '0;
+        @(posedge clk);
+        @(posedge clk);
+        @(negedge clk);
+        chk("淘汰目标: 仍然命中旧映射", (cam0_hit_en === 1'b1));
+        chk("淘汰目标: TAG 没被改",     (cam0_hit_item.tag_item === EXP_TAG_E0));
+        chk("淘汰目标: DATA 没被写坏",  (cam0_hit_item.data_item === EXP_DATA_E0));
 
         // ------------------------------------------------------------------
         $display("");
