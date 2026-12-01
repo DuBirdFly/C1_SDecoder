@@ -9,6 +9,7 @@ module age_matrix #(
 ) (
     input  logic                    clk,
 
+    // request position: 1-hot, 1 表示有请求到达 (通常来自 "找空闲条目" 的结果)
     input  logic [ITEM_DEPTH-1:0]   req_pos_1,
     input  logic [ITEM_DEPTH-1:0]   req_pos_2,
 

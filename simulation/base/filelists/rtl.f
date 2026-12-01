@@ -25,6 +25,6 @@
 ./rtl/sdpwu_ctrl.sv
 ./rtl/sdpwu_top.sv
 
-./rtl/sdmq.sv
+./rtl/sdmq_entry.sv
 
 ./rtl/sdecoder-undef.svh

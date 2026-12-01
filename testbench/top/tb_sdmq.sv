@@ -340,7 +340,7 @@ module tb_sdmq;
     );
         chk("pop_item.valid", sdmq_pop_item.valid === 1'b1);
         chk("pop_item.req_id", sdmq_pop_item.req_id === exp_id);
-        chk("pop_item.req_pa", sdmq_pop_item.req_pa === exp_pa[PA_MEM_WIDTH-1:0]);
+        chk("pop_item.req_pa", sdmq_pop_item.req_pa === exp_pa);
         chk("pop_item.pte_hit", sdmq_pop_item.pte_hit === exp_pte_hit);
         chk("pop_item.flushed", sdmq_pop_item.flushed === exp_flushed);
         chk("pop_item.page_walk_finish", sdmq_pop_item.page_walk_finish === exp_finish);
@@ -378,8 +378,8 @@ module tb_sdmq;
         // cam0 取最低空闲条目 0, cam1 取最高空闲条目 15
         chk("cam0 装进 entry 0", (dut.valid_vec[0] === 1'b1));
         chk("cam1 装进 entry 15", (dut.valid_vec[15] === 1'b1));
-        chk("entry 0 PA", (dut.item[0].req_pa === PA_A[PA_MEM_WIDTH-1:0]));
-        chk("entry 15 PA", (dut.item[15].req_pa === PA_B[PA_MEM_WIDTH-1:0]));
+        chk("entry 0 PA", (dut.item[0].req_pa === PA_A));
+        chk("entry 15 PA", (dut.item[15].req_pa === PA_B));
         chk("entry 0 id", (dut.item[0].req_id === ID_A));
         chk("entry 15 id", (dut.item[15].req_id === ID_B));
         chk("两笔装填后 almost_full 仍为 0", (almost_full === 1'b0));
@@ -473,8 +473,8 @@ module tb_sdmq;
 
         miss_pulse(1'b1, PA_C, ID_C, 1'b0, '0, '0);
         miss_pulse(1'b1, PA_D, ID_D, 1'b0, '0, '0);
-        chk("PA_C 装进 entry 0", (dut.item[0].req_pa === PA_C[PA_MEM_WIDTH-1:0]));
-        chk("PA_D 装进 entry 1", (dut.item[1].req_pa === PA_D[PA_MEM_WIDTH-1:0]));
+        chk("PA_C 装进 entry 0", (dut.item[0].req_pa === PA_C));
+        chk("PA_D 装进 entry 1", (dut.item[1].req_pa === PA_D));
 
         wait_pw_valid();
         chk("PA_C 的 PW 是 entry 0", (sdmq_pw_item.sdmq_idx === SDMQ_IDX_WIDTH'(0)));
@@ -534,7 +534,7 @@ module tb_sdmq;
         $display("3) fill_ready 决定回填是否发生");
 
         miss_pulse(1'b1, PA_E, ID_E, 1'b0, '0, '0);
-        chk("PA_E 装进 entry 0", (dut.item[0].req_pa === PA_E[PA_MEM_WIDTH-1:0]));
+        chk("PA_E 装进 entry 0", (dut.item[0].req_pa === PA_E));
         wait_pw_valid();
         pw_handshake();
 
@@ -552,7 +552,7 @@ module tb_sdmq;
         pop_handshake();
 
         miss_pulse(1'b1, PA_F, ID_F, 1'b0, '0, '0);
-        chk("PA_F 装进 entry 0", (dut.item[0].req_pa === PA_F[PA_MEM_WIDTH-1:0]));
+        chk("PA_F 装进 entry 0", (dut.item[0].req_pa === PA_F));
         wait_pw_valid();
         pw_handshake();
 
@@ -654,7 +654,7 @@ module tb_sdmq;
             chk($sformatf("entry %0d valid", i), (dut.valid_vec[i] === 1'b1));
             chk($sformatf("entry %0d flushed", i), (dut.item[i].flushed === 1'b1));
             chk($sformatf("entry %0d req_id", i), (dut.item[i].req_id === id_i));
-            chk($sformatf("entry %0d req_pa", i), (dut.item[i].req_pa === pa_i[PA_MEM_WIDTH-1:0]));
+            chk($sformatf("entry %0d req_pa", i), (dut.item[i].req_pa === pa_i));
 
             if (i < 14) begin
                 chk($sformatf("entry %0d 后 almost_full 仍为 0", i), (almost_full === 1'b0));
