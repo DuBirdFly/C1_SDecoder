@@ -42,8 +42,7 @@ import sdecoder_pkg::*;
 
     // =====================================================================
     // 置无效 (刷新) 接口
-    input  logic                                inv_valid,
-    output logic                                inv_ready,
+    input  logic                                inv_en,
     input  logic                                inv_all,
     input  logic                                inv_sel,
     input  logic [PA_BASE_WIDTH-1:0]            inv_sel_pa
@@ -54,12 +53,12 @@ import sdecoder_pkg::*;
     // =====================================================================
 
     // fill_busy 时, 可以继续 fill, 但不能进行 cam 查表
-    localparam logic [1:0] FILL_BUSY_CNT_MAX = 2'd3;
-    localparam int         FILL_BUSY_CNT_WIDTH = $clog2(FILL_BUSY_CNT_MAX + 1);
+    localparam FILL_BUSY_CNT_MAX = 3;
+    localparam FILL_BUSY_CNT_WIDTH = $clog2(FILL_BUSY_CNT_MAX + 1);
 
-    // inv_busy 时, 不接收 fill, 也不接收下一笔 inv, 但可以 cam 查表
-    localparam logic [1:0] INV_BUSY_CNT_MAX = 2'd2;
-    localparam int         INV_BUSY_CNT_WIDTH = $clog2(INV_BUSY_CNT_MAX + 1);
+    // inv_busy 时, 可以继续 inv, 可以 cam 查表, 但不能继续 fill (且放弃在途 fill)
+    localparam INV_BUSY_CNT_MAX = 1;
+    localparam INV_BUSY_CNT_WIDTH = $clog2(INV_BUSY_CNT_MAX + 1);
 
     // =====================================================================
     // TLB 状态
@@ -78,11 +77,11 @@ import sdecoder_pkg::*;
     logic                         cam1_req_en;
 
     // 查表 (ST0)
-    logic [SDTLB_ENTRIES-1:0]     cam0_hit_vector_st0;                      // comb
-    logic                         cam0_hit_en_st0;                         // comb
+    logic [SDTLB_ENTRIES-1:0]     cam0_hit_vector_st0;      // comb
+    logic                         cam0_hit_en_st0;          // comb
 
-    logic [SDTLB_ENTRIES-1:0]     cam1_hit_vector_st0;                      // comb
-    logic                         cam1_hit_en_st0;                         // comb
+    logic [SDTLB_ENTRIES-1:0]     cam1_hit_vector_st0;      // comb
+    logic                         cam1_hit_en_st0;          // comb
 
     // 查表 (ST1)
     logic                         cam0_req_en_st1;          // ff
@@ -145,14 +144,12 @@ import sdecoder_pkg::*;
     // =====================================================================
 
     logic [INV_BUSY_CNT_WIDTH-1:0]  inv_busy_cnt;
-
-    logic                           inv_start;
     logic                           inv_busy;
-    logic                           inv_done;
 
-    logic                           inv_all_r;
-    logic                           inv_sel_r;
-    logic [PA_BASE_WIDTH-1:0]       inv_sel_pa_r;
+    logic                           inv_en_st1;
+    logic                           inv_all_st1;
+    logic                           inv_sel_st1;
+    logic [PA_BASE_WIDTH-1:0]       inv_sel_pa_st1;
 
     // =====================================================================
     // 查表相关
@@ -302,22 +299,27 @@ import sdecoder_pkg::*;
     // 置无效 (刷新) 相关
     // =====================================================================
 
-    assign inv_start = inv_valid & inv_ready;
-    assign inv_busy  = inv_start | (inv_busy_cnt != '0);
-    assign inv_done  = (inv_busy_cnt == INV_BUSY_CNT_MAX);
-
-    assign inv_ready = (inv_busy_cnt == '0);
+    assign inv_busy  = inv_en | (inv_busy_cnt != '0);
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            inv_all_r    <= 1'b0;
-            inv_sel_r    <= 1'b0;
-            inv_sel_pa_r <= '0;
+            inv_en_st1      <= 1'b0;
         end
-        else if (inv_start) begin
-            inv_all_r    <= inv_all;
-            inv_sel_r    <= inv_sel;
-            inv_sel_pa_r <= inv_sel_pa;
+        else begin
+            inv_en_st1      <= inv_en;
+        end
+    end
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            inv_all_st1    <= 1'b0;
+            inv_sel_st1    <= 1'b0;
+            inv_sel_pa_st1 <= '0;
+        end
+        else begin
+            inv_all_st1    <= inv_all;
+            inv_sel_st1    <= inv_sel;
+            inv_sel_pa_st1 <= inv_sel_pa;
         end
     end
 
@@ -325,11 +327,14 @@ import sdecoder_pkg::*;
         if (!rst_n) begin
             inv_busy_cnt <= '0;
         end
-        else if (inv_start) begin
+        else if (inv_en) begin
             inv_busy_cnt <= 1'b1;
         end
-        else if (inv_busy) begin
-            inv_busy_cnt <= inv_done ? '0 : (inv_busy_cnt + 1'b1);
+        else if (inv_busy_cnt == INV_BUSY_CNT_MAX) begin
+            inv_busy_cnt <= '0;
+        end
+        else if (inv_busy_cnt != '0) begin
+            inv_busy_cnt <= inv_busy_cnt + 1'b1;
         end
     end
 
@@ -359,14 +364,14 @@ import sdecoder_pkg::*;
         .cam1_req_pa        (cam1_req_item.pa   ),
         .cam1_hit_vector    (cam1_hit_vector_st0),
 
-        .fill_en_vector     (fill_en_vector_st1                 ),
+        .fill_en_vector     (inv_busy ? '0 : fill_en_vector_st1 ),
         .fill_pa_base       (fill_item_st1.tag_item.pa_base     ),
         .fill_pa_up         (fill_item_st1.tag_item.pa_up       ),
 
-        .inv_en             (inv_done           ),
-        .inv_all            (inv_all_r          ),
-        .inv_sel            (inv_sel_r          ),
-        .inv_sel_pa         (inv_sel_pa_r       ),
+        .inv_en             (inv_en_st1         ),
+        .inv_all            (inv_all_st1        ),
+        .inv_sel            (inv_sel_st1        ),
+        .inv_sel_pa         (inv_sel_pa_st1     ),
 
         .tag_item           (tag_item           ),
         .tag_valid_vector   (tag_valid_vector   )
@@ -444,10 +449,15 @@ import sdecoder_pkg::*;
     `assert_clk(a_cam0_pa47_zero, (cam0_req_valid |-> !cam0_req_item.pa[PA_WIDTH-1]))
     `assert_clk(a_cam1_pa47_zero, (cam1_req_valid |-> !cam1_req_item.pa[PA_WIDTH-1]))
     `assert_clk(a_fill_pa47_zero, (fill_en |-> !fill_item.tag_item.pa_base[PA_BASE_WIDTH-1]))
-    `assert_clk(a_inv_sel_pa47_zero,  ((inv_start && inv_sel) |-> !inv_sel_pa[PA_BASE_WIDTH-1]))
 
-    // 同一次软件刷新只允许一种方式: 握手当拍 inv_all 与 inv_sel 不能同时为 1
-    `assert_clk(a_inv_exclusive, (inv_start |-> !(inv_all && inv_sel)))
+    // 装填的时候, fill_pa_up 必须大于等于 fill_pa_base 的低位 (否则就是非法的装填请求)
+    // 口径: 看被接受的那笔装填 (fill_en) 的原始 item; Tag 里的 fill_pa_*_r 比 fill_en 晚一拍,
+    //       fill_en 当拍它还是上一笔的值, 不能拿它来查"这笔请求是否合法"
+    `assert_clk(a_fill_pa_range_valid, (fill_en |-> (fill_item.tag_item.pa_up >= fill_item.tag_item.pa_base[PA_UP_WIDTH-1:0])))
+    `assert_clk(a_inv_sel_pa47_zero,  ((inv_en && inv_sel) |-> !inv_sel_pa[PA_BASE_WIDTH-1]))
+
+    // 同一次软件刷新只允许一种方式: inv_en 当拍 inv_all 与 inv_sel 不能同时为 1
+    `assert_clk(a_inv_exclusive, (inv_en |-> !(inv_all && inv_sel)))
 `endif
 
 endmodule

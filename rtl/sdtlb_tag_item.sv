@@ -13,10 +13,12 @@
 // tag_valid(ff)    ________/‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
 // tag_item(latch)  X.......???4..............???5........
 // camN_req_match   X.......???????___________???????_____
+// inv_sel_match    X.......???????___________???????_____
 //
-// 注: camN_req_match 的 "?" 长度大概率大于 1 拍, 其中包括半拍 latch 写入
-//     以及半拍的 CAM 组合逻辑比较. 所以需要断言 fill_en_icg 所在的整拍
-//     都不允许进行 camN_req_en 查表 (因为此时 camN_req_match 不可信)
+// 注: camN_req_match 和 inv_sel_match 的 "?" 长度大概率大于 1 拍, 其中包括
+// 半拍 latch 写入, 以及半拍的 CAM 组合逻辑比较. 所以需要断言 fill_en_icg
+// 所在的整拍都没有进行 camN_req_en 或 inv_sel 查表 (因为此时 camN_req_match
+// 和 inv_sel_match 都不可信)
 
 module sdtlb_tag_item
 import sdecoder_pkg::*;
@@ -90,6 +92,7 @@ import sdecoder_pkg::*;
         end
     end
 
+    // always_latch 使用 "<=" 符号进行赋值, 见 <<IEEE-1800-2023>> 9.2.2.3 Latched logic always_latch procedure
     always_latch begin
         if (fill_en_icg) begin
             tag_item.pa_base <= fill_pa_base;
@@ -101,15 +104,15 @@ import sdecoder_pkg::*;
     assign cam1_hit = cam1_req_en && tag_valid && cam1_req_match;
 
 `ifdef ASSERT_ON
-    // 装填的时候, fill_pa_up 必须大于等于 fill_pa_base (否则就是非法的装填请求)
-    `assert_clk(a_fill_pa_range_valid, ((fill_en == 1'b0) || (fill_pa_up >= fill_pa_base[PA_UP_WIDTH-1:0])))
-
-    // 装填有效当拍 (T+1, 给 icg 布防) 和下一拍 (T+2, 正式写 Latch) 都不允许查表:
-    // 前者是为了不在写窗口打开时命中一个还在装的条目, 后者是 Latch 正在被写、比较结果不可信.
-    // sdtlb 顶层还有一条覆盖 T+0 / T+1 / T+2 三拍的断言 (a_camN_req_fill_exclusive), 这里是条目自己那部分
-    `assert_clk(a_fill_cam_exclusive,      (fill_en |->  !(cam0_req_en || cam1_req_en)))
+    // fill_en 装填的当拍, 不允许 cam (因为 Latch 正在被写、camN_req_match 的比较结果不可信)
+    // 装填在途那几拍由外层 camN_req_ready 握手挡住, 这里只查条目自己看到的使能
+    `assert_clk(a_fill_cam_exclusive,      (fill_en |-> !(cam0_req_en || cam1_req_en)))
     `assert_clk(a_fill_next_cam_exclusive, (fill_en |=> !(cam0_req_en || cam1_req_en)))
 
+    // inv_sel 置无效的当拍, 不允许 fill (因为 Latch inv_sel_match 的比较结果不可信)
+    `assert_clk(a_inv_sel_fill_exclusive, (inv_en & inv_sel) |-> !fill_en)
+
+    // 给 sdtlb_tag 模块用的
     wire inv_match_for_assert = tag_valid & inv_en & inv_sel & inv_sel_match;
 `endif
 

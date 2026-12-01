@@ -32,7 +32,21 @@ Latch 是电平敏感的, 写使能只要在数据切换的那一小段窗口里
 - 正确做法: 写使能直接由 FF 给出; 若必须是 "拍使能 & 目标 one-hot", 就把这个组合收进同一条 assign 且输入全是 FF, 中间不要再有组合节点 (老写法 `fill_en ? victim_sel : 0` 就是这样, 两个输入都是 FF, NBA 之后只求值一次)
 - 电气上同样成立: 上面那个 delta 窗口就是真实电路里 "使能比数据晚到一个传播延迟", 不是纯仿真问题. 主要靠设计保证 (数据先稳住再给使能); 也可以把使能做成门控时钟 (用 ICG 单元, 它在时钟低电平期用内部 latch 采样使能, 门控时钟不会切出半拍的窄脉冲), 或改用库里带 enable / scan 的 latch 单元 (使能变成单元正式端口, 有 setup/hold 与最小脉宽约束可被 STA 检查, DFT 也可控; 但它本身不消除毛刺)
 
-保险设计: Latch 的 fill_en 和 fill_data 都来自于纯粹的单 FF, 不要任何组合逻辑
+保险设计: fill_en_icg 必须是 laych_icg 的直出信号, data_ff 必须是纯粹的单 FF
+
+```sv
+icg u_icg (
+    .CP     (clk),
+    .E      (fill_en),      // (整拍信号) 可以是长组合逻辑链
+    .Q      (fill_en_icg)   // (半拍信号) 不可再拼组合逻辑
+);
+
+always_latch begin
+    // fill_en_icg 必须是 laych_icg 的直出信号, data_ff 必须是纯粹的单 FF
+    if (fill_en_icg)
+        data_latch = data_ff;
+end
+```
 
 ## 连续背靠背装填 Latch
 
