@@ -4,7 +4,7 @@
 // SDTLB 的总线事务: 用各端口的使能描述一拍里同时发生的事 (不再用 kind 区分)
 //   cam0_req_en / cam1_req_en : 查表请求 (driver 会拉 valid 等 ready 握手), 响应由 monitor 采样
 //   fill_en                   : 装填一个条目 (Page Walk 结果), 同样走 valid / ready
-//   inv_en                    : 置无效总使能, 与 inv_all / inv_sel 同拍有效
+//   inv_en                    : 置无效单拍脉冲, 与 inv_all / inv_sel 同拍有效
 //   wait_cycles_en            : 空等 wait_cycles 拍 (只在 driver 侧有意义)
 //
 // 后半部分是 monitor 逐拍采到的握手 / 响应现场 (scoreboard 的参考模型按拍推进)
@@ -45,8 +45,6 @@ class SdtlbItem extends uvm_sequence_item;
         `uvm_field_int (fill_valid,                       UVM_ALL_ON)
         `uvm_field_int (fill_ready,                       UVM_ALL_ON)
         `uvm_field_int (fill_item,                        UVM_ALL_ON)
-        `uvm_field_int (inv_valid,                        UVM_ALL_ON)
-        `uvm_field_int (inv_ready,                        UVM_ALL_ON)
     `uvm_object_utils_end
 
     // ---------------------------------------------------------------
@@ -55,6 +53,7 @@ class SdtlbItem extends uvm_sequence_item;
     rand logic                          cam0_req_en;
     rand logic                          cam1_req_en;
     rand logic                          fill_en;
+    // driver 侧当刺激 (单拍脉冲), monitor 侧也用它带回采到的脉冲
     rand logic                          inv_en;
     rand logic                          wait_cycles_en;
 
@@ -96,9 +95,6 @@ class SdtlbItem extends uvm_sequence_item;
     logic                               fill_valid;
     logic                               fill_ready;
     SDTLB_FILL_ITEM_t                   fill_item;
-
-    logic                               inv_valid;
-    logic                               inv_ready;
 
     function new(string name = "SdtlbItem");
         super.new(name);

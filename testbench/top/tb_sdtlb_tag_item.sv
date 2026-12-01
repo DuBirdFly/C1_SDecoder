@@ -2,13 +2,12 @@
 
 `timescale 1ns/1ps
 
-// sdtlb_tag_item 单元自检: 装填 (fill), 置无效 (inv), 以及两者同拍时条目层的优先级.
+// sdtlb_tag_item 单元自检: 装填 (fill) 与置无效 (inv) 的行为.
 //
-// 装填与置无效的仲裁在阵列层做 (写阵列拍有 inv 就丢这次装填), 条目层保留 inv 优先做兜底:
+// 注意: 装填和置无效不允许同拍 —— 顶层用 inv_busy 把"写阵列那拍"的在途装填门掉,
+//       条目层也有断言 a_inv_sel_fill_exclusive 兜底, 所以本 tb 只测顺序发生的组合.
 //
-//   Valid 的更新优先级: inv_all || inv_match  >  fill_en
-//
-// 本 tb 的次序: 只装填 (正常) -> 只置无效 (正常) -> 同拍 inv + fill (inv 赢).
+// 本 tb 的次序: 只装填 -> 只置无效 -> inv_sel 不匹配 (不清) -> inv_all (清) -> 再装填恢复命中.
 module tb_sdtlb_tag_item;
 
     import sdecoder_pkg::*;
@@ -65,7 +64,8 @@ module tb_sdtlb_tag_item;
         .cam1_req_pa      (cam1_req_pa    ),
         .cam1_hit         (cam1_hit       ),
 
-        .fill_en       (fill_en     ),
+        .fill_en       (fill_en     ),      // 整拍: 写 tag_valid
+        .fill_en_icg   (fill_en     ),      // 半拍: 写 Latch (本 tb 没有 ICG, 直接同拍给)
         .fill_pa_base  (fill_pa_base),
         .fill_pa_up    (fill_pa_up  ),
 
@@ -138,26 +138,14 @@ module tb_sdtlb_tag_item;
         inv_sel     <= 1'b0;
     endtask
 
-    // 同一拍请求 "置无效 inv_base" 和 "装填 base"; 返回这一沿之后的 Valid
-    // (装填的地址和置无效的地址要分开: 装填不会与条目现存的有效内容重叠, 见 a_fill_no_overlap_self)
-    task automatic do_fill_and_inv(
-        input  logic [PA_BASE_WIDTH-1:0] base,
-        input  logic [PA_UP_WIDTH-1:0]   up,
-        input  logic [PA_BASE_WIDTH-1:0] inv_base,
-        output logic                     valid_after
-    );
+    // 清所有条目 (inv_all), 拉高一拍
+    task automatic do_inv_all();
         wait_cycle();
-        fill_pa_base <= base;
-        fill_pa_up   <= up;
-        fill_en      <= 1'b1;
-        inv_en      <= 1'b1;
-        inv_sel_pa  <= inv_base;
-        inv_sel     <= 1'b1;
-        wait_cycle();                   // 同一沿: inv 清位与 fill 置位撞车
-        valid_after = tag_valid;
-        fill_en <= 1'b0;
-        inv_en      <= 1'b0;
-        inv_sel     <= 1'b0;
+        inv_en  <= 1'b1;
+        inv_all <= 1'b1;
+        wait_cycle();                   // 这一沿清 Valid
+        inv_en  <= 1'b0;
+        inv_all <= 1'b0;
     endtask
 
     // 查一次表 (命中是组合输出, 在请求有效的那一拍取值)
@@ -174,7 +162,6 @@ module tb_sdtlb_tag_item;
     endtask
 
     logic hit;
-    logic valid_after;
 
     initial begin
         cam0_req_en     = 1'b0;
@@ -189,7 +176,6 @@ module tb_sdtlb_tag_item;
         inv_sel          = 1'b0;
         inv_sel_pa          = '0;
         hit             = 1'b0;
-        valid_after     = 1'b0;
 
         wait (rst_n === 1'b1);
         repeat (10) wait_cycle();
@@ -210,24 +196,24 @@ module tb_sdtlb_tag_item;
         chk("只置无效: 查表不命中", hit === 1'b0);
 
         // ====================================================================
-        // 同拍 inv + fill (条目当前无效) -> 置无效优先, 本次装填丢弃
-        //   注: 装填不会与现存有效条目重叠 (设计不变量), 所以这里在无效条目上测同拍
-        do_fill_and_inv(TAG_A, TAG_A_UP, TAG_A, valid_after);
-        $display("");
-        $display("--------------------------------------------------------------");
-        $display("同拍 inv + fill: 置无效优先, 装填被丢弃");
-        $display("  tag_valid   = %b", tag_valid);
-        $display("  tag_item.pa_base = 0x%h", tag_item.pa_base);
-        $display("--------------------------------------------------------------");
-        chk("同拍 inv+fill: 置无效赢, Valid = 0", valid_after === 1'b0);
-        chk("同拍 inv+fill: 拍末 Valid 仍为 0", tag_valid === 1'b0);
+        // inv_sel 地址不匹配 -> 有效条目保持不变
+        do_fill(TAG_A, TAG_A_UP);
+        do_inv(TAG_B);
+        chk("inv_sel 不匹配: Valid 保持 1", tag_valid === 1'b1);
         do_req(TAG_A, hit);
-        chk("同拍 inv+fill: 查表不命中", hit === 1'b0);
+        chk("inv_sel 不匹配: 仍然命中", hit === 1'b1);
 
-        // 装填通路没被这次仲裁破坏: 再来一次普通装填仍能命中
+        // ====================================================================
+        // inv_all -> 有效条目被清掉
+        do_inv_all();
+        chk("inv_all: Valid = 0", tag_valid === 1'b0);
+        do_req(TAG_A, hit);
+        chk("inv_all: 查表不命中", hit === 1'b0);
+
+        // 装填通路没被破坏: 清空后再来一次普通装填仍能命中
         do_fill(TAG_A, TAG_A_UP);
         do_req(TAG_A, hit);
-        chk("仲裁后再装填: 恢复命中", (tag_valid === 1'b1) && (hit === 1'b1));
+        chk("清空后再装填: 恢复命中", (tag_valid === 1'b1) && (hit === 1'b1));
 
         $display("\n%0d checks, %0d errors", checks, errors);
         if (errors == 0) begin

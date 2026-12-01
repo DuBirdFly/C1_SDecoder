@@ -1,7 +1,7 @@
 `ifndef _SDTLB_DRV_SV_
 `define _SDTLB_DRV_SV_
 
-// SDTLB 的 driver: 三个接口都是 valid / ready 握手
+// SDTLB 的 driver: 查表 / 装填是 valid / ready 握手, 置无效是 inv_en 单拍脉冲
 //   每个端口一个 task, driver 里 fork-join 并行驱动 (某个端口等 ready 时不挡别的端口)
 //   查表请求的 id 由 driver 自己发号 (每次 +1), scoreboard 从 monitor 采样到的 req_item 里拿
 class SdtlbDrv extends uvm_driver#(SdtlbItem);
@@ -34,7 +34,7 @@ class SdtlbDrv extends uvm_driver#(SdtlbItem);
         vif.drv.cam0_req_valid <= 1'b0;
         vif.drv.cam1_req_valid <= 1'b0;
         vif.drv.fill_valid     <= 1'b0;
-        vif.drv.inv_valid      <= 1'b0;
+        vif.drv.inv_en         <= 1'b0;
         vif.drv.inv_all        <= 1'b0;
         vif.drv.inv_sel        <= 1'b0;
         vif.drv.inv_sel_pa     <= '0;
@@ -108,15 +108,16 @@ class SdtlbDrv extends uvm_driver#(SdtlbItem);
         end
     endtask
 
-    // 置无效: payload 在握手当拍被 DUT 锁存, 所以握完手就能撤
+    // 置无效: inv_en 只拉高一拍, payload 在这一拍被 DUT 锁存, 下一拍才真正清条目
+    // (没有 ready: 置无效永远被接收, 它自己负责让 fill_ready 拉低)
     task inv_drive(SdtlbItem tr);
         if (tr.inv_en) begin
-            vif.drv.inv_valid  <= 1'b1;
+            vif.drv.inv_en     <= 1'b1;
             vif.drv.inv_all    <= tr.inv_all;
             vif.drv.inv_sel    <= tr.inv_sel;
             vif.drv.inv_sel_pa <= tr.inv_sel_pa;
-            do @(vif.drv); while (vif.drv.inv_ready !== 1'b1);
-            vif.drv.inv_valid  <= 1'b0;
+            @(vif.drv);
+            vif.drv.inv_en     <= 1'b0;
             vif.drv.inv_all    <= 1'b0;
             vif.drv.inv_sel    <= 1'b0;
             vif.drv.inv_sel_pa <= '0;

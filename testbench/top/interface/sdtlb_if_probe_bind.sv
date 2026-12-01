@@ -26,8 +26,7 @@ bind sdtlb sdtlb_if_probe u_sdtlb_if_probe_bind (
     .fill_ready         (fill_ready),
     .fill_item          (fill_item),
 
-    .inv_valid          (inv_valid),
-    .inv_ready          (inv_ready),
+    .inv_en             (inv_en),
     .inv_all            (inv_all),
     .inv_sel            (inv_sel),
     .inv_sel_pa         (inv_sel_pa)

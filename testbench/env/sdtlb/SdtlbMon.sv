@@ -4,8 +4,8 @@
 // SDTLB 的 monitor: 逐拍采样 DUT 引脚上的握手与响应, 一拍发一个 item 给 scoreboard
 //   - 请求侧: 采 valid / ready / req_item (scoreboard 用 valid&ready 判"这一拍被接受")
 //   - 响应侧: 采 hit_en / hit_item / miss_en / miss_item (st3 的响应 + st1 的未命中请求)
-//   - 装填 / 置无效: 采 valid / ready 与 payload
-//   scoreboard 按拍推进参考模型 (装填 4 拍、查表响应 3 拍、未命中 1 拍、置无效 3 拍)
+//   - 装填: 采 valid / ready 与 payload; 置无效: 采单拍脉冲 inv_en 与 payload
+//   scoreboard 按拍推进参考模型 (装填 3 拍后可见、查表响应 3 拍、未命中 1 拍、置无效 2 拍生效)
 class SdtlbMon extends uvm_monitor;
 
     `uvm_component_utils(SdtlbMon)
@@ -57,8 +57,7 @@ class SdtlbMon extends uvm_monitor;
             tr.fill_ready       = (vif.mon.fill_ready === 1'b1);
             tr.fill_item        = vif.mon.fill_item;
 
-            tr.inv_valid        = (vif.mon.inv_valid === 1'b1);
-            tr.inv_ready        = (vif.mon.inv_ready === 1'b1);
+            tr.inv_en           = (vif.mon.inv_en === 1'b1);
             tr.inv_all          = (vif.mon.inv_all === 1'b1);
             tr.inv_sel          = (vif.mon.inv_sel === 1'b1);
             tr.inv_sel_pa       = vif.mon.inv_sel_pa;
@@ -83,15 +82,15 @@ class SdtlbMon extends uvm_monitor;
                 $sformatf("装填地址在 IO 空间: 0x%0h", tr.fill_item.tag_item.pa_base)
             )
         end
-        if (tr.inv_valid && tr.inv_sel && vif.mon.inv_sel_pa[PA_BASE_WIDTH-1]) begin
+        if (tr.inv_en && tr.inv_sel && vif.mon.inv_sel_pa[PA_BASE_WIDTH-1]) begin
             `uvm_warning(
                 "PA47",
                 $sformatf("置无效地址在 IO 空间: 0x%0h", vif.mon.inv_sel_pa)
             )
         end
         // 同一次软件刷新只允许一种方式
-        if (tr.inv_valid && vif.mon.inv_all && vif.mon.inv_sel) begin
-            `uvm_warning("INV", "inv_valid 当拍 inv_all 与 inv_sel 同时为 1")
+        if (tr.inv_en && vif.mon.inv_all && vif.mon.inv_sel) begin
+            `uvm_warning("INV", "inv_en 当拍 inv_all 与 inv_sel 同时为 1")
         end
     endfunction
 

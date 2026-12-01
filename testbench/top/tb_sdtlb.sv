@@ -45,8 +45,7 @@ module tb_sdtlb;
         .fill_ready         (sdtlb_if.fill_ready        ),
         .fill_item          (sdtlb_if.fill_item         ),
 
-        .inv_valid          (sdtlb_if.inv_valid         ),
-        .inv_ready          (sdtlb_if.inv_ready         ),
+        .inv_en             (sdtlb_if.inv_en            ),
         .inv_all            (sdtlb_if.inv_all           ),
         .inv_sel            (sdtlb_if.inv_sel           ),
         .inv_sel_pa         (sdtlb_if.inv_sel_pa        )

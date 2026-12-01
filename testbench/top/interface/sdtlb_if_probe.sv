@@ -32,8 +32,7 @@ import sdecoder_pkg::*;
     input  logic                    fill_ready,
     input  SDTLB_FILL_ITEM_t        fill_item,
 
-    input  logic                    inv_valid,
-    input  logic                    inv_ready,
+    input  logic                    inv_en,
     input  logic                    inv_all,
     input  logic                    inv_sel,
     input  logic [PA_BASE_WIDTH-1:0] inv_sel_pa
@@ -66,8 +65,7 @@ import sdecoder_pkg::*;
         input fill_ready;
         input fill_item;
 
-        input inv_valid;
-        input inv_ready;
+        input inv_en;
         input inv_all;
         input inv_sel;
         input inv_sel_pa;

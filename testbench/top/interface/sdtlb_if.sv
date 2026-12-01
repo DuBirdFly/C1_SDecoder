@@ -1,10 +1,11 @@
 // SDTLB 的 driver 接口: tb 顶层例化, 直接连到 sdtlb 的端口 (不再经过 wrapper)
 //
-// 三个接口都是 valid / ready 握手:
+// 查表 / 装填是 valid / ready 握手, 置无效是单拍 inv_en 脉冲:
 //   查表 : camN_req_valid / camN_req_ready, 请求内容是 SDTLB_REQ_ITEM_t (id + pa);
 //          响应比请求晚 3 拍 (camN_hit_en + camN_hit_item), 未命中请求晚 1 拍
 //   装填 : fill_valid / fill_ready, 内容是 SDTLB_FILL_ITEM_t (tag + data), 4 拍装完
-//   置无效: inv_valid / inv_ready, inv_all / inv_sel / inv_sel_pa 在握手当拍被 DUT 锁存
+//   置无效: inv_en 单拍脉冲, inv_all / inv_sel / inv_sel_pa 在本拍被 DUT 锁存,
+//           下一拍才真正去清条目 (参数锁存的那一拍不需要 ready)
 interface sdtlb_if
 import sdecoder_pkg::*;
 
@@ -39,9 +40,8 @@ import sdecoder_pkg::*;
     logic                               fill_ready;
     SDTLB_FILL_ITEM_t                   fill_item;
 
-    // 置无效 (刷新) 请求: inv_all / inv_sel 只在握手当拍起作用
-    logic                               inv_valid;
-    logic                               inv_ready;
+    // 置无效 (刷新) 请求: inv_en 是单拍脉冲, inv_all / inv_sel 只在它有效的当拍起作用
+    logic                               inv_en;
     logic                               inv_all;
     logic                               inv_sel;
     logic [PA_BASE_WIDTH-1:0]           inv_sel_pa;
@@ -58,7 +58,7 @@ import sdecoder_pkg::*;
         output fill_valid;
         output fill_item;
 
-        output inv_valid;
+        output inv_en;
         output inv_all;
         output inv_sel;
         output inv_sel_pa;
@@ -66,7 +66,6 @@ import sdecoder_pkg::*;
         input  cam0_req_ready;
         input  cam1_req_ready;
         input  fill_ready;
-        input  inv_ready;
 
         input  cam0_hit_en;
         input  cam0_hit_item;
@@ -102,8 +101,7 @@ import sdecoder_pkg::*;
         input  fill_ready;
         input  fill_item;
 
-        input  inv_valid;
-        input  inv_ready;
+        input  inv_en;
         input  inv_all;
         input  inv_sel;
         input  inv_sel_pa;

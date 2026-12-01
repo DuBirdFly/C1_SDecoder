@@ -93,8 +93,9 @@ class SdtlbInvSeq extends SdtlbBaseSeq;
         cam_req(.cam0_en(1'b1), .cam0_pa(gen_pa(.high(12'h010), .idx(5'd20))));
         wait_cycles(.n(4));
 
-        // 同拍 fill + inv_sel: 置无效优先, 这次装填的地址不应命中, 别的条目不受影响
-        //   先填一条 0x050 的条目 (落在最低位空闲条目), 再用同拍 fill + inv_sel 去填/清 0x051
+        // 同拍 fill + inv_sel: 置无效当拍 fill_ready 就是 0, 装填被挡在门口,
+        //   等置无效占用结束才被收下; 这里 inv_sel 清的是已有的 0x050,
+        //   0x051 的装填落地后照常命中 (旧口径 "置无效优先丢弃同拍装填" 已经没有了)
         fill(
             .base   (gen_pa_base(.high(12'h050), .idx(5'd4))),
             .up     (5'd4),
@@ -107,29 +108,28 @@ class SdtlbInvSeq extends SdtlbBaseSeq;
         item = new_item();
         set_fill(item, gen_pa_base(.high(12'h051), .idx(5'd4)), 5'd4,
                  11'h0f0, 11'h0f1, 10'h0f2, 18'h0f0f0);
-        set_inv_sel(item, gen_pa_base(.high(12'h051), .idx(5'd4)));
+        set_inv_sel(item, gen_pa_base(.high(12'h050), .idx(5'd4)));
         send(item);
-        wait_cycles(.n(4));
+        wait_cycles(.n(6));
         cam_req(.cam0_en(1'b1), .cam0_pa(gen_pa(.high(12'h051), .idx(5'd4))));
         wait_cycles(.n(2));
         cam_req(.cam0_en(1'b1), .cam0_pa(gen_pa(.high(12'h050), .idx(5'd4))));
         wait_cycles(.n(4));
 
-        // 同拍 fill + inv_all: 置无效优先, 这次装填的地址不应命中
+        // 同拍 fill + inv_all: 装填同样被挡到占用结束之后才落地;
+        //   inv_all 先把已有条目清空, 装填落地后这笔 (0x040) 仍然能命中
         item = new_item();
         set_fill(item, gen_pa_base(.high(12'h040), .idx(5'd7)), 5'd7,
                  11'h0d0, 11'h0d1, 10'h0d2, 18'h0d0d0);
         set_inv_all(item);
         send(item);
-        wait_cycles(.n(4));
+        wait_cycles(.n(6));
         cam_req(.cam0_en(1'b1), .cam0_pa(gen_pa(.high(12'h040), .idx(5'd7))));
-        wait_cycles(.n(2));
-        cam_req(.cam0_en(1'b1), .cam0_pa(gen_pa(.high(12'h010), .idx(5'd20))));
         wait_cycles(.n(4));
 
-        // 写阵列拍碰到一次 inv_sel: 置无效优先, 本次装填丢弃 (不管失效的是哪个地址)
+        // 写阵列拍碰到一次 inv_sel: 置无效期间的在途装填一律丢弃 (不管失效的是哪个地址)
         //   先填一条 0x060 的映射当失效目标, 再发一笔 0x061 的装填 (请求拍 T),
-        //   紧接着在写阵列拍 (T+1) 失效 0x060 那条 -> 0x061 的装填被丢
+        //   紧接着在它写阵列那拍失效 0x060 那条 -> 0x061 的装填被丢
         fill(
             .base   (gen_pa_base(.high(12'h060), .idx(5'd1))),
             .up     (5'd1),

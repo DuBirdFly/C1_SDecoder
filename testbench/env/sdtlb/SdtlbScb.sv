@@ -8,7 +8,8 @@
 //            第 1 拍出未命中请求 (miss_item), 第 3 拍出响应 (hit_en + hit_item)
 //   装填   : 被接受后 3 拍才可见 (T+2 置 valid, T+3 写完 DATA); 在途期间用 occ[] 占住目标,
 //            选目标规则同 tlb_fill_pointer (空闲优先取最低位, 满表时用轮转指针并步进)
-//   置无效 : 被接受后 3 拍生效 (RTL 里参数在握手当拍锁存, 第 3 拍才拉低 tag_valid)
+//   置无效 : inv_en 是单拍脉冲, 当拍锁存参数, 下一拍清条目, 所以第 2 拍起模型里就查不到;
+//            同一笔 inv_en 还会丢弃"上一拍刚被接受、这一拍正要写 TAG Latch"的在途装填
 //
 // 每拍的处理顺序: 先让到期的事件落到模型上, 再比对到期的响应, 最后接受这一拍的新事件
 class SdtlbScb extends uvm_scoreboard;
@@ -372,10 +373,27 @@ class SdtlbScb extends uvm_scoreboard;
 
     function void accept_inv(SdtlbItem tr);
         inv_t v;
-        if (!(tr.inv_valid && tr.inv_ready)) begin
+        fill_t keep[$];
+
+        if (!tr.inv_en) begin
             return;
         end
-        v.due = cycle + 3;
+
+        // 置无效期间所有在途装填都不写 TAG Latch. fill_ready 在 inv_en 当拍就拉低, 所以
+        // 能被丢的只有"上一拍刚被接受、这一拍正要写 TAG"的那一笔 (它的 due 是 cycle+2).
+        foreach (fillq[i]) begin
+            if (fillq[i].due == (cycle + 2)) begin
+                occ[fillq[i].target] = 1'b0;
+                `uvm_info("SCB_FILL", $sformatf("cycle=%0d: 丢弃在途装填 target=%0d", cycle, fillq[i].target), UVM_HIGH)
+            end
+            else begin
+                keep.push_back(fillq[i]);
+            end
+        end
+        fillq = keep;
+
+        // T0 锁存参数, T1 用锁存值清条目 -> 第 T+2 拍起模型里就看不到这条了
+        v.due = cycle + 2;
         v.all = tr.inv_all;
         v.sel = tr.inv_sel;
         v.pa  = tr.inv_sel_pa;
