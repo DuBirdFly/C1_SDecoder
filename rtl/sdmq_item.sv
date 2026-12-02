@@ -13,7 +13,8 @@ import sdecoder_pkg::*;
     input  SDTLB_REQ_ITEM_t                 apply_item,
 
     // 弹出
-    input  logic                            pop_en,
+    output logic                            pop_valid,
+    input  logic                            pop_ready,
 
     // Page Walk 开始
     input  logic                            pw_start_en,
@@ -36,10 +37,18 @@ import sdecoder_pkg::*;
     logic inv_sel_match;
     logic pw_finish_match;
 
+    wire pop_en = pop_valid & pop_ready;
+
+    wire page_walk_busy =  item.pw_start & !item.pw_finish;
+    wire page_walk_done =  item.pw_start &  item.pw_finish;
+
+    // 无论是段式还是页式, 都按段式 (32GB) 进行刷新
     assign inv_sel_match = (
         item.req_pa [PA_HIGH_LSB +: PA_HIGH_WIDTH] ==
         inv_sel_pa  [PA_UP_WIDTH +: PA_HIGH_WIDTH]
     );
+
+    wire inv_hit_en = inv_en & (inv_all | (inv_sel & inv_sel_match));
 
     pa_in_range_match u_pte_range_match (
         .tag_pa_base    (pw_finish_item.pa_base),
@@ -70,7 +79,7 @@ import sdecoder_pkg::*;
         else if (apply_en) begin
             item.flushed <= 1'b0;
         end
-        else if (inv_en & (inv_all | (inv_sel & inv_sel_match))) begin
+        else if (inv_hit_en) begin
             item.flushed <= 1'b1;
         end
     end
@@ -142,19 +151,35 @@ import sdecoder_pkg::*;
         end
     end
 
+    // =====================================================================
+    // 允许 pop 的条件
+    // =====================================================================
+    always_comb begin
+        pop_valid = 1'b0;
+        if (item.valid & !page_walk_busy) begin
+            if (item.pw_finish_hit | item.flushed | page_walk_done) begin
+                pop_valid = 1'b1;
+            end
+        end
+    end
+
 `ifdef ASSERT_ON
     // 装填 / 弹出 / 事件只作用于该作用的条目
-    `assert_clk(a_fill_on_invalid, (apply_en |-> !sdmq_item.valid))
-    `assert_clk(a_pop_on_valid, (pop_en |-> sdmq_item.valid))
-    `assert_clk(a_pw_start_on_valid, (pw_start_en |-> sdmq_item.valid))
+    `assert_clk(a_fill_on_invalid, (apply_en |-> !item.valid))
+    `assert_clk(a_pop_on_valid, (pop_en |-> item.valid))
+    `assert_clk(a_pw_start_on_valid, (pw_start_en |-> item.valid))
     `assert_clk(a_pw_start_not_busy, (pw_start_en |-> !page_walk_busy))
-    `assert_clk(a_pw_finish_self_on_valid, (pw_finish_self |-> sdmq_item.valid))
+    `assert_clk(a_pw_finish_self_on_valid, (pw_finish_self |-> item.valid))
     `assert_clk(a_pw_finish_self_busy, (pw_finish_self |-> page_walk_busy))
-    `assert_clk(a_pte_match_on_valid, (pw_finish_match |-> sdmq_item.valid))
-    `assert_clk(a_inv_hit_on_valid, (inv_hit |-> sdmq_item.valid))
+    `assert_clk(a_pte_match_on_valid, (pw_finish_match |-> item.valid))
+    `assert_clk(a_inv_hit_on_valid, (inv_hit_en |-> item.valid))
+
+    // pw_start 为 0 时不可能出现 pw_finish 为 1
+    `assert_clk(a_pw_finish_needs_start, (item.pw_finish |-> item.pw_start))
 
     // 有效条目的输出不能有 X
-    `assert_x_value(a_item_x, sdmq_item.valid, sdmq_item)
+    `assert_x_value(a_item_x, item.valid, item)
+
 `endif
 
 endmodule

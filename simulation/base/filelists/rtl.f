@@ -20,5 +20,6 @@
 ./rtl/sdtlb.sv
 
 ./rtl/sdior.sv
+./rtl/sdmq_item.sv
 
 ./rtl/sdecoder-undef.svh

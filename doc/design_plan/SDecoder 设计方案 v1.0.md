@@ -477,7 +477,8 @@ flowchart TD
 
 #### 装填 SDTLB
 
-[TODO] 考虑还是让 SDPWU 装填 SDTLB (而不是 SDMQ):
+[TODO] 考虑还是让 SDPWU 装填 SDTLB (而不是 SDMQ)
+[TODO] 好像让 SDMQ 装填 SDTLB 也挺好， 接口会更清晰
 
 **情况 1**
 
