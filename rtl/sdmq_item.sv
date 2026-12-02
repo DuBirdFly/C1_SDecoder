@@ -37,14 +37,14 @@ import sdecoder_pkg::*;
     logic pw_finish_match;
 
     assign inv_sel_match = (
-        item.req_pa [PA_HIGH_LSB +: PA_SEG_WIDTH] ==
-        inv_sel_pa  [PA_HIGH_LSB +: PA_SEG_WIDTH]
+        item.req_pa [PA_HIGH_LSB +: PA_HIGH_WIDTH] ==
+        inv_sel_pa  [PA_UP_WIDTH +: PA_HIGH_WIDTH]
     );
 
     pa_in_range_match u_pte_range_match (
         .tag_pa_base    (pw_finish_item.pa_base),
         .tag_pa_up      (pw_finish_item.pa_up),
-        .pa             (item.req_pa),
+        .pa             (item.req_pa[PA_WIDTH-1:PA_BASE_LSB]),
         .match          (pw_finish_match)
     );
 
@@ -106,7 +106,7 @@ import sdecoder_pkg::*;
         else if (apply_en) begin
             item.pw_finish_hit <= 1'b0;
         end
-        else if (pw_finish_en & (pw_finish_item.pw_err == '0) & pw_finish_match) begin
+        else if (pw_finish_en & (pw_finish_item.err == '0) & pw_finish_match) begin
             item.pw_finish_hit <= 1'b1;
         end
     end
@@ -131,7 +131,7 @@ import sdecoder_pkg::*;
             item.pw_err             <= '0;
         end
         if (pw_finish_en) begin
-            if (pw_finish_self | ((pw_finish_item.pw_err == '0) & pw_finish_match)) begin
+            if (pw_finish_self | ((pw_finish_item.err == '0) & pw_finish_match)) begin
                 item.pw_pa_base         <= pw_finish_item.pa_base;
                 item.pw_eid             <= pw_finish_item.eid;
                 item.pw_token_id        <= pw_finish_item.token_id;
