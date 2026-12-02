@@ -65,6 +65,11 @@ package sdecoder_pkg;
     localparam SDMQ_RSP_ERR_WIDTH = 5;
 
     typedef struct packed {
+        logic [PA_WIDTH-1:0]            pa;
+        logic [SDMQ_DEPTH-1:0]          sdmq_start_vector;
+    } SDPWU_START_t;
+
+    typedef struct packed {
         logic [SDMQ_DEPTH-1:0]          sdmq_start_vector;
         logic [PA_BASE_WIDTH-1:0]       pa_base;
         logic [PA_UP_WIDTH-1:0]         pa_up;

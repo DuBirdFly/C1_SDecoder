@@ -22,5 +22,6 @@
 ./rtl/sdior.sv
 ./rtl/sdmq_item.sv
 ./rtl/sdmq_items.sv
+./rtl/sdmq.sv
 
 ./rtl/sdecoder-undef.svh

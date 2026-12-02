@@ -201,7 +201,7 @@ flowchart LR
 4. SDMQ 接收 PTE
    1. 所有 SDPWU 复用一套访存接口, 所以断言 SDMQ 一拍最多接收 1 个 PTE
    2. 接收 PTE 时 CAM 所有 SDMQ 条目, 将命中条目都标记 pw_finish_hit, 且附带用于拼装 SLMD 的信息
-   3. 接收 PTE 时, 按边带信号中记录的该 Page Walk 使用的 SDMQ 条目号, 置起对应条目的 pw_finish
+   3. 接收 PTE 时, 按边带信号里带回的 start 向量 (one-hot), 置起对应条目的 pw_finish
 5. 装填 SDTLB
    1. 如果满足装填条件 `!illegal & !pw_finish_hit & !flushed` (见 SDMQ 一节的 "装填 SDTLB"), 则用该 PTE 装填 SDTLB; 否则不装填 (避免重复装填 SDTLB)
 6. 响应 SLMD
@@ -326,7 +326,7 @@ SDecoder 只处理 Mem 空间, 因此断言 PA[47] 恒为 0, 实际有用的是 
 
 SDPWU_CTRL 是 SDPWU_TOP 的控制单元, 负责控制 N 个 SDPWU 的启动
 
-当 SDMQ 中存在可以 Page Walk 的最老条目, 且存在空闲的 SDPWU 时, SDPWU_CTRL 从空闲的 SDPWU 中仲裁出 1 个空闲的状态机 (轮转仲裁), 把待做 Page Walk 的条目分配给该 SDPWU, 同时把该条目的 SDMQ 条目号一并交给 SDPWU, 并在 SDMQ 中把该条目标记为 `pw_start`, 随后启动该 SDPWU 做 Page Walk
+SDPWU_CTRL 每拍检查有没有空闲的 SDPWU; 有空闲时向 SDMQ 发起 `pwu_start_valid` / `pwu_start_ready` 握手, SDMQ 用 Age Selector 组合选出可 Page Walk 的最老条目, 握手当拍把该条目标记为 `pw_start`, 随后 SDPWU_CTRL 用轮转仲裁从空闲 SDPWU 中选出 1 个, 把请求分配给它并启动 Page Walk
 
 ```mermaid
 flowchart TD
@@ -336,7 +336,7 @@ flowchart TD
     SDPWU1(("SDPWU[1]"))
     SDPWUN(("SDPWU[N]"))
     SEL(["onehot 选择器"])
-    SDMQ -->|"sdmq_pw_valid &<br/>sdmq_pw_ready"| CTRL
+    CTRL -->|"pwu_start_valid &<br/>pwu_start_ready"| SDMQ
     CTRL -->|"pwu_start_valid[0] &<br/>pwu_start_ready[0]"| SDPWU0
     CTRL -->|"pwu_start_valid[1] &<br/>pwu_start_ready[1]"| SDPWU1
     CTRL -->|"pwu_start_valid[N] &<br/>pwu_start_ready[N]"| SDPWUN
@@ -350,7 +350,7 @@ flowchart TD
     class CTRL,SDPWU0,SDPWU1,SDPWUN,SEL orange
     style SDPWU0 stroke-dasharray: 5 5
     style SDPWU1 stroke-dasharray: 5 5
-    %% 边的编号按上面声明的顺序: 0=SDMQ->CTRL, 1/2=CTRL->SDPWU[0/1], 3=CTRL->SDPWU[N],
+    %% 边的编号按上面声明的顺序: 0=CTRL->SDMQ, 1/2=CTRL->SDPWU[0/1], 3=CTRL->SDPWU[N],
     %%   4/5=SDPWU[0/1]->SEL, 6=SDPWU[N]->SEL, 7=SEL->SDMQ
     linkStyle 1,2,4,5 stroke-dasharray: 5 5
 ```
@@ -359,7 +359,7 @@ flowchart TD
 
 所有 SDPWU 复用一套访存接口, 所以断言 SDMQ 一拍最多接收 1 个 PTE. 所以用一个 onehot 选择器将 N 个 "SDPWU 完成 Page Walk 的输出" 合并为 1 个, 并把 `pwu_finish_ready` 按同一路选择送回去, 没被选中的 SDPWU 阻塞在 `FINISH` 状态等待握手
 
-注: 由于 SDPWU 之间不可能同拍发生, 所以事实上 SDMQ 能做到无条件随时都接收 pwu_finish_valid, 即 pwu_finish_ready 置为恒 1. 为了后续拓展的便利, 这里依然保留 pwu_finish_valid 和 pwu_finish_ready 的握手形式, 且保留了状态机在 FINISH 状态在没有收到 pwu_finish_ready 时阻塞的特性
+注: SDMQ 不保证随时都能接收 `pwu_finish_valid` (可能同时还要处理弹出 / 装填), 所以 `pwu_finish_ready` 由 SDMQ 给出, 可以为 0; 被选中的 SDPWU 在 `FINISH` 状态等握手完成, 握手完成前边带信息保持不变
 
 ```mermaid
 flowchart LR
@@ -415,7 +415,7 @@ flowchart LR
 SDPWU 的开始和结束都用 valid+ready 握手
 
 - pwu_start_valid 是 SDPWU 的输出, pwu_start_ready 是 SDPWU 的输入
-- pwu_finish_valid 是 SDPWU 的输出, pwu_finish_ready 是 SDPWU 的输入; valid 在 `FINISH` 里保持到握手完成, 握手完成前随 valid 一起给出的边带信息也保持不变 (边带信息主要包括 "本次 Page Walk 使用的 SDMQ 条目号", "PTE 结果" 以及 "Page Walk 途中的错误信息")
+- pwu_finish_valid 是 SDPWU 的输出, pwu_finish_ready 是 SDPWU 的输入; valid 在 `FINISH` 里保持到握手完成, 握手完成前随 valid 一起给出的边带信息也保持不变 (边带信息主要包括 "本次 Page Walk 的 start 向量 (one-hot)", "PTE 结果" 以及 "Page Walk 途中的错误信息")
 
 ```mermaid
 flowchart TD
@@ -521,8 +521,8 @@ flowchart LR
     SDTLB -->|"cam1 未命中"| AGE
     AGE -->|"装填 SDTLB"| SDTLB
     AGE --> SEL_PW
-    SEL_PW -->|"sdmq_pw_valid"| CTRL
-    CTRL -->|"sdmq_pw_ready"| AGE
+    CTRL -->|"pwu_start_valid"| SEL_PW
+    SEL_PW -->|"pwu_start_ready"| CTRL
     SDPWUN -->|"pwu_finish_valid"| AGE
     classDef gray fill:#d9d9d9,stroke:#666666,color:#000000
     classDef orange fill:#fcd5b4,stroke:#c55a11,color:#000000
@@ -563,7 +563,7 @@ SDMQ 是一个深度为 `SDMQ_DEPTH` 的队列, 每个条目主要存储 SDTLB �
 | pw_pa_base | 用于拼装 SLMD |
 | pw_eid | 用于拼装 SLMD |
 | pw_token_id | 用于拼装 SLMD |
-| pw_token_value |用于拼装 SLMD |
+| pw_token_value | 用于拼装 SLMD |
 | pw_s_pfn | 用于拼装 SLMD |
 
 #### 年龄矩阵
@@ -659,21 +659,23 @@ SDMQ 与 SLMD_CALC_SDMQ 握手当拍, SLMD_CALC_SDMQ 用 SDMQ 送出的条目组
 
 等价表达式: `valid & !page_walk_busy & !pw_finish_hit & !flushed & !pw_finish`
 
-发起指 SDMQ 与 SDPWU_CTRL 之间的 `sdmq_pw_valid` / `sdmq_pw_ready` 握手: SDMQ 用 Age Selector 从候选条目里选出最老的一个, 由 SDPWU_CTRL 仲裁一个空闲的 SDPWU 后发起 Page Walk
+发起指 SDMQ 与 SDPWU_CTRL 之间的 `pwu_start_valid` / `pwu_start_ready` 握手, 由 SDPWU_CTRL 主动发起: 有空闲 SDPWU 时 SDPWU_CTRL 拉高 `pwu_start_valid`, SDMQ 用 Age Selector 当拍组合选出候选里最老的一个, 有候选就拉高 `pwu_start_ready`, 握手完成后由 SDPWU_CTRL 仲裁一个空闲 SDPWU 发起 Page Walk
 
-SDMQ 与 SDPWU_CTRL 握手当拍, SDMQ 送出选中的条目, 且握手当拍 SDMQ 把该 SDMQ 条目的 `pw_start` 字段置为 1 (下一拍生效); SDMQ 在 `sdmq_pw_valid` 时的边带信息包括了 SDMQ 的条目号, Page Walk 完成时需要将该 SDMQ 条目号也作为 `sdpwu_finish_valid` 的一个边带信息传回 SDMQ
+SDMQ 与 SDPWU_CTRL 握手当拍, SDMQ 送出选中的条目 (`pa` + one-hot 的 `sdmq_start_vector`), 且握手当拍把该条目的 `pw_start` 字段置为 1 (下一拍生效); Page Walk 完成时 SDPWU 把同一个 `sdmq_start_vector` 原样带回, SDMQ 据此定位发起条目
 
-注: `sdmq_pw_valid` 拉高后到握手完成前, SDMQ 选中的条目不能变化; 没有空闲 SDPWU 时 SDPWU_CTRL 不拉高 `sdmq_pw_ready`, SDMQ 保持当前候选
+注: 由 PWU 主动发起, 选中是握手当拍的组合结果, 不存在 "valid 拉高后要保持选中条目不变" 的要求; 没有握手时 (`pwu_start_ready = 0`) 边带信息不算数, SDPWU_CTRL 不能据此记账
 
 注: 发起 Page Walk 与弹出条目的候选条件互斥: 前者要求 `!pw_finish_hit & !flushed & !pw_finish`, 后者要求 `pw_finish_hit | flushed | pw_finish`, 所以同一个条目不会同时被发起 Page Walk 和弹出
 
 #### Page Walk 结束
 
-SDMQ 收到 `pwu_finish_valid` 后:
+SDMQ 在 `pwu_finish_valid` & `pwu_finish_ready` 握手当拍:
 
-1. 用边带信息中的 SDMQ 条目号找到发起本次 Page Walk 的条目, 置起它的 `pw_finish`
+1. 按边带里的 `sdmq_start_vector` 找到发起本次 Page Walk 的条目, 置起它的 `pw_finish`
 2. 如果 PTE 合法: 用 PTE 覆盖的映射范围与 SDMQ 中剩余条目做 CAM 比较, 命中的条目标记 `pw_finish_hit`, 并写入拼装 SLMD 需要的数据 (`pw_pa_base` / `pw_eid` / `pw_token_id` / `pw_token_value` / `pw_s_pfn`); 发起本次 Page Walk 的条目自身也必然命中
 3. 如果 PTE 非法: 不标记 `pw_finish_hit`, 把边带信息中的错误位写进发起条目的 `pw_err`
+
+注: SDMQ 忙时可以把 `pwu_finish_ready` 拉低, 此时边带信息不生效, 条目状态也不更新; 被选中的 SDPWU 在 `FINISH` 状态等握手
 
 注: 一次 Page Walk 得到的 PTE 可以服务多个 SDMQ 条目, 一次 Page Walk 可能把多个 SDMQ 条目标记为 `pw_finish_hit`
 
@@ -681,9 +683,9 @@ SDMQ 收到 `pwu_finish_valid` 后:
 
 #### 装填 SDTLB
 
-SDMQ 收到 `pwu_finish_valid` 的当拍就进行装填判断: 满足下面的装填条件就给 SDTLB 发 `fill_valid` + `fill_item`, 和 `fill_ready` 握手成功才装填, 不满足就不装填
+SDMQ 在 `pwu_finish_valid` & `pwu_finish_ready` 握手当拍就进行装填判断: 满足下面的装填条件就给 SDTLB 发 `fill_valid` + `fill_item`, 和 `fill_ready` 握手成功才装填, 不满足就不装填
 
-发起本次 Page Walk 的条目由 pwu_finish_valid 边带信息里的 SDMQ 条目号确定; 从发起 Page Walk 到本次 Page Walk 结束, 该条目各字段的取值如下
+发起本次 Page Walk 的条目由 `pwu_finish_valid` 边带里的 `sdmq_start_vector` 确定; 从发起 Page Walk 到本次 Page Walk 结束, 该条目各字段的取值如下
 
 表: Page Walk 完成的当拍发起条目的字段取值
 
