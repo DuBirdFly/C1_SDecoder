@@ -1,0 +1,162 @@
+`include "sdecoder_constants.svh"
+`include "sdecoder_pkg.svh"
+`default_nettype none
+
+module sdmq_item
+import sdecoder_pkg::*;
+(
+    input  logic                            clk,
+    input  logic                            rst_n,
+
+    // 申请
+    input  logic                            apply_en,
+    input  SDTLB_REQ_ITEM_t                 apply_item,
+
+    // 弹出
+    input  logic                            pop_en,
+
+    // Page Walk 开始
+    input  logic                            pw_start_en,
+
+    // Page Walk 结束
+    input  logic                            pw_finish_en,
+    input  logic                            pw_finish_self,
+    input  SDPWU_FINISH_t                   pw_finish_item,
+
+    // 置无效 (刷新)
+    input  logic                            inv_en,
+    input  logic                            inv_all,
+    input  logic                            inv_sel,
+    input  logic [PA_BASE_WIDTH-1:0]        inv_sel_pa,
+
+    // 输出条目的内容
+    output SDMQ_ITEM_t                      item
+);
+
+    logic inv_sel_match;
+    logic pw_finish_match;
+
+    assign inv_sel_match = (
+        item.req_pa [PA_HIGH_LSB +: PA_SEG_WIDTH] ==
+        inv_sel_pa  [PA_HIGH_LSB +: PA_SEG_WIDTH]
+    );
+
+    pa_in_range_match u_pte_range_match (
+        .tag_pa_base    (pw_finish_item.pa_base),
+        .tag_pa_up      (pw_finish_item.pa_up),
+        .pa             (item.req_pa),
+        .match          (pw_finish_match)
+    );
+
+    // =====================================================================
+    // 控制类字段
+    // =====================================================================
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            item.valid <= 1'b0;
+        end
+        else if (apply_en) begin
+            item.valid <= 1'b1;
+        end
+        else if (pop_en) begin
+            item.valid <= 1'b0;
+        end
+    end
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            item.flushed <= 1'b0;
+        end
+        else if (apply_en) begin
+            item.flushed <= 1'b0;
+        end
+        else if (inv_en & (inv_all | (inv_sel & inv_sel_match))) begin
+            item.flushed <= 1'b1;
+        end
+    end
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            item.pw_start <= 1'b0;
+        end
+        else if (apply_en) begin
+            item.pw_start <= 1'b0;
+        end
+        else if (pw_start_en) begin
+            item.pw_start <= 1'b1;
+        end
+    end
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            item.pw_finish <= 1'b0;
+        end
+        else if (apply_en) begin
+            item.pw_finish <= 1'b0;
+        end
+        else if (pw_finish_en & pw_finish_self) begin
+            item.pw_finish <= 1'b1;
+        end
+    end
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            item.pw_finish_hit <= 1'b0;
+        end
+        else if (apply_en) begin
+            item.pw_finish_hit <= 1'b0;
+        end
+        else if (pw_finish_en & (pw_finish_item.pw_err == '0) & pw_finish_match) begin
+            item.pw_finish_hit <= 1'b1;
+        end
+    end
+
+    // =====================================================================
+    // 数据类字段
+    // =====================================================================
+    always_ff @(posedge clk) begin
+        if (apply_en) begin
+            item.req_pa     <= apply_item.pa;
+            item.req_id     <= apply_item.id;
+        end
+    end
+
+    always_ff @(posedge clk) begin
+        if (apply_en) begin
+            item.pw_pa_base         <= '0;
+            item.pw_eid             <= '0;
+            item.pw_token_id        <= '0;
+            item.pw_token_value     <= '0;
+            item.pw_s_pfn           <= '0;
+            item.pw_err             <= '0;
+        end
+        if (pw_finish_en) begin
+            if (pw_finish_self | ((pw_finish_item.pw_err == '0) & pw_finish_match)) begin
+                item.pw_pa_base         <= pw_finish_item.pa_base;
+                item.pw_eid             <= pw_finish_item.eid;
+                item.pw_token_id        <= pw_finish_item.token_id;
+                item.pw_token_value     <= pw_finish_item.token_value;
+                item.pw_s_pfn           <= pw_finish_item.s_pfn;
+                item.pw_err             <= pw_finish_item.err;
+            end
+        end
+    end
+
+`ifdef ASSERT_ON
+    // 装填 / 弹出 / 事件只作用于该作用的条目
+    `assert_clk(a_fill_on_invalid, (apply_en |-> !sdmq_item.valid))
+    `assert_clk(a_pop_on_valid, (pop_en |-> sdmq_item.valid))
+    `assert_clk(a_pw_start_on_valid, (pw_start_en |-> sdmq_item.valid))
+    `assert_clk(a_pw_start_not_busy, (pw_start_en |-> !page_walk_busy))
+    `assert_clk(a_pw_finish_self_on_valid, (pw_finish_self |-> sdmq_item.valid))
+    `assert_clk(a_pw_finish_self_busy, (pw_finish_self |-> page_walk_busy))
+    `assert_clk(a_pte_match_on_valid, (pw_finish_match |-> sdmq_item.valid))
+    `assert_clk(a_inv_hit_on_valid, (inv_hit |-> sdmq_item.valid))
+
+    // 有效条目的输出不能有 X
+    `assert_x_value(a_item_x, sdmq_item.valid, sdmq_item)
+`endif
+
+endmodule
+
+`default_nettype wire

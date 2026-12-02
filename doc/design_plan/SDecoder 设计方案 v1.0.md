@@ -195,15 +195,15 @@ flowchart LR
 2. 未命中: SDTLB 在查表流水的 st1 给出 `camN_miss_en` / `camN_miss_pa` / `camN_miss_id` (比命中响应早 2 拍), cam0 和 cam1 的未命中都写入同一个 SDMQ, 支持同拍写入 2 个请求, 只要 SDMQ 还有足够的空间就可以接收请求
    1. 由于 2 路共用 SDMQ, 且 2 路 cam 请求机会均等, 所以 SDMQ 将满时同时反压 2 路 cam 请求
 3. Page Walk: SDPWU_TOP 从 SDMQ 取请求, 并分发给空闲的 SDPWU 做 Page Walk
-   1. SDMQ 按年龄从老到年轻取请求, 仲裁到空闲的 SDPWU 后, 把该条目标记为 page_walk_start
+   1. SDMQ 按年龄从老到年轻取请求, 仲裁到空闲的 SDPWU 后, 把该条目标记为 pw_start
    2. 每个 SDPWU 一次只能处理一个未命中请求, 最多通过 2 次访存获取到 PTE
    3. SDPWU 完成 Page Walk 后, 在 SDPWU 内部判定表项合法性, 并将 PTE 连同合法性判定结果交给 SDMQ
 4. SDMQ 接收 PTE
    1. 所有 SDPWU 复用一套访存接口, 所以断言 SDMQ 一拍最多接收 1 个 PTE
-   2. 接收 PTE 时 CAM 所有 SDMQ 条目, 将命中条目都标记 pte_hit, 且附带用于拼装 SLMD 的信息
-   3. 接收 PTE 时, 按边带信号中记录的该 Page Walk 使用的 SDMQ 条目号, 置起对应条目的 page_walk_finish
+   2. 接收 PTE 时 CAM 所有 SDMQ 条目, 将命中条目都标记 pw_finish_hit, 且附带用于拼装 SLMD 的信息
+   3. 接收 PTE 时, 按边带信号中记录的该 Page Walk 使用的 SDMQ 条目号, 置起对应条目的 pw_finish
 5. 装填 SDTLB
-   1. 如果满足装填条件 `!illegal & !pte_hit & !flushed` (见 SDMQ 一节的 "装填 SDTLB"), 则用该 PTE 装填 SDTLB; 否则不装填 (避免重复装填 SDTLB)
+   1. 如果满足装填条件 `!illegal & !pw_finish_hit & !flushed` (见 SDMQ 一节的 "装填 SDTLB"), 则用该 PTE 装填 SDTLB; 否则不装填 (避免重复装填 SDTLB)
 6. 响应 SLMD
    1. SLMD_CALC_SDMQ 通过 `sdmq_pop_valid` / `sdmq_pop_ready` 从 SDMQ 取走可响应的最老条目, 握手后 SDMQ 在下一拍把该条目的 valid 置为 0
    2. SLMD_CALC_SDMQ 在握手当拍拼装 SLMD, 用 FF 寄存后, 再在响应接口上完成 valid / ready 握手
@@ -326,7 +326,7 @@ SDecoder 只处理 Mem 空间, 因此断言 PA[47] 恒为 0, 实际有用的是 
 
 SDPWU_CTRL 是 SDPWU_TOP 的控制单元, 负责控制 N 个 SDPWU 的启动
 
-当 SDMQ 中存在可以 Page Walk 的最老条目, 且存在空闲的 SDPWU 时, SDPWU_CTRL 从空闲的 SDPWU 中仲裁出 1 个空闲的状态机 (轮转仲裁), 把待做 Page Walk 的条目分配给该 SDPWU, 同时把该条目的 SDMQ 条目号一并交给 SDPWU, 并在 SDMQ 中把该条目标记为 `page_walk_start`, 随后启动该 SDPWU 做 Page Walk
+当 SDMQ 中存在可以 Page Walk 的最老条目, 且存在空闲的 SDPWU 时, SDPWU_CTRL 从空闲的 SDPWU 中仲裁出 1 个空闲的状态机 (轮转仲裁), 把待做 Page Walk 的条目分配给该 SDPWU, 同时把该条目的 SDMQ 条目号一并交给 SDPWU, 并在 SDMQ 中把该条目标记为 `pw_start`, 随后启动该 SDPWU 做 Page Walk
 
 ```mermaid
 flowchart TD
@@ -475,6 +475,27 @@ flowchart TD
 | 1 | 非法 PTE 结果, Page Walk 结束 |
 | 0 | 二级表 (页表) 命中, Page Walk 结束 |
 
+#### 装填 SDTLB
+
+[TODO] 考虑还是让 SDPWU 装填 SDTLB (而不是 SDMQ):
+
+**情况 1**
+
+1. SDPWU 完成 Page Walk 拿到 PTE 后, 得到非法 PTE
+2. **不装填** SDTLB
+3. **仅装填** 发起此次 Page Walk 的 SDMQ 条目的 `pw_*` 字段
+
+**情况 2**
+
+1. SDPWU 完成 Page Walk 拿到 PTE 后, 得到合法 PTE
+2. 先判断这次是否有必要对 SDTLB 进行装填
+   1. 如果 SDMQ 里发起 Page Walk 的那个条目
+3. 先用 `fill_valid` 和 `fill_ready` 和 SDTLB 握手, 
+
+
+
+
+
 ### SDMQ
 
 #### 微结构
@@ -527,10 +548,9 @@ SDMQ 是一个深度为 `SDMQ_DEPTH` 的队列, 每个条目主要存储 SDTLB �
 | --- | --- | --- |
 | valid | 1 | 条目有效位 |
 | flushed | 1 | 条目被软件置无效位 (刷新) |
-| page_walk_start | 1 | 该条目已分配给 SDPWU 开始过 Page Walk |
-| page_walk_finish | 1 | 该条目的 Page Walk 已结束 |
-| page_walk_err | `SDMQ_RSP_ERR_WIDTH` | Page Walk 异常时带回的错误位, 位域同 `sdmq_rsp_err` |
-| pte_hit | 1 | PTE 结果是否被当前条目命中 |
+| pw_start | 1 | 该条目已分配给 SDPWU 开始过 Page Walk |
+| pw_finish | 1 | 该条目的 Page Walk 已结束 |
+| pw_finish_hit | 1 | PTE 结果是否被当前条目命中 |
 
 表: SDMQ 条目的字段 (数据类):
 
@@ -538,11 +558,12 @@ SDMQ 是一个深度为 `SDMQ_DEPTH` 的队列, 每个条目主要存储 SDTLB �
 | --- | --- |
 | req_pa | 未命中请求的 PA |
 | req_id | 未命中请求的 req_id |
-| pte_hit_pa_base | 用于拼装 SLMD |
-| pte_hit_eid | 用于拼装 SLMD |
-| pte_hit_token_id | 用于拼装 SLMD |
-| pte_hit_token_value |用于拼装 SLMD |
-| pte_hit_s_pfn | 用于拼装 SLMD |
+| pw_err | Page Walk 异常时带回的错误位, 位域同 `sdmq_rsp_err` |
+| pw_pa_base | 用于拼装 SLMD |
+| pw_eid | 用于拼装 SLMD |
+| pw_token_id | 用于拼装 SLMD |
+| pw_token_value |用于拼装 SLMD |
+| pw_s_pfn | 用于拼装 SLMD |
 
 #### 年龄矩阵
 
@@ -596,17 +617,23 @@ SDMQ 将满时同时拉低两路请求接口的 ready 信号, 不再接受任何
 从 SDMQ 中挑选最老的条目弹出, 候选条目需同时满足:
 
 - `valid = 1`
-- `page_walk_busy = 0`, 即该条目没有在途的 Page Walk
+- `page_walk_busy = 0`, 即该条目没有在途在做 Page Walk
 - 满足以下任一
-  - `pte_hit = 1` (已命中 PTE)
+  - `pw_finish_hit = 1` (已命中 PTE)
   - `flushed = 1` (被软件置无效)
-  - `page_walk_finish = 1` (Page Walk 已结束)
+  - `pw_finish = 1` (Page Walk 已结束)
 
-等价表达式: `valid & !page_walk_busy & (pte_hit | flushed | page_walk_finish)`
+等价表达式: `valid & !page_walk_busy & (pw_finish_hit | flushed | page_walk_done)`
 
-注: `page_walk_busy = page_walk_start & !page_walk_finish`, 当 `page_walk_busy` 为 1 时, 即使 `pte_hit` 或 `flushed` 也不参与弹出
+- `page_walk_idle = !pw_start & !pw_finish`
+- `page_walk_busy =  pw_start & !pw_finish`
+- `page_walk_done =  pw_start &  pw_finish`
 
-注: 可能因为 Page Walk 出错的原因, 条目内容是 "pte_hit = 0, flushed = 0, page_walk_finish = 1"
+注: 断言不可能出现 `valid == 1` 且 `pw_start == 0` 时, `pw_finish == 1` 的情况
+
+注: 当 `page_walk_busy` 为 1 时, 即使 `pw_finish_hit` 或 `flushed` 也不参与弹出
+
+注: 可能因为 Page Walk 出错的原因, 条目内容是 "pw_finish_hit = 0, flushed = 0, pw_finish = 1"
 
 弹出指 SDMQ 与 SLMD_CALC_SDMQ 之间使用 `sdmq_pop_valid` / `sdmq_pop_ready` 握手
 
@@ -614,42 +641,42 @@ SDMQ 与 SLMD_CALC_SDMQ 握手当拍, SLMD_CALC_SDMQ 用 SDMQ 送出的条目组
 
 弹出条目的响应形式:
 
-1. `pte_hit = 1`: 返回正常的 SLMD
-2. `page_walk_finish = 1 且 pte_hit = 0`: 返回异常响应, `sdmq_rsp_err` 应附带该条目的 `page_walk_err`
+1. `pw_finish_hit = 1`: 返回正常的 SLMD
+2. `pw_finish = 1 且 pw_finish_hit = 0`: 返回异常响应, `sdmq_rsp_err` 此时应附带该条目的 `pw_err`
 3. `flushed = 1`: 返回无效响应, 置起 `sdmq_rsp_flushed`; 此时不需要 `sdmq_rsp_err`
-4. 一条条目同时满足多个条件时, 优先级为 `pte_hit` > `flushed` > `page_walk_finish`
+4. 一条条目同时满足多个条件时, 优先级为 `pw_finish_hit` > `flushed` > `pw_finish`
 
 #### 发起 Page Walk
 
 从 SDMQ 中挑选最老的条目发起 Page Walk, 候选条目需同时满足:
 
 - `valid = 1`
-- `page_walk_busy = 0`, 即该条目没有在途的 Page Walk
-- `pte_hit = 0`, 即该条目还没有被 PTE 命中
+- `page_walk_busy = 0`, 即该条目没有在途在做 Page Walk
+- `pw_finish_hit = 0`, 即该条目还没有被有效的 PTE 命中
 - `flushed = 0`, 即该条目没有被软件置无效
-- `page_walk_finish = 0`, 即该条目还没有做过 Page Walk
+- `pw_finish = 0`, 即该条目还没有做过 Page Walk
 
-等价表达式: `valid & !page_walk_busy & !pte_hit & !flushed & !page_walk_finish`
+等价表达式: `valid & !page_walk_busy & !pw_finish_hit & !flushed & !pw_finish`
 
 发起指 SDMQ 与 SDPWU_CTRL 之间的 `sdmq_pw_valid` / `sdmq_pw_ready` 握手: SDMQ 用 Age Selector 从候选条目里选出最老的一个, 由 SDPWU_CTRL 仲裁一个空闲的 SDPWU 后发起 Page Walk
 
-SDMQ 与 SDPWU_CTRL 握手当拍, SDMQ 送出选中的条目, 且握手当拍 SDMQ 把该 SDMQ 条目的 `page_walk_start` 字段置为 1 (下一拍生效); SDMQ 在 `sdmq_pw_valid` 时的边带信息包括了 SDMQ 的条目号, Page Walk 完成时需要将该 SDMQ 条目号也作为 `sdpwu_finish_valid` 的一个边带信息传回 SDMQ
+SDMQ 与 SDPWU_CTRL 握手当拍, SDMQ 送出选中的条目, 且握手当拍 SDMQ 把该 SDMQ 条目的 `pw_start` 字段置为 1 (下一拍生效); SDMQ 在 `sdmq_pw_valid` 时的边带信息包括了 SDMQ 的条目号, Page Walk 完成时需要将该 SDMQ 条目号也作为 `sdpwu_finish_valid` 的一个边带信息传回 SDMQ
 
 注: `sdmq_pw_valid` 拉高后到握手完成前, SDMQ 选中的条目不能变化; 没有空闲 SDPWU 时 SDPWU_CTRL 不拉高 `sdmq_pw_ready`, SDMQ 保持当前候选
 
-注: 发起 Page Walk 与弹出条目的候选条件互斥: 前者要求 `!pte_hit & !flushed & !page_walk_finish`, 后者要求 `pte_hit | flushed | page_walk_finish`, 所以同一个条目不会同时被发起 Page Walk 和弹出
+注: 发起 Page Walk 与弹出条目的候选条件互斥: 前者要求 `!pw_finish_hit & !flushed & !pw_finish`, 后者要求 `pw_finish_hit | flushed | pw_finish`, 所以同一个条目不会同时被发起 Page Walk 和弹出
 
 #### Page Walk 结束
 
 SDMQ 收到 `pwu_finish_valid` 后:
 
-1. 用边带信息中的 SDMQ 条目号找到发起本次 Page Walk 的条目, 置起它的 `page_walk_finish`
-2. 如果 PTE 合法: 用 PTE 覆盖的映射范围与 SDMQ 中剩余条目做 CAM 比较, 命中的条目标记 `pte_hit`, 并写入拼装 SLMD 需要的数据 (`pte_hit_pa_base` / `pte_hit_eid` / `pte_hit_token_id` / `pte_hit_token_value` / `pte_hit_s_pfn`); 发起本次 Page Walk 的条目自身也必然命中
-3. 如果 PTE 非法: 不标记 `pte_hit`, 把边带信息中的错误位写进发起条目的 `page_walk_err`
+1. 用边带信息中的 SDMQ 条目号找到发起本次 Page Walk 的条目, 置起它的 `pw_finish`
+2. 如果 PTE 合法: 用 PTE 覆盖的映射范围与 SDMQ 中剩余条目做 CAM 比较, 命中的条目标记 `pw_finish_hit`, 并写入拼装 SLMD 需要的数据 (`pw_pa_base` / `pw_eid` / `pw_token_id` / `pw_token_value` / `pw_s_pfn`); 发起本次 Page Walk 的条目自身也必然命中
+3. 如果 PTE 非法: 不标记 `pw_finish_hit`, 把边带信息中的错误位写进发起条目的 `pw_err`
 
-注: 一次 Page Walk 得到的 PTE 可以服务多个 SDMQ 条目, 一次 Page Walk 可能把多个 SDMQ 条目标记为 `pte_hit`
+注: 一次 Page Walk 得到的 PTE 可以服务多个 SDMQ 条目, 一次 Page Walk 可能把多个 SDMQ 条目标记为 `pw_finish_hit`
 
-注: 这里不清 SDMQ 的 `page_walk_start` 字段, 它只在条目被重新装填 (`valid` 0→1) 时由 "装填条目" 一并清 0, 详见 "条目内容" 的字段说明
+注: 这里不清 SDMQ 的 `pw_start` 字段, 它只在条目被重新装填 (`valid` 0→1) 时由 "装填条目" 一并清 0, 详见 "条目内容" 的字段说明
 
 #### 装填 SDTLB
 
@@ -662,39 +689,39 @@ SDMQ 收到 `pwu_finish_valid` 的当拍就进行装填判断: 满足下面的�
 | 字段 | 取值 | 说明 |
 | --- | --- | --- |
 | valid | 1 | Page Walk 在途期间不能弹出该条目 |
-| page_walk_start | 1 | 发起时置 1, 只有重新装填该条目才清 |
-| page_walk_finish | 0 | Page Walk 结束, 本拍为 0, 下一拍才置 1 |
-| page_walk_err | 0 | 必须保证 Page Walk 返回的是合法结果 |
+| pw_start | 1 | 发起时置 1, 只有重新装填该条目才清 |
+| pw_finish | 0 | Page Walk 结束, 本拍为 0, 下一拍才置 1 |
+| pw_err | 0 | 必须保证 Page Walk 返回的是合法结果 |
 | flushed | 0/1 | Page Walk 期间软件可能做置无效操作 |
-| pte_hit | 0/1 | 期间别的 Page Walk 的 PTE 可能覆盖到这个 PA |
+| pw_finish_hit | 0/1 | 期间别的 Page Walk 的 PTE 可能覆盖到这个 PA |
 
 装填 SDTLB 条件:
 
 - 本次 PTE 合法
-- `pte_hit = 0`
+- `pw_finish_hit = 0`
 - `flushed = 0`
 
-等价表达式: `!illegal & !pte_hit & !flushed`
+等价表达式: `!illegal & !pw_finish_hit & !flushed`
 
-表: 发起条目的 pte_hit / flushed 组合
+表: 发起条目的 pw_finish_hit / flushed 组合
 
-| pte_hit | flushed | 装填 SDTLB | 该条目的响应 |
+| pw_finish_hit | flushed | 装填 SDTLB | 该条目的响应 |
 | --- | --- | --- | --- |
 | 0 | 0 | 用本次 PTE 装填 | 正常 SLMD |
 | 1 | 0 | 不装填 (已被别的 PTE 覆盖并装填过) | 正常 SLMD, 用先写入的 `pte_hit_*` 拼装 |
 | 0 | 1 | 不装填 | `sdmq_rsp_flushed` |
-| 1 | 1 | 不装填 | `sdmq_rsp_flushed` (优先级 `flushed` > `pte_hit`) |
+| 1 | 1 | 不装填 | `sdmq_rsp_flushed` (优先级 `flushed` > `pw_finish_hit`) |
 
 
-注: `pte_hit = 1` 时不装填是为了避免重复装填: 同一个 PA 范围可能被多次 Page Walk 覆盖 (例如 2 个 Miss 请求的 PA 落在同一个段内, 但各自发起了一次 Page Walk), 先完成的那次已经装填过 SDTLB, 后完成的那次不再装填
+注: `pw_finish_hit = 1` 时不装填是为了避免重复装填: 同一个 PA 范围可能被多次 Page Walk 覆盖 (例如 2 个 Miss 请求的 PA 落在同一个段内, 但各自发起了一次 Page Walk), 先完成的那次已经装填过 SDTLB, 后完成的那次不再装填
 
-注: 装填判据用的 `pte_hit` 是判定时刻之前的值, 不含本拍新标记的结果 (因为 pte_hit 是 FF, 所以判定拍也就是 Page Walk 的完成拍进行 `always_ff pte_hit <= 1`, 但下一拍 `pte_hit` 才更新, 这符合设计初衷)
+注: 装填判据用的 `pw_finish_hit` 是判定时刻之前的值, 不含本拍新标记的结果 (因为 pw_finish_hit 是 FF, 所以判定拍也就是 Page Walk 的完成拍进行 `always_ff pw_finish_hit <= 1`, 但下一拍 `pw_finish_hit` 才更新, 这符合设计初衷)
 
 注: 装填的具体内容见 SDTLB 的 "装填条目" 章节
 
 **关于 flush 操作的高优先级说明**
 
-- 假设 Page Walk 的结果把所有 SDMQ 条目都置为 pte_hit, 但因为 SLMD 响应接口一次只能响应一个数据, 所以需要多拍才能把 SDMQ 的条目删完, 在这几拍恰好发生了 flush 操作, 则会出现 pte_hit 和 flushed 均为 1 的情况
+- 假设 Page Walk 的结果把所有 SDMQ 条目都置为 pw_finish_hit, 但因为 SLMD 响应接口一次只能响应一个数据, 所以需要多拍才能把 SDMQ 的条目删完, 在这几拍恰好发生了 flush 操作, 则会出现 pw_finish_hit 和 flushed 均为 1 的情况
 - 因为flushed的语意是把这个范围的旧映射清掉, 极端情况软件发起flush全部SDTLB的操作, 但很久之后才布表完成, 此时如果 SDTLB 还残留了旧的映射关系, 则 CAM 请求则会命中旧的映射关系, 依然乐观认为 SDTLB 的值和 Memory 中的 Page Table 是一致的, 这就会导致错误的结果
 - 诚然 flush 无脑高优先级显得简单粗暴, 因为确实可能发生把不该刷的 SDMQ 条目给刷了, 但这么做代价有限, 无非之后 CAM 请求又得去做一下 Page Walk 罢了
 

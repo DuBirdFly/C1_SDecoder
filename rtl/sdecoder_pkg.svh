@@ -6,6 +6,7 @@ package sdecoder_pkg;
     localparam PA_WIDTH      = 48; // PA[47:0]
     localparam PA_BASE_WIDTH = 18; // PA[47:30]
     localparam PA_UP_WIDTH   = 5;  // PA[34:30]
+    localparam PA_SEG_WIDTH  = PA_BASE_WIDTH - PA_UP_WIDTH; // 13, PA[47:35]
     localparam L2_BASE_WIDTH = 45; // SDecoder_PTBR_L2 [47:3]
 
     localparam PA_BASE_LSB = PA_WIDTH - PA_BASE_WIDTH;      // 30: PA[47:30] 的 LSB (也是 PA[34:30] 的 LSB)
@@ -156,7 +157,7 @@ package sdecoder_pkg;
     //   SLA 的段内偏移由下游 SLMD_CALC 用 pa_base 与请求 PA 现算.
     //   pa_base / pa_up 是本次 PTE 覆盖的 Tag 范围 (SDTLB 装填 / SDMQ 的 PTE 命中比较共用).
     typedef struct packed {
-        logic [SDMQ_IDX_WIDTH-1:0]      sdmq_idx;
+        logic [SDMQ_DEPTH-1:0]          sdmq_start_vector;
         logic                           hit;
         logic [PA_BASE_WIDTH-1:0]       pa_base;
         logic [PA_UP_WIDTH-1:0]         pa_up;
@@ -169,23 +170,44 @@ package sdecoder_pkg;
 
     // SDMQ 条目 (字段见设计方案 "条目内容"); 也是 SDMQ -> SLMD_CALC_SDMQ 的弹出内容
     typedef struct packed {
+        // ================================================
         // 控制类
-        logic                           valid;
-        logic                           flushed;
-        logic                           page_walk_start;
-        logic                           page_walk_finish;
-        logic [SDMQ_RSP_ERR_WIDTH-1:0]  page_walk_err;
-        logic                           pte_hit;
+        // ================================================
 
+        // 1: 有效 (被申请), 0: 无效 (被弹出)
+        logic                           valid;
+
+        // 该条目被置无效 (刷新)
+        // 注: 刷新是不会改变 valid 控制字段的
+        logic                           flushed;
+
+        // 该条目发起过 Page Walk
+        // 注: 这次 Page Walk 可能还在进行, 也可能已经结束
+        logic                           pw_start;
+
+        // 该条目发起的 Page Walk 已结束
+        // 注: 无论 PTE 是否合法
+        logic                           pw_finish;
+
+        // 任意的某个条目发起的 Page Walk 已结束, 且命中本条目
+        // 注: 可能是本条目发起的 Page Walk 导致的 hit,
+        //     也可能是其他条目发起的 Page Walk 导致的 hit
+        // 注: 如果 Page Walk 返回的 PTE 是非法的, 则该字段维持原值
+        logic                           pw_finish_hit;
+
+        // ================================================
         // 数据类
+        // ================================================
+
         logic [PA_WIDTH-1:0]            req_pa;
         logic [REQ_ID_WIDTH-1:0]        req_id;
 
-        logic [PA_BASE_WIDTH-1:0]       pte_hit_pa_base;
-        logic [EID_WIDTH-1:0]           pte_hit_eid;
-        logic [TOKEN_ID_WIDTH-1:0]      pte_hit_token_id;
-        logic [TOKEN_VALUE_WIDTH-1:0]   pte_hit_token_value;
-        logic [S_PFN_WIDTH-1:0]         pte_hit_s_pfn;
+        logic [PA_BASE_WIDTH-1:0]       pw_pa_base;
+        logic [EID_WIDTH-1:0]           pw_eid;
+        logic [TOKEN_ID_WIDTH-1:0]      pw_token_id;
+        logic [TOKEN_VALUE_WIDTH-1:0]   pw_token_value;
+        logic [S_PFN_WIDTH-1:0]         pw_s_pfn;
+        logic [SDMQ_RSP_ERR_WIDTH-1:0]  pw_err;
     } SDMQ_ITEM_t;
 
 endpackage

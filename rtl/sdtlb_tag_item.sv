@@ -57,21 +57,21 @@ import sdecoder_pkg::*;
     wire cam1_req_match;
     wire inv_sel_match;
 
-    sdtlb_tag_item_match u_cam0_match (
+    pa_in_range_match u_cam0_match (
         .tag_pa_base (tag_item.pa_base),
         .tag_pa_up   (tag_item.pa_up),
         .pa          (cam0_req_pa[PA_WIDTH-1:PA_BASE_LSB]),
         .match       (cam0_req_match)
     );
 
-    sdtlb_tag_item_match u_cam1_match (
+    pa_in_range_match u_cam1_match (
         .tag_pa_base (tag_item.pa_base),
         .tag_pa_up   (tag_item.pa_up),
         .pa          (cam1_req_pa[PA_WIDTH-1:PA_BASE_LSB]),
         .match       (cam1_req_match)
     );
 
-    sdtlb_tag_item_match u_inv_match (
+    pa_in_range_match u_inv_match (
         .tag_pa_base (tag_item.pa_base),
         .tag_pa_up   (tag_item.pa_up),
         .pa          (inv_sel_pa),

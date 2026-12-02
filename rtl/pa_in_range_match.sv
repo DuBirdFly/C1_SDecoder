@@ -2,7 +2,7 @@
 `include "sdecoder_pkg.svh"
 `default_nettype none
 
-module sdtlb_tag_item_match
+module pa_in_range_match
 import sdecoder_pkg::*;
 (
     // 条目内容
