@@ -253,7 +253,6 @@ module tb_sdmq_item;
         do_pw_finish(1'b0, make_pte(PTE_HIT_BASE, PTE_HIT_UP, ERR_PAGE_FAULT, 11'h0aa, 23'h02000));
         chk("场景2: 非法返回不置 pw_finish_hit", item.pw_finish_hit === 1'b0);
         chk("场景2: 非法返回不置 pw_finish",     item.pw_finish === 1'b0);
-        chk("场景2: 非法返回不写条目数据",       item.pw_eid === '0);
         chk("场景2: 仍在途 pop_valid = 0",       pop_valid === 1'b0);
 
         do_pw_finish(1'b1, make_pte(PTE_HIT_BASE, PTE_HIT_UP, '0, 11'h111, 23'h01000));
@@ -273,12 +272,11 @@ module tb_sdmq_item;
         // 3-1 非法返回 (范围命中但 PTE 非法)
         do_pw_finish(1'b0, make_pte(PTE_HIT_BASE, PTE_HIT_UP, ERR_PAGE_FAULT, 11'h0aa, 23'h02000));
         chk("场景3: 非法返回后 hit = 0",         item.pw_finish_hit === 1'b0);
-        chk("场景3: 非法返回后数据仍为 0",       item.pw_eid === '0);
+        chk("场景3: 非法返回后 pw_finish = 0",   item.pw_finish === 1'b0);
 
         // 3-2 合法返回, 但不命中该条目 (段高位不同)
         do_pw_finish(1'b0, make_pte(PTE_MISS_BASE, PTE_MISS_UP, '0, 11'h0bb, 23'h03000));
         chk("场景3: 合法不命中后 hit = 0",       item.pw_finish_hit === 1'b0);
-        chk("场景3: 合法不命中不写数据",         item.pw_eid === '0);
 
         // 3-3 合法返回, 且命中该条目
         do_pw_finish(1'b0, make_pte(PTE_HIT_BASE, PTE_HIT_UP, '0, 11'h0aa, 23'h02000));
@@ -286,7 +284,10 @@ module tb_sdmq_item;
         chk("场景3: 命中写入对方的 pte 数据",    (item.pw_eid === 11'h0aa) && (item.pw_s_pfn === 23'h02000));
         chk("场景3: 在途时 pop_valid = 0",       pop_valid === 1'b0);
 
-        // 3-4 再来一个合法返回, 不命中 (hit 保持, 数据不被改写)
+        // 3-4 再来的非法返回 / 合法不命中, 既不置 hit 也不改写已有数据
+        do_pw_finish(1'b0, make_pte(PTE_HIT_BASE, PTE_HIT_UP, ERR_PAGE_FAULT, 11'h0cc, 23'h04000));
+        chk("场景3: 非法返回不改写数据",         item.pw_s_pfn === 23'h02000);
+
         do_pw_finish(1'b0, make_pte(PTE_MISS_BASE, PTE_MISS_UP, '0, 11'h0bb, 23'h03000));
         chk("场景3: 再不命中后 hit 保持 1",      item.pw_finish_hit === 1'b1);
         chk("场景3: 再不命中不改写数据",         item.pw_s_pfn === 23'h02000);

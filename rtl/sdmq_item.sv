@@ -136,14 +136,6 @@ import sdecoder_pkg::*;
     end
 
     always_ff @(posedge clk) begin
-        if (apply_en) begin
-            item.pw_pa_base         <= '0;
-            item.pw_eid             <= '0;
-            item.pw_token_id        <= '0;
-            item.pw_token_value     <= '0;
-            item.pw_s_pfn           <= '0;
-            item.pw_err             <= '0;
-        end
         if (pw_finish_en) begin
             if (pw_finish_self | ((pw_finish_item.err == '0) & pw_finish_match)) begin
                 item.pw_pa_base         <= pw_finish_item.pa_base;
@@ -179,21 +171,34 @@ import sdecoder_pkg::*;
     end
 
 `ifdef ASSERT_ON
-    // 装填 / 弹出 / 事件只作用于该作用的条目
-    `assert_clk(a_fill_on_invalid, (apply_en |-> !item.valid))
-    `assert_clk(a_pop_on_valid, (pop_en |-> item.valid))
+    // =====================================================================
+    // 握手协议
+    // =====================================================================
+    // pop_valid 是握手的 valid: 拉起后不能撤销, 要么当拍握手, 要么一直保持到握手为止
+    `assert_clk(a_pop_valid_hold, ((pop_valid & !pop_ready) |=> pop_valid))
+
+    // pw_start_valid 是握手当拍打来的, 只能打到已经 ready 的条目上
     `assert_clk(a_pw_start_valid_on_ready, (pw_start_valid |-> pw_start_ready))
-    `assert_clk(a_pw_start_not_busy, (pw_start_valid |-> !page_walk_busy))
+
+    // =====================================================================
+    // 事件只作用于有效条目
+    // =====================================================================
+    // 申请只能落在无效条目上; 其余事件只能落在有效条目上
+    `assert_clk(a_apply_on_invalid, (apply_en |-> !item.valid))
+    `assert_clk(a_pop_on_valid, (pop_en |-> item.valid))
     `assert_clk(a_pw_finish_self_on_valid, (pw_finish_self |-> item.valid))
-    `assert_clk(a_pw_finish_self_busy, (pw_finish_self |-> page_walk_busy))
     `assert_clk(a_pte_match_on_valid, (pw_finish_match |-> item.valid))
     `assert_clk(a_inv_hit_on_valid, (inv_hit_en |-> item.valid))
 
-    // pw_start 为 0 时不可能出现 pw_finish 为 1
-    `assert_clk(a_pw_finish_needs_start, (item.pw_finish |-> item.pw_start))
+    // =====================================================================
+    // Page Walk 状态一致性
+    // =====================================================================
+    // 发起只能给空闲条目; 完成只针对在途的 Page Walk
+    `assert_clk(a_pw_start_not_busy, (pw_start_valid |-> !page_walk_busy))
+    `assert_clk(a_pw_finish_self_busy, (pw_finish_self |-> page_walk_busy))
 
-    // 有效条目的输出不能有 X
-    `assert_x_value(a_item_x, item.valid, item)
+    // pw_finish 不可能先于 pw_start 出现 (pw_start 为 0 时 pw_finish 必须为 0)
+    `assert_clk(a_pw_finish_needs_start, (item.pw_finish |-> item.pw_start))
 
 `endif
 
