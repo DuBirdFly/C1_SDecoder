@@ -38,7 +38,8 @@ module tb_sdmq_item;
     logic                       pop_valid;
     logic                       pop_ready;
 
-    logic                       pw_start_en;
+    logic                       pw_start_ready;
+    logic                       pw_start_valid;
 
     logic                       pw_finish_en;
     logic                       pw_finish_self;
@@ -71,7 +72,8 @@ module tb_sdmq_item;
         .pop_valid       (pop_valid       ),
         .pop_ready       (pop_ready       ),
 
-        .pw_start_en     (pw_start_en     ),
+        .pw_start_ready  (pw_start_ready  ),
+        .pw_start_valid  (pw_start_valid  ),
 
         .pw_finish_en    (pw_finish_en    ),
         .pw_finish_self  (pw_finish_self  ),
@@ -160,12 +162,12 @@ module tb_sdmq_item;
         apply_en <= 1'b0;
     endtask
 
-    // 发起 Page Walk (拉高一拍)
+    // 发起 Page Walk: 等条目给出 pw_start_ready 后, 给单拍 pw_start_valid (模拟顶层握手成功)
     task automatic do_pw_start();
-        wait_cycle();
-        pw_start_en <= 1'b1;
+        wait (pw_start_ready === 1'b1);
+        pw_start_valid <= 1'b1;
         wait_cycle();                   // 这一沿置 pw_start
-        pw_start_en <= 1'b0;
+        pw_start_valid <= 1'b0;
     endtask
 
     // 来一个 Page Walk 的返回 (拉高一拍)
@@ -196,7 +198,7 @@ module tb_sdmq_item;
         apply_en       = 1'b0;
         apply_item     = '0;
         pop_ready      = 1'b0;
-        pw_start_en    = 1'b0;
+        pw_start_valid = 1'b0;
         pw_finish_en   = 1'b0;
         pw_finish_self = 1'b0;
         pw_finish_item = '0;
@@ -219,9 +221,11 @@ module tb_sdmq_item;
         chk("场景1: 申请后 pw_finish = 0",       item.pw_finish === 1'b0);
         chk("场景1: 申请后 pw_finish_hit = 0",   item.pw_finish_hit === 1'b0);
         chk("场景1: 申请后 pop_valid = 0",       pop_valid === 1'b0);
+        chk("场景1: 申请后 pw_start_ready = 1", pw_start_ready === 1'b1);
 
         do_pw_start();
         chk("场景1: pw_start = 1",               item.pw_start === 1'b1);
+        chk("场景1: 发起后 pw_start_ready = 0", pw_start_ready === 1'b0);
         chk("场景1: 在途时 pop_valid = 0",       pop_valid === 1'b0);
 
         do_pw_finish(1'b1, make_pte(PTE_HIT_BASE, PTE_HIT_UP, '0, 11'h111, 23'h01000));
@@ -244,6 +248,7 @@ module tb_sdmq_item;
         do_apply(PA_A, ID_A);
         do_pw_start();
         chk("场景2: 在途 pop_valid = 0",         pop_valid === 1'b0);
+        chk("场景2: 在途 pw_start_ready = 0",   pw_start_ready === 1'b0);
 
         do_pw_finish(1'b0, make_pte(PTE_HIT_BASE, PTE_HIT_UP, ERR_PAGE_FAULT, 11'h0aa, 23'h02000));
         chk("场景2: 非法返回不置 pw_finish_hit", item.pw_finish_hit === 1'b0);
@@ -300,11 +305,13 @@ module tb_sdmq_item;
         // ====================================================================
         do_apply(PA_A, ID_A);
         chk("场景4: 申请后 pop_valid = 0",       pop_valid === 1'b0);
+        chk("场景4: 申请后 pw_start_ready = 1", pw_start_ready === 1'b1);
 
         do_pw_finish(1'b0, make_pte(PTE_HIT_BASE, PTE_HIT_UP, '0, 11'h0aa, 23'h02000));
         chk("场景4: 被别人的合法 PTE 命中",      item.pw_finish_hit === 1'b1);
         chk("场景4: 未发起 PW 也能弹出",         pop_valid === 1'b1);
         chk("场景4: 条目仍是有效状态",           item.valid === 1'b1);
+        chk("场景4: 命中后不再是发起候选",       pw_start_ready === 1'b0);
 
         do_pop();
         chk("场景4: 弹出后 valid = 0",           item.valid === 1'b0);

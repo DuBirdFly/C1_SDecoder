@@ -16,8 +16,12 @@ import sdecoder_pkg::*;
     output logic                            pop_valid,
     input  logic                            pop_ready,
 
-    // Page Walk 开始
-    input  logic                            pw_start_en,
+    // Page Walk 开始 (item 是握手的从方):
+    //   pw_start_ready: 当前条目是 Page Walk 的候选 (组合逻辑); 置 1 后可能因为
+    //                   "置无效" 或 "被别人的 PTE 命中" 而自行撤销为 0
+    //   pw_start_valid: 顶层选本条目发起 Page Walk 时发来的单拍 valid (本次握手当拍有效)
+    output logic                            pw_start_ready,
+    input  logic                            pw_start_valid,
 
     // Page Walk 结束
     input  logic                            pw_finish_en,
@@ -39,6 +43,7 @@ import sdecoder_pkg::*;
 
     wire pop_en = pop_valid & pop_ready;
 
+    wire page_walk_idle = !item.pw_start & !item.pw_finish;
     wire page_walk_busy =  item.pw_start & !item.pw_finish;
     wire page_walk_done =  item.pw_start &  item.pw_finish;
 
@@ -91,7 +96,7 @@ import sdecoder_pkg::*;
         else if (apply_en) begin
             item.pw_start <= 1'b0;
         end
-        else if (pw_start_en) begin
+        else if (pw_start_valid & pw_start_ready) begin
             item.pw_start <= 1'b1;
         end
     end
@@ -152,6 +157,16 @@ import sdecoder_pkg::*;
     end
 
     // =====================================================================
+    // 允许发起 Page Walk 的条件 (与下面弹出条件的 hit / flushed 取反, 二者互斥)
+    // =====================================================================
+    always_comb begin
+        pw_start_ready = 1'b0;
+        if (item.valid & page_walk_idle & !item.pw_finish_hit & !item.flushed) begin
+            pw_start_ready = 1'b1;
+        end
+    end
+
+    // =====================================================================
     // 允许 pop 的条件
     // =====================================================================
     always_comb begin
@@ -167,8 +182,8 @@ import sdecoder_pkg::*;
     // 装填 / 弹出 / 事件只作用于该作用的条目
     `assert_clk(a_fill_on_invalid, (apply_en |-> !item.valid))
     `assert_clk(a_pop_on_valid, (pop_en |-> item.valid))
-    `assert_clk(a_pw_start_on_valid, (pw_start_en |-> item.valid))
-    `assert_clk(a_pw_start_not_busy, (pw_start_en |-> !page_walk_busy))
+    `assert_clk(a_pw_start_valid_on_ready, (pw_start_valid |-> pw_start_ready))
+    `assert_clk(a_pw_start_not_busy, (pw_start_valid |-> !page_walk_busy))
     `assert_clk(a_pw_finish_self_on_valid, (pw_finish_self |-> item.valid))
     `assert_clk(a_pw_finish_self_busy, (pw_finish_self |-> page_walk_busy))
     `assert_clk(a_pte_match_on_valid, (pw_finish_match |-> item.valid))
