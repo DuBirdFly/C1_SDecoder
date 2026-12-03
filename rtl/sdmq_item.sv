@@ -191,14 +191,14 @@ import sdecoder_pkg::*;
     // 申请只能落在无效条目上; 其余事件只能落在有效条目上
     `assert_clk(a_apply_on_invalid, (apply_en |-> !item.valid))
     `assert_clk(a_pop_on_valid, (pop_en |-> item.valid))
-    `assert_clk(a_pw_finish_self_on_valid, (pw_finish_self |-> item.valid))
+    `assert_clk(a_pw_finish_self_on_valid, ((pw_finish_en & pw_finish_self) |-> item.valid))
 
     // =====================================================================
     // Page Walk 状态一致性
     // =====================================================================
     // 发起只能给空闲条目; 完成只针对在途的 Page Walk
     `assert_clk(a_pw_start_not_busy, (pw_start_valid |-> !page_walk_busy))
-    `assert_clk(a_pw_finish_self_busy, (pw_finish_self |-> page_walk_busy))
+    `assert_clk(a_pw_finish_self_busy, ((pw_finish_en & pw_finish_self) |-> page_walk_busy))
 
     // pw_finish 不可能先于 pw_start 出现 (pw_start 为 0 时 pw_finish 必须为 0)
     `assert_clk(a_pw_finish_needs_start, (item.pw_finish |-> item.pw_start))

@@ -1,0 +1,28 @@
+{
+    "head": {
+        "text": "sdmq_pop_ctrl",
+        "tock": -1,
+        "every": 1
+    },
+    "signal": [
+        {
+            "name": "clk",
+            "wave": "p...................",
+            "period": 1
+        },
+        {
+            "name": "pop_valid_vector",
+            "wave": "=3=................."
+        },
+        {
+            "name": "pop_ready_vector",
+            "wave": "=3=................."
+        },
+    ],
+    "gaps": "",
+    "edge": [],
+    "config": {
+        "hscale": 1,
+        "skin": "default"
+    }
+}

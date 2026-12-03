@@ -683,7 +683,7 @@ SDMQ 在 `pw_finish_valid` & `pw_finish_ready` 握手当拍:
 
 #### 装填 SDTLB
 
-SDMQ 在 `pw_finish_valid` & `pw_finish_ready` 握手当拍就进行装填判断: 满足下面的装填条件就给 SDTLB 发 `fill_valid` + `fill_item`, 和 `fill_ready` 握手成功才装填, 不满足就不装填
+SDMQ 在 `pw_finish_valid` & `pw_finish_ready` 握手当拍就进行装填判断: 满足下面的装填条件就给 SDTLB 发 `fill_sdtlb_valid` + `fill_sdtlb_item`, 和 `fill_sdtlb_ready` 握手成功才装填, 不满足就不装填
 
 发起本次 Page Walk 的条目由 `pw_finish_valid` 边带里的 `sdmq_start_vector` 确定; 从发起 Page Walk 到本次 Page Walk 结束, 该条目各字段的取值如下
 

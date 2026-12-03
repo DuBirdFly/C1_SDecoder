@@ -29,7 +29,6 @@ import sdecoder_pkg::*;
 
     // Page Walk 返回: item 内容广播, self 由顶层按返回的条目号译码后给出
     input  logic                        pw_finish_en,
-    input  logic [SDMQ_DEPTH-1:0]       pw_finish_self_vector,
     input  SDPWU_FINISH_t               pw_finish_item,
 
     // 置无效: 广播给全部条目
@@ -43,7 +42,11 @@ import sdecoder_pkg::*;
     output logic [SDMQ_DEPTH-1:0]       item_valid_vector
 );
 
-    wire [SDMQ_DEPTH-1:0] cam_apply_en_vector = cam0_apply_en_vector | cam1_apply_en_vector;
+    wire  [SDMQ_DEPTH-1:0] cam_apply_en_vector;
+    logic [SDMQ_DEPTH-1:0] pw_finish_self_vector;
+
+    assign cam_apply_en_vector = cam0_apply_en_vector | cam1_apply_en_vector;
+    assign pw_finish_self_vector = pw_finish_item.sdmq_start_vector;
 
     genvar genvar_i;
     generate
@@ -88,7 +91,9 @@ import sdecoder_pkg::*;
     `assert_clk(a_apply_no_overlap, ((cam0_apply_en_vector & cam1_apply_en_vector) == '0))
     `assert_clk(a_pop_ready_onehot0, $onehot0(pop_ready_vector))
     `assert_clk(a_pw_start_valid_onehot0, $onehot0(pw_start_valid_vector))
-    `assert_clk(a_pw_finish_self_onehot0, $onehot0(pw_finish_self_vector))
+
+    // 返回握手当拍, start 向量必须恰好指向 1 个条目 (全 0 会让结果无人认领)
+    `assert_clk(a_pw_finish_self_onehot, (pw_finish_en |-> $onehot(pw_finish_self_vector)))
 `endif
 
 endmodule

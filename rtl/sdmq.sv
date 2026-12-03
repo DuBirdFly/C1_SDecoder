@@ -30,9 +30,9 @@ import sdecoder_pkg::*;
     // 装填 SDTLB: 与 sdtlb 的 fill_* 握手
     // [WARN] 先不要实现 fill 装填, 因为还没想好装填的时机
     // =====================================================================
-    output logic                                fill_valid,
-    input  logic                                fill_ready,
-    output SDTLB_FILL_ITEM_t                    fill_item,
+    output logic                                fill_sdtlb_valid,
+    input  logic                                fill_sdtlb_ready,
+    output SDTLB_FILL_ITEM_t                    fill_sdtlb_item,
 
     // =====================================================================
     // 弹出可响应的最老条目: 与 SLMD_CALC_SDMQ 握手
@@ -81,20 +81,16 @@ import sdecoder_pkg::*;
 
     logic [SDMQ_DEPTH-1:0] pw_start_ready_vector;
     logic [SDMQ_DEPTH-1:0] pw_start_valid_vector;
-    logic [SDMQ_DEPTH-1:0] pw_finish_self_vector;
 
     // 装填 SDTLB: 时机未定, 暂不实现, 输出固定为 0 避免 X
-    assign fill_valid = 1'b0;
-    assign fill_item  = '0;
+    assign fill_sdtlb_valid = 1'b0;
+    assign fill_sdtlb_item  = '0;
 
     // Page Walk 结束: 当前 SDMQ 总能接收
     // [TODO] 后续与弹出 / 装填冲突时再考虑反压
     assign pw_finish_ready = 1'b1;
 
     wire pw_finish_en = pw_finish_valid & pw_finish_ready;
-
-    // 边带里的 start 向量原样回给发起条目; 没握手时不打给任何条目
-    assign pw_finish_self_vector = pw_finish_en ? pw_finish_item.sdmq_start_vector : '0;
 
     // =====================================================================
     // 条目阵列
@@ -115,7 +111,6 @@ import sdecoder_pkg::*;
         .pw_start_valid_vector  (pw_start_valid_vector  ),
 
         .pw_finish_en           (pw_finish_en           ),
-        .pw_finish_self_vector  (pw_finish_self_vector  ),
         .pw_finish_item         (pw_finish_item         ),
 
         .inv_en                 (inv_en                 ),
@@ -126,18 +121,6 @@ import sdecoder_pkg::*;
         .item                   (item                   ),
         .item_valid_vector      (item_valid_vector      )
     );
-
-    // 按位视图, 给 onehot0_mux 用
-    logic [SDMQ_ITEM_WIDTH-1:0] item_data    [SDMQ_DEPTH];
-    logic [PA_WIDTH-1:0]        item_req_pa  [SDMQ_DEPTH];
-
-    genvar genvar_i;
-    generate
-        for (genvar_i = 0; genvar_i < SDMQ_DEPTH; genvar_i++) begin : gen_item_view
-            assign item_data[genvar_i]   = item[genvar_i];
-            assign item_req_pa[genvar_i] = item[genvar_i].req_pa;
-        end
-    endgenerate
 
     // =====================================================================
     // 装填: 两路各找一个空闲条目 (cam0 从低往高找, cam1 从高往低找)
@@ -183,33 +166,20 @@ import sdecoder_pkg::*;
     );
 
     // =====================================================================
-    // 弹出: 候选 = 条目给出的 pop_valid, 按年龄选最老
+    // 弹出: 按年龄选最老的可弹出条目并寄存 1 条
+    // (年龄选择 / 排除正在弹掉的那条 / 连续弹出 1 条 / 1 拍 都在 pop_ctrl 里)
     // =====================================================================
-    logic [SDMQ_DEPTH-1:0] pop_oldest_vector;
-
-    age_matrix_find_oldest #(
-        .ITEM_DEPTH (SDMQ_DEPTH)
-    ) u_find_oldest_pop (
-        .matrix     (matrix           ),
-        .item_valid (pop_valid_vector ),
-        .oldest_vec (pop_oldest_vector)
+    sdmq_pop_ctrl u_pop_ctrl (
+        .clk              (clk              ),
+        .rst_n            (rst_n            ),
+        .matrix           (matrix           ),
+        .pop_items        (item             ),
+        .pop_valid_vector (pop_valid_vector ),
+        .pop_ready_vector (pop_ready_vector ),
+        .pop_item         (sdmq_pop_item    ),
+        .pop_valid        (sdmq_pop_valid   ),
+        .pop_ready        (sdmq_pop_ready   )
     );
-
-    assign sdmq_pop_valid   = |pop_oldest_vector;
-    assign pop_ready_vector = sdmq_pop_ready ? pop_oldest_vector : '0;
-
-    logic [SDMQ_ITEM_WIDTH-1:0] pop_item_data;
-
-    onehot0_mux #(
-        .N     (SDMQ_DEPTH),
-        .WIDTH (SDMQ_ITEM_WIDTH)
-    ) u_pop_item_mux (
-        .sel  (pop_oldest_vector),
-        .din  (item_data        ),
-        .dout (pop_item_data  )
-    );
-
-    assign sdmq_pop_item = pop_item_data;
 
     // =====================================================================
     // 发起 Page Walk: 候选 = 条目的 pw_start_ready, 按年龄选最老
@@ -231,18 +201,15 @@ import sdecoder_pkg::*;
 
     assign pw_start_valid_vector = pw_start_handshake ? pw_start_oldest_vector : '0;
 
-    logic [PA_WIDTH-1:0] pw_start_pa;
+    SDMQ_ITEM_t pw_start_sel_item;
 
-    onehot0_mux #(
-        .N     (SDMQ_DEPTH),
-        .WIDTH (PA_WIDTH  )
-    ) u_pw_start_pa_mux (
-        .sel  (pw_start_oldest_vector),
-        .din  (item_req_pa           ),
-        .dout (pw_start_pa           )
+    sdmq_items_mux u_pw_start_item_mux (
+        .sel   (pw_start_oldest_vector),
+        .items (item                  ),
+        .item  (pw_start_sel_item     )
     );
 
-    assign pw_start_item.pa                = pw_start_handshake ? pw_start_pa : '0;
+    assign pw_start_item.pa                = pw_start_handshake ? pw_start_sel_item.req_pa : '0;
     assign pw_start_item.sdmq_start_vector = pw_start_valid_vector;
 
     // =====================================================================
@@ -284,13 +251,11 @@ import sdecoder_pkg::*;
     // 兜住: 两路写进同一格 (apply_num 加 2 而 valid 只加 1) / 弹出译码错 / 计数失步
     `assert_clk(a_used_cnt_match, (used_cnt == $countones(item_valid_vector)))
 
-    // 按年龄选出的最老条目至多一个, 且弹出 / 发起互斥
-    `assert_clk(a_pop_oldest_onehot, $onehot0(pop_oldest_vector))
-    `assert_clk(a_pw_oldest_onehot, $onehot0(pw_start_oldest_vector))
-    `assert_clk(a_pop_pw_exclusive, ((pop_oldest_vector & pw_start_oldest_vector) == '0))
+    // 同一条目不可能既 "可弹出" 又 "可发起 Page Walk"
+    `assert_clk(a_pop_pw_exclusive, ((pop_valid_vector & pw_start_ready_vector) == '0))
 
-    // Page Walk 返回的边带必须指向恰好一个条目, 否则结果无人认领、被静默丢弃
-    `assert_clk(a_pw_finish_self_onehot, (pw_finish_en |-> $onehot(pw_finish_item.sdmq_start_vector)))
+    // 按年龄选出的最老条目至多一个 (弹出侧的放在 sdmq_pop_ctrl 里)
+    `assert_clk(a_pw_oldest_onehot, $onehot0(pw_start_oldest_vector))
 
     // [TODO] fill 尚未实现, 等 fill 落地后再补它对条目分配的约束:
     //        fill 握手成功的 T+0 拍 (当拍) 允许 camN_miss_en 申请,
