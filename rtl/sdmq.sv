@@ -44,16 +44,16 @@ import sdecoder_pkg::*;
     // =====================================================================
     // 发起 Page Walk: 与 SDPWU_CTRL 握手
     // =====================================================================
-    input  logic                                pwu_start_valid,
-    output logic                                pwu_start_ready,
-    output SDPWU_START_t                        pwu_start_item,
+    input  logic                                pw_start_valid,
+    output logic                                pw_start_ready,
+    output SDPWU_START_t                        pw_start_item,
 
     // =====================================================================
     // Page Walk 结束: 与 SDPWU_TOP 握手
     // =====================================================================
-    input  logic                                pwu_finish_valid,
-    output logic                                pwu_finish_ready,
-    input  SDPWU_FINISH_t                       pwu_finish_item,
+    input  logic                                pw_finish_valid,
+    output logic                                pw_finish_ready,
+    input  SDPWU_FINISH_t                       pw_finish_item,
 
     // =====================================================================
     // 置无效 (刷新): 来自 SDIOR
@@ -64,8 +64,7 @@ import sdecoder_pkg::*;
     input  logic [PA_BASE_WIDTH-1:0]            inv_sel_pa
 );
 
-    localparam int unsigned ITEM_WIDTH  = $bits(SDMQ_ITEM_t);
-    localparam int unsigned CNT_WIDTH   = $clog2(SDMQ_DEPTH + 1);
+    localparam int unsigned CNT_WIDTH = $clog2(SDMQ_DEPTH + 1);
 
     // =====================================================================
     // 条目阵列与向量
@@ -74,8 +73,8 @@ import sdecoder_pkg::*;
 
     logic [SDMQ_DEPTH-1:0] item_valid_vector;
 
-    logic [SDMQ_DEPTH-1:0] cam0_apply_vector;
-    logic [SDMQ_DEPTH-1:0] cam1_apply_vector;
+    logic [SDMQ_DEPTH-1:0] cam0_apply_en_vector;
+    logic [SDMQ_DEPTH-1:0] cam1_apply_en_vector;
 
     logic [SDMQ_DEPTH-1:0] pop_valid_vector;
     logic [SDMQ_DEPTH-1:0] pop_ready_vector;
@@ -90,12 +89,12 @@ import sdecoder_pkg::*;
 
     // Page Walk 结束: 当前 SDMQ 总能接收
     // [TODO] 后续与弹出 / 装填冲突时再考虑反压
-    assign pwu_finish_ready = 1'b1;
+    assign pw_finish_ready = 1'b1;
 
-    wire pw_finish_en = pwu_finish_valid & pwu_finish_ready;
+    wire pw_finish_en = pw_finish_valid & pw_finish_ready;
 
     // 边带里的 start 向量原样回给发起条目; 没握手时不打给任何条目
-    assign pw_finish_self_vector = pw_finish_en ? pwu_finish_item.sdmq_start_vector : '0;
+    assign pw_finish_self_vector = pw_finish_en ? pw_finish_item.sdmq_start_vector : '0;
 
     // =====================================================================
     // 条目阵列
@@ -104,9 +103,9 @@ import sdecoder_pkg::*;
         .clk                    (clk                    ),
         .rst_n                  (rst_n                  ),
 
-        .cam0_apply_vector      (cam0_apply_vector      ),
+        .cam0_apply_en_vector   (cam0_apply_en_vector   ),
         .cam0_apply_item        (cam0_miss_item         ),
-        .cam1_apply_vector      (cam1_apply_vector      ),
+        .cam1_apply_en_vector   (cam1_apply_en_vector   ),
         .cam1_apply_item        (cam1_miss_item         ),
 
         .pop_valid_vector       (pop_valid_vector       ),
@@ -117,26 +116,26 @@ import sdecoder_pkg::*;
 
         .pw_finish_en           (pw_finish_en           ),
         .pw_finish_self_vector  (pw_finish_self_vector  ),
-        .pw_finish_item         (pwu_finish_item        ),
+        .pw_finish_item         (pw_finish_item         ),
 
         .inv_en                 (inv_en                 ),
         .inv_all                (inv_all                ),
         .inv_sel                (inv_sel                ),
         .inv_sel_pa             (inv_sel_pa             ),
 
-        .item                   (item                   )
+        .item                   (item                   ),
+        .item_valid_vector      (item_valid_vector      )
     );
 
     // 按位视图, 给 onehot0_mux 用
-    logic [ITEM_WIDTH-1:0] item_data   [SDMQ_DEPTH];
-    logic [PA_WIDTH-1:0]   item_req_pa [SDMQ_DEPTH];
+    logic [SDMQ_ITEM_WIDTH-1:0] item_data    [SDMQ_DEPTH];
+    logic [PA_WIDTH-1:0]        item_req_pa  [SDMQ_DEPTH];
 
     genvar genvar_i;
     generate
         for (genvar_i = 0; genvar_i < SDMQ_DEPTH; genvar_i++) begin : gen_item_view
-            assign item_valid_vector[genvar_i] = item[genvar_i].valid;
-            assign item_data[genvar_i]         = item[genvar_i];
-            assign item_req_pa[genvar_i]       = item[genvar_i].req_pa;
+            assign item_data[genvar_i]   = item[genvar_i];
+            assign item_req_pa[genvar_i] = item[genvar_i].req_pa;
         end
     endgenerate
 
@@ -166,8 +165,8 @@ import sdecoder_pkg::*;
         .enc       (                 )
     );
 
-    assign cam0_apply_vector = cam0_miss_en ? cam0_free_vector : '0;
-    assign cam1_apply_vector = cam1_miss_en ? cam1_free_vector : '0;
+    assign cam0_apply_en_vector = cam0_miss_en ? cam0_free_vector : '0;
+    assign cam1_apply_en_vector = cam1_miss_en ? cam1_free_vector : '0;
 
     // =====================================================================
     // 年龄矩阵
@@ -178,8 +177,8 @@ import sdecoder_pkg::*;
         .ITEM_DEPTH (SDMQ_DEPTH)
     ) u_age_matrix (
         .clk       (clk              ),
-        .req_pos_1 (cam0_apply_vector),
-        .req_pos_2 (cam1_apply_vector),
+        .req_pos_1 (cam0_apply_en_vector),
+        .req_pos_2 (cam1_apply_en_vector),
         .matrix    (matrix           )
     );
 
@@ -199,11 +198,11 @@ import sdecoder_pkg::*;
     assign sdmq_pop_valid   = |pop_oldest_vector;
     assign pop_ready_vector = sdmq_pop_ready ? pop_oldest_vector : '0;
 
-    logic [ITEM_WIDTH-1:0] pop_item_data;
+    logic [SDMQ_ITEM_WIDTH-1:0] pop_item_data;
 
     onehot0_mux #(
         .N     (SDMQ_DEPTH),
-        .WIDTH (ITEM_WIDTH)
+        .WIDTH (SDMQ_ITEM_WIDTH)
     ) u_pop_item_mux (
         .sel  (pop_oldest_vector),
         .din  (item_data        ),
@@ -226,9 +225,9 @@ import sdecoder_pkg::*;
         .oldest_vec (pw_start_oldest_vector)
     );
 
-    assign pwu_start_ready = |pw_start_oldest_vector;
+    assign pw_start_ready = |pw_start_oldest_vector;
 
-    wire pw_start_handshake = pwu_start_valid & pwu_start_ready;
+    wire pw_start_handshake = pw_start_valid & pw_start_ready;
 
     assign pw_start_valid_vector = pw_start_handshake ? pw_start_oldest_vector : '0;
 
@@ -243,16 +242,16 @@ import sdecoder_pkg::*;
         .dout (pw_start_pa           )
     );
 
-    assign pwu_start_item.pa                = pw_start_handshake ? pw_start_pa : '0;
-    assign pwu_start_item.sdmq_start_vector = pw_start_valid_vector;
+    assign pw_start_item.pa                = pw_start_handshake ? pw_start_pa : '0;
+    assign pw_start_item.sdmq_start_vector = pw_start_valid_vector;
 
     // =====================================================================
     // 占用条目计数 (almost_full 判据)
     // =====================================================================
     logic [CNT_WIDTH-1:0] used_cnt;
 
-    wire [1:0] apply_num = {1'b0, (|cam0_apply_vector)}
-                         + {1'b0, (|cam1_apply_vector)};
+    wire [1:0] apply_num = {1'b0, (|cam0_apply_en_vector)}
+                         + {1'b0, (|cam1_apply_en_vector)};
 
     wire pop_en_any = |pop_ready_vector;
 
@@ -269,25 +268,33 @@ import sdecoder_pkg::*;
     assign almost_full = (used_cnt >= (SDMQ_DEPTH - 1));
 
 `ifdef ASSERT_ON
-    // 申请只落在空闲条目上, 两路不重叠, 且必须有空闲条目
-    `assert_clk(a_cam0_apply_from_free, ((cam0_apply_vector & item_valid_vector) == '0))
-    `assert_clk(a_cam1_apply_from_free, ((cam1_apply_vector & item_valid_vector) == '0))
-    `assert_clk(a_apply_no_overlap, ((cam0_apply_vector & cam1_apply_vector) == '0))
-    `assert_clk(a_cam0_apply_onehot0, $onehot0(cam0_apply_vector))
-    `assert_clk(a_cam1_apply_onehot0, $onehot0(cam1_apply_vector))
-    `assert_clk(a_cam0_miss_has_slot, (cam0_miss_en |-> (|cam0_apply_vector)))
-    `assert_clk(a_cam1_miss_has_slot, (cam1_miss_en |-> (|cam1_apply_vector)))
+    // 注: 申请 / 弹出 / pw_start 向量的 one-hot0 以及两路申请不重叠,
+    //     由 sdmq_items 在条目层统一兜底, 这里不再重复
+
+    // 申请向量是从 item_valid_vector 里找 0 得到的, 这条兜住选择逻辑的连线
+    `assert_clk(a_cam0_apply_from_free, ((cam0_apply_en_vector & item_valid_vector) == '0))
+    `assert_clk(a_cam1_apply_from_free, ((cam1_apply_en_vector & item_valid_vector) == '0))
+
+    // 接口假设: 上层用 almost_full 反压, 保证申请到达时还有空闲条目.
+    // 违反时申请会被静默丢弃 (apply 向量为 0), 下面的计数断言发现不了, 只能靠这两条
+    `assert_clk(a_cam0_miss_has_slot, (cam0_miss_en |-> (|cam0_apply_en_vector)))
+    `assert_clk(a_cam1_miss_has_slot, (cam1_miss_en |-> (|cam1_apply_en_vector)))
 
     // 计数器与条目 valid 的统计值一致
+    // 兜住: 两路写进同一格 (apply_num 加 2 而 valid 只加 1) / 弹出译码错 / 计数失步
     `assert_clk(a_used_cnt_match, (used_cnt == $countones(item_valid_vector)))
 
-    // 弹出 / 发起都是 one-hot0, 且两者互斥
-    `assert_clk(a_pop_oldest_onehot, (|pop_oldest_vector) |-> $onehot(pop_oldest_vector))
-    `assert_clk(a_pw_oldest_onehot, (|pw_start_oldest_vector) |-> $onehot(pw_start_oldest_vector))
+    // 按年龄选出的最老条目至多一个, 且弹出 / 发起互斥
+    `assert_clk(a_pop_oldest_onehot, $onehot0(pop_oldest_vector))
+    `assert_clk(a_pw_oldest_onehot, $onehot0(pw_start_oldest_vector))
     `assert_clk(a_pop_pw_exclusive, ((pop_oldest_vector & pw_start_oldest_vector) == '0))
 
-    // 握手当拍最多给一个条目打 pw_start_valid
-    `assert_clk(a_pw_start_onehot0, $onehot0(pw_start_valid_vector))
+    // Page Walk 返回的边带必须指向恰好一个条目, 否则结果无人认领、被静默丢弃
+    `assert_clk(a_pw_finish_self_onehot, (pw_finish_en |-> $onehot(pw_finish_item.sdmq_start_vector)))
+
+    // [TODO] fill 尚未实现, 等 fill 落地后再补它对条目分配的约束:
+    //        fill 握手成功的 T+0 拍 (当拍) 允许 camN_miss_en 申请,
+    //        T+1/2/3/4 拍断言不可能存在 camN_miss_en 的申请
 `endif
 
 endmodule

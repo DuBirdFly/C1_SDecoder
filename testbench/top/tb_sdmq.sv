@@ -50,13 +50,13 @@ module tb_sdmq;
     logic                       sdmq_pop_ready;
     SDMQ_ITEM_t                 sdmq_pop_item;
 
-    logic                       pwu_start_valid;
-    logic                       pwu_start_ready;
-    SDPWU_START_t               pwu_start_item;
+    logic                       pw_start_valid;
+    logic                       pw_start_ready;
+    SDPWU_START_t               pw_start_item;
 
-    logic                       pwu_finish_valid;
-    logic                       pwu_finish_ready;
-    SDPWU_FINISH_t              pwu_finish_item;
+    logic                       pw_finish_valid;
+    logic                       pw_finish_ready;
+    SDPWU_FINISH_t              pw_finish_item;
 
     logic                       inv_en;
     logic                       inv_all;
@@ -92,13 +92,13 @@ module tb_sdmq;
         .sdmq_pop_ready   (sdmq_pop_ready   ),
         .sdmq_pop_item    (sdmq_pop_item    ),
 
-        .pwu_start_valid  (pwu_start_valid  ),
-        .pwu_start_ready  (pwu_start_ready  ),
-        .pwu_start_item   (pwu_start_item   ),
+        .pw_start_valid   (pw_start_valid   ),
+        .pw_start_ready   (pw_start_ready   ),
+        .pw_start_item    (pw_start_item    ),
 
-        .pwu_finish_valid (pwu_finish_valid ),
-        .pwu_finish_ready (pwu_finish_ready ),
-        .pwu_finish_item  (pwu_finish_item  ),
+        .pw_finish_valid  (pw_finish_valid  ),
+        .pw_finish_ready  (pw_finish_ready  ),
+        .pw_finish_item   (pw_finish_item   ),
 
         .inv_en           (inv_en           ),
         .inv_all          (inv_all          ),
@@ -224,23 +224,23 @@ module tb_sdmq;
 
     // 发起 Page Walk: PWU 主动拉 valid, 握手当拍取走条目
     task automatic do_pw_start(output SDPWU_START_t got);
-        pwu_start_valid = 1'b1;         // 阻塞赋值, 当拍即可组合出 pwu_start_item
-        wait (pwu_start_ready === 1'b1);
+        pw_start_valid = 1'b1;         // 阻塞赋值, 当拍即可组合出 pw_start_item
+        wait (pw_start_ready === 1'b1);
         #1;                             // 等组合逻辑 (delta 稳定) 后再取边带
-        got = pwu_start_item;
+        got = pw_start_item;
         wait_cycle();                   // 这一沿握手, 条目 pw_start 置 1
-        pwu_start_valid = 1'b0;
+        pw_start_valid = 1'b0;
         wait_cycle();
     endtask
 
     // Page Walk 返回: 拉高一拍
     task automatic do_pw_finish(input SDPWU_FINISH_t pte);
         wait_cycle();
-        pwu_finish_item  <= pte;
-        pwu_finish_valid <= 1'b1;
+        pw_finish_item  <= pte;
+        pw_finish_valid <= 1'b1;
         wait_cycle();                   // 这一沿握手
-        pwu_finish_valid <= 1'b0;
-        pwu_finish_item  <= '0;
+        pw_finish_valid <= 1'b0;
+        pw_finish_item  <= '0;
     endtask
 
     // 按段置无效 (拉高一拍), pa_base 是 PA[47:30]
@@ -279,9 +279,9 @@ module tb_sdmq;
         cam1_miss_en      = 1'b0;
         cam1_miss_item    = '0;
         sdmq_pop_ready    = 1'b0;
-        pwu_start_valid   = 1'b0;
-        pwu_finish_valid  = 1'b0;
-        pwu_finish_item   = '0;
+        pw_start_valid   = 1'b0;
+        pw_finish_valid  = 1'b0;
+        pw_finish_item   = '0;
         inv_en            = 1'b0;
         inv_all           = 1'b0;
         inv_sel           = 1'b0;
@@ -432,7 +432,7 @@ module tb_sdmq;
     task automatic do_reset_check();
         chk("复位后 pop_valid = 0",        sdmq_pop_valid === 1'b0);
         chk("复位后 almost_full = 0",      almost_full === 1'b0);
-        chk("复位后 pwu_start_ready = 0",  pwu_start_ready === 1'b0);
+        chk("复位后 pw_start_ready = 0",  pw_start_ready === 1'b0);
         chk("复位后 fill_valid = 0",       fill_valid === 1'b0);
     endtask
 

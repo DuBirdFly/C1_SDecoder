@@ -121,6 +121,8 @@ package sdecoder_pkg;
         logic [SDMQ_RSP_ERR_WIDTH-1:0]  pw_err;
     } SDMQ_ITEM_t;
 
+    localparam SDMQ_ITEM_WIDTH = $bits(SDMQ_ITEM_t);
+
 endpackage
 
 `endif // _SDECODER_PKG_SVH_

@@ -326,7 +326,7 @@ SDecoder 只处理 Mem 空间, 因此断言 PA[47] 恒为 0, 实际有用的是 
 
 SDPWU_CTRL 是 SDPWU_TOP 的控制单元, 负责控制 N 个 SDPWU 的启动
 
-SDPWU_CTRL 每拍检查有没有空闲的 SDPWU; 有空闲时向 SDMQ 发起 `pwu_start_valid` / `pwu_start_ready` 握手, SDMQ 用 Age Selector 组合选出可 Page Walk 的最老条目, 握手当拍把该条目标记为 `pw_start`, 随后 SDPWU_CTRL 用轮转仲裁从空闲 SDPWU 中选出 1 个, 把请求分配给它并启动 Page Walk
+SDPWU_CTRL 每拍检查有没有空闲的 SDPWU; 有空闲时向 SDMQ 发起 `pw_start_valid` / `pw_start_ready` 握手, SDMQ 用 Age Selector 组合选出可 Page Walk 的最老条目, 握手当拍把该条目标记为 `pw_start`, 随后 SDPWU_CTRL 用轮转仲裁从空闲 SDPWU 中选出 1 个, 把请求分配给它并启动 Page Walk
 
 ```mermaid
 flowchart TD
@@ -336,14 +336,14 @@ flowchart TD
     SDPWU1(("SDPWU[1]"))
     SDPWUN(("SDPWU[N]"))
     SEL(["onehot 选择器"])
-    CTRL -->|"pwu_start_valid &<br/>pwu_start_ready"| SDMQ
-    CTRL -->|"pwu_start_valid[0] &<br/>pwu_start_ready[0]"| SDPWU0
-    CTRL -->|"pwu_start_valid[1] &<br/>pwu_start_ready[1]"| SDPWU1
-    CTRL -->|"pwu_start_valid[N] &<br/>pwu_start_ready[N]"| SDPWUN
-    SDPWU0 -->|"pwu_finish_valid[0] &<br/>pwu_finish_ready[0]"| SEL
-    SDPWU1 -->|"pwu_finish_valid[1] &<br/>pwu_finish_ready[1]"| SEL
-    SDPWUN -->|"pwu_finish_valid[N] &<br/>pwu_finish_ready[N]"| SEL
-    SEL -->|"pwu_finish_valid &<br/>pwu_finish_ready"| SDMQ
+    CTRL -->|"pw_start_valid &<br/>pw_start_ready"| SDMQ
+    CTRL -->|"pw_start_valid[0] &<br/>pw_start_ready[0]"| SDPWU0
+    CTRL -->|"pw_start_valid[1] &<br/>pw_start_ready[1]"| SDPWU1
+    CTRL -->|"pw_start_valid[N] &<br/>pw_start_ready[N]"| SDPWUN
+    SDPWU0 -->|"pw_finish_valid[0] &<br/>pw_finish_ready[0]"| SEL
+    SDPWU1 -->|"pw_finish_valid[1] &<br/>pw_finish_ready[1]"| SEL
+    SDPWUN -->|"pw_finish_valid[N] &<br/>pw_finish_ready[N]"| SEL
+    SEL -->|"pw_finish_valid &<br/>pw_finish_ready"| SDMQ
     classDef gray fill:#d9d9d9,stroke:#666666,color:#000000
     classDef orange fill:#fcd5b4,stroke:#c55a11,color:#000000
     class SDMQ gray
@@ -357,9 +357,9 @@ flowchart TD
 
 图: SDPWU_CTRL 与 SDPWU 的连接关系
 
-所有 SDPWU 复用一套访存接口, 所以断言 SDMQ 一拍最多接收 1 个 PTE. 所以用一个 onehot 选择器将 N 个 "SDPWU 完成 Page Walk 的输出" 合并为 1 个, 并把 `pwu_finish_ready` 按同一路选择送回去, 没被选中的 SDPWU 阻塞在 `FINISH` 状态等待握手
+所有 SDPWU 复用一套访存接口, 所以断言 SDMQ 一拍最多接收 1 个 PTE. 所以用一个 onehot 选择器将 N 个 "SDPWU 完成 Page Walk 的输出" 合并为 1 个, 并把 `pw_finish_ready` 按同一路选择送回去, 没被选中的 SDPWU 阻塞在 `FINISH` 状态等待握手
 
-注: SDMQ 不保证随时都能接收 `pwu_finish_valid` (可能同时还要处理弹出 / 装填), 所以 `pwu_finish_ready` 由 SDMQ 给出, 可以为 0; 被选中的 SDPWU 在 `FINISH` 状态等握手完成, 握手完成前边带信息保持不变
+注: SDMQ 不保证随时都能接收 `pw_finish_valid` (可能同时还要处理弹出 / 装填), 所以 `pw_finish_ready` 由 SDMQ 给出, 可以为 0; 被选中的 SDPWU 在 `FINISH` 状态等握手完成, 握手完成前边带信息保持不变
 
 ```mermaid
 flowchart LR
@@ -389,13 +389,13 @@ flowchart LR
     end
     subgraph HS_START["start 握手"]
         direction TB
-        S_VALID("pwu_start_valid")
-        S_READY("pwu_start_ready")
+        S_VALID("pw_start_valid")
+        S_READY("pw_start_ready")
     end
     subgraph HS_FINISH["finish 握手"]
         direction TB
-        F_VALID("pwu_finish_valid")
-        F_READY("pwu_finish_ready")
+        F_VALID("pw_finish_valid")
+        F_READY("pw_finish_ready")
     end
     HS_START <--> IDLE
     FINISH <--> HS_FINISH
@@ -414,13 +414,13 @@ flowchart LR
 
 SDPWU 的开始和结束都用 valid+ready 握手
 
-- pwu_start_valid 是 SDPWU 的输出, pwu_start_ready 是 SDPWU 的输入
-- pwu_finish_valid 是 SDPWU 的输出, pwu_finish_ready 是 SDPWU 的输入; valid 在 `FINISH` 里保持到握手完成, 握手完成前随 valid 一起给出的边带信息也保持不变 (边带信息主要包括 "本次 Page Walk 的 start 向量 (one-hot)", "PTE 结果" 以及 "Page Walk 途中的错误信息")
+- pw_start_valid 是 SDPWU 的输出, pw_start_ready 是 SDPWU 的输入
+- pw_finish_valid 是 SDPWU 的输出, pw_finish_ready 是 SDPWU 的输入; valid 在 `FINISH` 里保持到握手完成, 握手完成前随 valid 一起给出的边带信息也保持不变 (边带信息主要包括 "本次 Page Walk 的 start 向量 (one-hot)", "PTE 结果" 以及 "Page Walk 途中的错误信息")
 
 ```mermaid
 flowchart TD
     IDLE
-    IDLE -->|"pwu_start_valid & pwu_start_ready"| SDT_L1_RD_ADDR
+    IDLE -->|"pw_start_valid & pw_start_ready"| SDT_L1_RD_ADDR
     SDT_L1_RD_ADDR --> SDT_L1_RD_DATA
     SDT_L1_RD_DATA --> SDT_L1_ITEM_CHK
     SDT_L1_ITEM_CHK -->|"illegal"| FINISH
@@ -430,19 +430,19 @@ flowchart TD
     SDT_L2_RD_DATA --> SDT_L2_ITEM_CHK
     SDT_L2_ITEM_CHK -->|"illegal"| FINISH
     SDT_L2_ITEM_CHK -->|"!illegal"| FINISH
-    FINISH -->|"pwu_finish_valid & pwu_finish_ready"| IDLE
+    FINISH -->|"pw_finish_valid & pw_finish_ready"| IDLE
 ```
 
 图: SDPWU 状态机
 
 状态说明:
 
-- `IDLE`: 空闲, 拉高 `pwu_start_valid` 向 SDPWU_CTRL 申请新的未命中请求; 在 SDPWU_CTRL 拉高 `pwu_start_ready` 完成握手后, 进入 Page Walk
+- `IDLE`: 空闲, 拉高 `pw_start_valid` 向 SDPWU_CTRL 申请新的未命中请求; 在 SDPWU_CTRL 拉高 `pw_start_ready` 完成握手后, 进入 Page Walk
 - `SDT_L1_RD_ADDR`/`SDT_L1_RD_DATA`: 访问一级表, 读一级表表项
 - `SDT_L1_ITEM_CHK`: 根据一级表表项判定 `illegal` 与段式命中 (详细状态转移关系见后面的状态转移表)
 - `SDT_L2_RD_ADDR`/`SDT_L2_RD_DATA`: 访问二级表, 读二级表表项
 - `SDT_L2_ITEM_CHK`: 根据二级表表项判定 `illegal` 与页式命中 (详细状态转移关系见后面的状态转移表)
-- `FINISH`: Page Walk 结束, 拉高 `pwu_finish_valid` 并给出本次 Page Walk 的边带信息, 等 `pwu_finish_ready` 握手完成后回 `IDLE`
+- `FINISH`: Page Walk 结束, 拉高 `pw_finish_valid` 并给出本次 Page Walk 的边带信息, 等 `pw_finish_ready` 握手完成后回 `IDLE`
 
 `illegal` 是 PTE 结果的统一非法标志, 下表描述了可能出现的非法情况, 这些情况都会通过 Page Walk 完成时的边带信息一并输出
 
@@ -521,9 +521,9 @@ flowchart LR
     SDTLB -->|"cam1 未命中"| AGE
     AGE -->|"装填 SDTLB"| SDTLB
     AGE --> SEL_PW
-    CTRL -->|"pwu_start_valid"| SEL_PW
-    SEL_PW -->|"pwu_start_ready"| CTRL
-    SDPWUN -->|"pwu_finish_valid"| AGE
+    CTRL -->|"pw_start_valid"| SEL_PW
+    SEL_PW -->|"pw_start_ready"| CTRL
+    SDPWUN -->|"pw_finish_valid"| AGE
     classDef gray fill:#d9d9d9,stroke:#666666,color:#000000
     classDef orange fill:#fcd5b4,stroke:#c55a11,color:#000000
     classDef iface fill:#e1f5fe,stroke:#0288d1,color:#01579b
@@ -659,23 +659,23 @@ SDMQ 与 SLMD_CALC_SDMQ 握手当拍, SLMD_CALC_SDMQ 用 SDMQ 送出的条目组
 
 等价表达式: `valid & !page_walk_busy & !pw_finish_hit & !flushed & !pw_finish`
 
-发起指 SDMQ 与 SDPWU_CTRL 之间的 `pwu_start_valid` / `pwu_start_ready` 握手, 由 SDPWU_CTRL 主动发起: 有空闲 SDPWU 时 SDPWU_CTRL 拉高 `pwu_start_valid`, SDMQ 用 Age Selector 当拍组合选出候选里最老的一个, 有候选就拉高 `pwu_start_ready`, 握手完成后由 SDPWU_CTRL 仲裁一个空闲 SDPWU 发起 Page Walk
+发起指 SDMQ 与 SDPWU_CTRL 之间的 `pw_start_valid` / `pw_start_ready` 握手, 由 SDPWU_CTRL 主动发起: 有空闲 SDPWU 时 SDPWU_CTRL 拉高 `pw_start_valid`, SDMQ 用 Age Selector 当拍组合选出候选里最老的一个, 有候选就拉高 `pw_start_ready`, 握手完成后由 SDPWU_CTRL 仲裁一个空闲 SDPWU 发起 Page Walk
 
 SDMQ 与 SDPWU_CTRL 握手当拍, SDMQ 送出选中的条目 (`pa` + one-hot 的 `sdmq_start_vector`), 且握手当拍把该条目的 `pw_start` 字段置为 1 (下一拍生效); Page Walk 完成时 SDPWU 把同一个 `sdmq_start_vector` 原样带回, SDMQ 据此定位发起条目
 
-注: 由 PWU 主动发起, 选中是握手当拍的组合结果, 不存在 "valid 拉高后要保持选中条目不变" 的要求; 没有握手时 (`pwu_start_ready = 0`) 边带信息不算数, SDPWU_CTRL 不能据此记账
+注: 由 PWU 主动发起, 选中是握手当拍的组合结果, 不存在 "valid 拉高后要保持选中条目不变" 的要求; 没有握手时 (`pw_start_ready = 0`) 边带信息不算数, SDPWU_CTRL 不能据此记账
 
 注: 发起 Page Walk 与弹出条目的候选条件互斥: 前者要求 `!pw_finish_hit & !flushed & !pw_finish`, 后者要求 `pw_finish_hit | flushed | pw_finish`, 所以同一个条目不会同时被发起 Page Walk 和弹出
 
 #### Page Walk 结束
 
-SDMQ 在 `pwu_finish_valid` & `pwu_finish_ready` 握手当拍:
+SDMQ 在 `pw_finish_valid` & `pw_finish_ready` 握手当拍:
 
 1. 按边带里的 `sdmq_start_vector` 找到发起本次 Page Walk 的条目, 置起它的 `pw_finish`
 2. 如果 PTE 合法: 用 PTE 覆盖的映射范围与 SDMQ 中剩余条目做 CAM 比较, 命中的条目标记 `pw_finish_hit`, 并写入拼装 SLMD 需要的数据 (`pw_pa_base` / `pw_eid` / `pw_token_id` / `pw_token_value` / `pw_s_pfn`); 发起本次 Page Walk 的条目自身也必然命中
 3. 如果 PTE 非法: 不标记 `pw_finish_hit`, 把边带信息中的错误位写进发起条目的 `pw_err`
 
-注: SDMQ 忙时可以把 `pwu_finish_ready` 拉低, 此时边带信息不生效, 条目状态也不更新; 被选中的 SDPWU 在 `FINISH` 状态等握手
+注: SDMQ 忙时可以把 `pw_finish_ready` 拉低, 此时边带信息不生效, 条目状态也不更新; 被选中的 SDPWU 在 `FINISH` 状态等握手
 
 注: 一次 Page Walk 得到的 PTE 可以服务多个 SDMQ 条目, 一次 Page Walk 可能把多个 SDMQ 条目标记为 `pw_finish_hit`
 
@@ -683,9 +683,9 @@ SDMQ 在 `pwu_finish_valid` & `pwu_finish_ready` 握手当拍:
 
 #### 装填 SDTLB
 
-SDMQ 在 `pwu_finish_valid` & `pwu_finish_ready` 握手当拍就进行装填判断: 满足下面的装填条件就给 SDTLB 发 `fill_valid` + `fill_item`, 和 `fill_ready` 握手成功才装填, 不满足就不装填
+SDMQ 在 `pw_finish_valid` & `pw_finish_ready` 握手当拍就进行装填判断: 满足下面的装填条件就给 SDTLB 发 `fill_valid` + `fill_item`, 和 `fill_ready` 握手成功才装填, 不满足就不装填
 
-发起本次 Page Walk 的条目由 `pwu_finish_valid` 边带里的 `sdmq_start_vector` 确定; 从发起 Page Walk 到本次 Page Walk 结束, 该条目各字段的取值如下
+发起本次 Page Walk 的条目由 `pw_finish_valid` 边带里的 `sdmq_start_vector` 确定; 从发起 Page Walk 到本次 Page Walk 结束, 该条目各字段的取值如下
 
 表: Page Walk 完成的当拍发起条目的字段取值
 
