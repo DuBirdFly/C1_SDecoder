@@ -47,3 +47,4 @@
 ./testbench/top/tb_icg.sv
 ./testbench/top/tb_sdtlb_cam.sv
 ./testbench/top/tb_sdmq_item.sv
+./testbench/top/tb_sdmq.sv

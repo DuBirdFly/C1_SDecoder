@@ -40,6 +40,7 @@ import sdecoder_pkg::*;
 
     logic inv_sel_match;
     logic pw_finish_match;
+    logic pw_finish_match_raw;
 
     wire pop_en = pop_valid & pop_ready;
 
@@ -53,14 +54,18 @@ import sdecoder_pkg::*;
         inv_sel_pa  [PA_UP_WIDTH +: PA_HIGH_WIDTH]
     );
 
-    wire inv_hit_en = inv_en & (inv_all | (inv_sel & inv_sel_match));
+    // 置无效只对有效条目生效: 无效条目的 flushed 没意义, apply 时也会被清 0
+    wire inv_hit_en = inv_en & (inv_all | (inv_sel & inv_sel_match)) & item.valid;
 
     pa_in_range_match u_pte_range_match (
         .tag_pa_base    (pw_finish_item.pa_base),
         .tag_pa_up      (pw_finish_item.pa_up),
         .pa             (item.req_pa[PA_WIDTH-1:PA_BASE_LSB]),
-        .match          (pw_finish_match)
+        .match          (pw_finish_match_raw)
     );
+
+    // 只有有效条目参与 PTE 的 CAM 比较: 已弹出条目的 req_pa 是残留值, 不能算命中
+    assign pw_finish_match = pw_finish_match_raw & item.valid;
 
     // =====================================================================
     // 控制类字段
@@ -187,8 +192,6 @@ import sdecoder_pkg::*;
     `assert_clk(a_apply_on_invalid, (apply_en |-> !item.valid))
     `assert_clk(a_pop_on_valid, (pop_en |-> item.valid))
     `assert_clk(a_pw_finish_self_on_valid, (pw_finish_self |-> item.valid))
-    `assert_clk(a_pte_match_on_valid, (pw_finish_match |-> item.valid))
-    `assert_clk(a_inv_hit_on_valid, (inv_hit_en |-> item.valid))
 
     // =====================================================================
     // Page Walk 状态一致性
