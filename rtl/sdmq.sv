@@ -82,6 +82,8 @@ import sdecoder_pkg::*;
     logic [SDMQ_DEPTH-1:0] pw_start_ready_vector;
     logic [SDMQ_DEPTH-1:0] pw_start_valid_vector;
 
+    logic [SDMQ_DEPTH-1:0] matrix [SDMQ_DEPTH-1:0];
+
     // 装填 SDTLB: 时机未定, 暂不实现, 输出固定为 0 避免 X
     assign fill_sdtlb_valid = 1'b0;
     assign fill_sdtlb_item  = '0;
@@ -123,115 +125,86 @@ import sdecoder_pkg::*;
     );
 
     // =====================================================================
-    // 装填: 两路各找一个空闲条目 (cam0 从低往高找, cam1 从高往低找)
-    // 注: 两路同拍申请时, 条目号大的更年轻由 age_matrix 保证
+    // 申请条目 (年龄矩阵)
+    // 注: 两路各找一个空闲条目 (cam0 从低往高找, cam1 从高往低找)
     // =====================================================================
     logic [SDMQ_DEPTH-1:0] cam0_free_vector;
     logic [SDMQ_DEPTH-1:0] cam1_free_vector;
 
-    // 找空位: valid = 0 的位置就是空闲条目 (find_first_zero 找输入里的第一个 0)
     find_first_zero #(
         .A_WIDTH (SDMQ_DEPTH)
     ) u_cam0_free (
-        .a         (item_valid_vector),
-        .direction (1'b0             ),
-        .dec       (cam0_free_vector ),
-        .enc       (                 )
+        .a         (item_valid_vector       ),
+        .direction (1'b0                    ),
+        .dec       (cam0_free_vector        ),
+        .enc       (                        )
     );
 
     find_first_zero #(
         .A_WIDTH (SDMQ_DEPTH)
     ) u_cam1_free (
-        .a         (item_valid_vector),
-        .direction (1'b1             ),
-        .dec       (cam1_free_vector ),
-        .enc       (                 )
+        .a         (item_valid_vector       ),
+        .direction (1'b1                    ),
+        .dec       (cam1_free_vector        ),
+        .enc       (                        )
     );
 
     assign cam0_apply_en_vector = cam0_miss_en ? cam0_free_vector : '0;
     assign cam1_apply_en_vector = cam1_miss_en ? cam1_free_vector : '0;
 
-    // =====================================================================
-    // 年龄矩阵
-    // =====================================================================
-    logic [SDMQ_DEPTH-1:0] matrix [SDMQ_DEPTH-1:0];
-
     age_matrix #(
         .ITEM_DEPTH (SDMQ_DEPTH)
     ) u_age_matrix (
-        .clk       (clk              ),
-        .req_pos_1 (cam0_apply_en_vector),
-        .req_pos_2 (cam1_apply_en_vector),
-        .matrix    (matrix           )
+        .clk       (clk                     ),
+        .req_pos_1 (cam0_apply_en_vector    ),
+        .req_pos_2 (cam1_apply_en_vector    ),
+        .matrix    (matrix                  )
     );
 
     // =====================================================================
-    // 弹出: 按年龄选最老的可弹出条目并寄存 1 条
-    // (年龄选择 / 寄存 1 条并保持到握手 / 握手当拍译码 都在 pop_ctrl 里)
+    // 弹出 SDMQ 条目 (按年龄)
     // =====================================================================
     sdmq_pop_ctrl u_pop_ctrl (
-        .clk              (clk              ),
-        .rst_n            (rst_n            ),
-        .matrix           (matrix           ),
-        .pop_items        (item             ),
-        .pop_valid_vector (pop_valid_vector ),
-        .pop_ready_vector (pop_ready_vector ),
-        .pop_item         (sdmq_pop_item    ),
-        .pop_valid        (sdmq_pop_valid   ),
-        .pop_ready        (sdmq_pop_ready   )
+        .clk                    (clk              ),
+        .rst_n                  (rst_n            ),
+        .matrix                 (matrix           ),
+        .pop_items              (item             ),
+        .pop_valid_vector       (pop_valid_vector ),
+        .pop_ready_vector       (pop_ready_vector ),
+        .pop_item               (sdmq_pop_item    ),
+        .pop_valid              (sdmq_pop_valid   ),
+        .pop_ready              (sdmq_pop_ready   )
     );
 
     // =====================================================================
-    // 发起 Page Walk: 候选 = 条目的 pw_start_ready, 按年龄选最老
-    // 由 PWU 主动发起, 握手当拍组合选中并给该条目一拍 pw_start_valid
+    // 发起 Page Walk (按年龄)
     // =====================================================================
-    logic [SDMQ_DEPTH-1:0] pw_start_oldest_vector;
-
-    age_matrix_find_oldest #(
-        .ITEM_DEPTH (SDMQ_DEPTH)
-    ) u_find_oldest_pw (
-        .matrix     (matrix                ),
-        .item_valid (pw_start_ready_vector ),
-        .oldest_vec (pw_start_oldest_vector)
+    sdmq_pw_start_ctrl u_pw_start_ctrl (
+        .clk                   (clk                   ),
+        .rst_n                 (rst_n                 ),
+        .matrix                (matrix                ),
+        .pw_items              (item                  ),
+        .pw_start_ready_vector (pw_start_ready_vector ),
+        .pw_start_valid_vector (pw_start_valid_vector ),
+        .pw_start_valid        (pw_start_valid        ),
+        .pw_start_ready        (pw_start_ready        ),
+        .pw_start_item         (pw_start_item         )
     );
-
-    assign pw_start_ready = |pw_start_oldest_vector;
-
-    wire pw_start_handshake = pw_start_valid & pw_start_ready;
-
-    assign pw_start_valid_vector = pw_start_handshake ? pw_start_oldest_vector : '0;
-
-    SDMQ_ITEM_t pw_start_sel_item;
-
-    sdmq_items_mux u_pw_start_item_mux (
-        .sel   (pw_start_oldest_vector),
-        .items (item                  ),
-        .item  (pw_start_sel_item     )
-    );
-
-    assign pw_start_item.pa                = pw_start_handshake ? pw_start_sel_item.req_pa : '0;
-    assign pw_start_item.sdmq_start_vector = pw_start_valid_vector;
 
     // =====================================================================
     // 占用条目计数 (almost_full 判据)
     // =====================================================================
     logic [CNT_WIDTH-1:0] used_cnt;
 
-    wire [1:0] apply_num = {1'b0, (|cam0_apply_en_vector)}
-                         + {1'b0, (|cam1_apply_en_vector)};
-
-    wire pop_en_any = |pop_ready_vector;
-
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             used_cnt <= '0;
         end
         else begin
-            used_cnt <= used_cnt + apply_num - pop_en_any;
+            used_cnt <= used_cnt + cam0_miss_en + cam1_miss_en - (sdmq_pop_valid & sdmq_pop_ready);
         end
     end
 
-    // 还剩 0 或 1 个空闲条目 (即已用 >= SDMQ_DEPTH-1) 时拉高
     assign almost_full = (used_cnt >= (SDMQ_DEPTH - 1));
 
 `ifdef ASSERT_ON
@@ -253,9 +226,6 @@ import sdecoder_pkg::*;
 
     // 同一条目不可能既 "可弹出" 又 "可发起 Page Walk"
     `assert_clk(a_pop_pw_exclusive, ((pop_valid_vector & pw_start_ready_vector) == '0))
-
-    // 按年龄选出的最老条目至多一个 (弹出侧的放在 sdmq_pop_ctrl 里)
-    `assert_clk(a_pw_oldest_onehot, $onehot0(pw_start_oldest_vector))
 
     // [TODO] fill 尚未实现, 等 fill 落地后再补它对条目分配的约束:
     //        fill 握手成功的 T+0 拍 (当拍) 允许 camN_miss_en 申请,
