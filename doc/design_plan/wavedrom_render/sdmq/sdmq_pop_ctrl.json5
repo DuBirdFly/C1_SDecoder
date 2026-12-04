@@ -7,17 +7,25 @@
     "signal": [
         {
             "name": "clk",
-            "wave": "p...................",
+            "wave": "p...............",
             "period": 1
         },
         {
             "name": "pop_valid_vector",
-            "wave": "=3=................."
+            "wave": "03.4.5.0.|.6...0"
         },
         {
             "name": "pop_ready_vector",
-            "wave": "=3=................."
+            "wave": "0.304050.|....60"
         },
+        {
+            "name": "pop_valid",
+            "wave": "0.101010.|..1..0"
+        },
+        {
+            "name": "pop_ready",
+            "wave": "1......0.|....10"
+        }
     ],
     "gaps": "",
     "edge": [],

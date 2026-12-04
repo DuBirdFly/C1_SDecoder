@@ -11,7 +11,7 @@
 // 场景 4: 非法的 Page Walk 结果 -> 不置 hit, 弹出时带回错误位
 // 场景 5: 置无效 (inv_all) -> 条目 flushed -> 照常弹出
 // 场景 6: almost_full 门限 (14 / 15 个已用条目) 与弹出后恢复
-// 场景 7: 16 条同段占满, 2 个 PW 先后发起但后发起的先返回, 按条目年龄弹出
+// 场景 7: 16 条同段占满, 2 个 PW 先后发起但后发起的先返回, pop_ready 恒 1 时按年龄弹出
 module tb_sdmq;
 
     import sdecoder_pkg::*;
@@ -152,6 +152,13 @@ module tb_sdmq;
         #1;
     endtask
 
+    // pop_ready 恒 1: 等 valid 起来那一拍取走弹出的条目
+    task automatic do_pop_ready_high(output SDMQ_ITEM_t item);
+        do @(posedge clk); while (sdmq_pop_valid !== 1'b1);
+        item = sdmq_pop_item;
+        #1;                             // 等这一沿的寄存器更新, 后面的检查才看到新值
+    endtask
+
     // 进入下一个场景: 先打 16 拍空拍, 再更新场景号
     task automatic next_scenario(input int n);
         repeat (16) wait_cycle();
@@ -186,6 +193,14 @@ module tb_sdmq;
             if (dut.item[i].valid === 1'b1 && dut.item[i].req_id === id) begin
                 find_item = i;
             end
+        end
+    endfunction
+
+    // 数一下当前有多少条目 valid
+    function automatic int count_valid();
+        count_valid = 0;
+        for (int i = 0; i < SDMQ_DEPTH; i++) begin
+            count_valid += dut.item[i].valid;
         end
     endfunction
 
@@ -284,7 +299,6 @@ module tb_sdmq;
     int             idx;
     logic [REQ_ID_WIDTH-1:0] loop_id;
     SDPWU_START_t   start_b;
-    logic [REQ_ID_WIDTH-1:0] exp_id [SDMQ_DEPTH];
     int unsigned    n_cnt;
     int unsigned    n_hit;
 
@@ -451,22 +465,23 @@ module tb_sdmq;
 
         // ====================================================================
         // 场景 7: 16 条同段占满, 2 个 PW 先后发起, 后发起的先返回
+        //         假设外面能拍拍接收 (sdmq_pop_ready 恒 1)
         // ====================================================================
-        while (sdmq_pop_valid === 1'b1) do_pop(got);   // 清掉前面场景的残留
+        // 外面一直能接收 (pop_ready 恒 1); pop_ctrl 每 2 拍给出 1 条
+        sdmq_pop_ready = 1'b1;
+
+        // 清掉前面场景的残留 (等条目全部弹空)
+        while (count_valid() != 0) wait_cycle();
         repeat (8) wait_cycle();                        // 再额外空等 8 拍
 
-        // 8 拍连续双路申请, 每拍 2 条, 全部落在 PA_A 所在的段 (1 个 PTE 一波带走)
-        for (int c = 0; c < 8; c++) begin
-            cam0_miss_en      <= 1'b1;
-            cam0_miss_item.pa <= PA_A;
-            cam0_miss_item.id <= 8'h20 + c[7:0];
+        // 16 拍连续 cam1 申请, 每拍 1 条, 全部落在 PA_A 所在的段 (1 个 PTE 一波带走)
+        // cam1 从高往低找空闲条目, 所以先写进去的是条目号大的 (idx15 最老)
+        for (int c = 0; c < SDMQ_DEPTH; c++) begin
             cam1_miss_en      <= 1'b1;
             cam1_miss_item.pa <= PA_A;
-            cam1_miss_item.id <= 8'h40 + c[7:0];
+            cam1_miss_item.id <= 8'h20 + c[7:0];
             wait_cycle();                   // 这一沿装填
         end
-        cam0_miss_en   <= 1'b0;
-        cam0_miss_item <= '0;
         cam1_miss_en   <= 1'b0;
         cam1_miss_item <= '0;
         wait_cycle();
@@ -478,8 +493,9 @@ module tb_sdmq;
         chk("场景7: 16 个条目都装填成功",      n_cnt == 16);
         chk("场景7: 占满后 almost_full = 1",   almost_full === 1'b1);
 
-        idx_a = find_item(8'h20);       // 最老: cam0 第 1 拍
-        idx_b = find_item(8'h40);       // 次老: cam1 第 1 拍
+        idx_a = find_item(8'h20);       // 最老: 第 1 拍写进去的
+        idx_b = find_item(8'h21);       // 次老: 第 2 拍写进去的
+        chk("场景7: cam1 从高往低找空闲条目",  (idx_a === (SDMQ_DEPTH - 1)) && (idx_b === (SDMQ_DEPTH - 2)));
 
         // 连续 2 拍 pw_start_valid (2 个状态机), 依次取走最老 / 次老
         pw_start_valid = 1'b1;
@@ -497,7 +513,7 @@ module tb_sdmq;
         chk("场景7: 两次发起的 pa 正确",       (start.pa === PA_A) && (start_b.pa === PA_A));
         chk("场景7: 没有 PTE 返回前不能弹出",  sdmq_pop_valid === 1'b0);
 
-        // 后发起 PW 的条目先返回: 只有它自己 pw_finish, 最老的 idx_a 还在途
+        // 后发起 PW 的条目 (idx_b) 先返回: 只有它自己 pw_finish, 最老的 idx_a 还在途
         pte = make_pte(PTE_AB_BASE, PTE_AB_UP, '0, 11'h222, 23'h02000);
         pte.sdmq_start_vector = start_b.sdmq_start_vector;
         do_pw_finish(pte);
@@ -512,45 +528,35 @@ module tb_sdmq;
         chk("场景7: 16 条都被这个 PTE 命中",   n_hit == 16);
         chk("场景7: 有可弹条目",               sdmq_pop_valid === 1'b1);
 
-        // 在途的最老条目不能被弹, 先按年龄弹 3 条
-        exp_id[0] = 8'h40;              // idx15: 次老, 它先完成
-        exp_id[1] = 8'h21;              // idx1
-        exp_id[2] = 8'h41;              // idx14
-        for (int i = 0; i < 3; i++) begin
-            do_pop(got);
-            chk($sformatf("场景7: 第 %0d 条按年龄弹出", i + 1), got.req_id === exp_id[i]);
+        // 在途的最老条目不能被弹, 其余 15 条按年龄依次被取走 (idx1 .. idx15)
+        for (int i = 0; i < 15; i++) begin
+            do_pop_ready_high(got);
+            chk($sformatf("场景7: 第 %0d 个弹出的条目按年龄", i + 1), got.req_id === (8'h21 + i[7:0]));
         end
+        sdmq_pop_ready = 1'b0;              // 15 条弹完后把 ready 拉低
+        chk("场景7: 可弹的 15 条弹完后 pop_valid = 0", sdmq_pop_valid === 1'b0);
 
-        // 先发起 PW 的最老条目这时才返回
+        // 先发起 PW 的最老条目这时才返回 (两个 pw 里它第二个完成)
         pte.sdmq_start_vector = start.sdmq_start_vector;
         do_pw_finish(pte);
-        wait_cycle();
+        wait_cycle();                       // pop_ctrl 装进这条
 
         chk("场景7: 最老条目这时才完成",       dut.item[idx_a].pw_finish === 1'b1);
         chk("场景7: 最老条目变为可弹出",       sdmq_pop_valid === 1'b1);
-        // pop_ctrl 在上一次握手时已经预装了下一条 (idx2), 不能被刚返回的更老条目顶掉
-        chk("场景7: 已预装的条目不被顶掉",     sdmq_pop_item.req_id === 8'h22);
 
-        // 剩下的按年龄一次弹完: idx2 (预装的), idx0, idx13, idx3, idx12, ... idx7, idx8
-        exp_id[0] = 8'h22;
-        exp_id[1] = 8'h20;
-        exp_id[2] = 8'h42;
-        exp_id[3] = 8'h23;
-        exp_id[4] = 8'h43;
-        exp_id[5] = 8'h24;
-        exp_id[6] = 8'h44;
-        exp_id[7] = 8'h25;
-        exp_id[8] = 8'h45;
-        exp_id[9] = 8'h26;
-        exp_id[10] = 8'h46;
-        exp_id[11] = 8'h27;
-        exp_id[12] = 8'h47;
-        for (int i = 0; i < 13; i++) begin
-            do_pop(got);
-            chk($sformatf("场景7: 剩余第 %0d 条按年龄弹出", i + 1), got.req_id === exp_id[i]);
-        end
-        chk("场景7: 全部弹出后 pop_valid = 0", sdmq_pop_valid === 1'b0);
-        chk("场景7: 全部弹出后 almost_full = 0", almost_full === 1'b0);
+        // ready 保持低 8 拍: 期间 pop_valid / pop_item 都不能变
+        got = sdmq_pop_item;
+        repeat (8) wait_cycle();
+        chk("场景7: ready 低 8 拍里 pop_item 不变",   sdmq_pop_item === got);
+        chk("场景7: ready 低 8 拍里 pop_valid 保持 1", sdmq_pop_valid === 1'b1);
+        chk("场景7: 待弹出的是最老的 idx0",           got.req_id === 8'h20);
+
+        // ready 拉高一拍, 这一拍把它取走
+        sdmq_pop_ready = 1'b1;
+        wait_cycle();
+        sdmq_pop_ready = 1'b0;
+        chk("场景7: 一拍 ready 取走最老的 idx0",      (dut.item[idx_a].valid === 1'b0) && (sdmq_pop_valid === 1'b0));
+        chk("场景7: 全部弹出后 almost_full = 0",      almost_full === 1'b0);
 
         $display("\n%0d checks, %0d errors", checks, errors);
         if (errors == 0) begin
