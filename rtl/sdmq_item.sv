@@ -17,9 +17,6 @@ import sdecoder_pkg::*;
     input  logic                            pop_ready,
 
     // Page Walk 开始 (item 是握手的从方):
-    //   pw_start_ready: 当前条目是 Page Walk 的候选 (组合逻辑); 置 1 后可能因为
-    //                   "置无效" 或 "被别人的 PTE 命中" 而自行撤销为 0
-    //   pw_start_valid: 顶层选本条目发起 Page Walk 时发来的单拍 valid (本次握手当拍有效)
     output logic                            pw_start_ready,
     input  logic                            pw_start_valid,
 
@@ -34,13 +31,13 @@ import sdecoder_pkg::*;
     input  logic                            inv_sel,
     input  logic [PA_BASE_WIDTH-1:0]        inv_sel_pa,
 
-    // 输出条目的内容
+    // 条目的内容
     output SDMQ_ITEM_t                      item
 );
 
     logic inv_sel_match;
     logic pw_finish_match;
-    logic pw_finish_match_raw;
+    logic pw_finish_range_match;
 
     wire pop_en = pop_valid & pop_ready;
 
@@ -54,18 +51,18 @@ import sdecoder_pkg::*;
         inv_sel_pa  [PA_UP_WIDTH +: PA_HIGH_WIDTH]
     );
 
-    // 置无效只对有效条目生效: 无效条目的 flushed 没意义, apply 时也会被清 0
+    // 置无效只对有效条目生效: 对无效条目进行 flushed 没有意义, apply 时也会被清 0
     wire inv_hit_en = inv_en & (inv_all | (inv_sel & inv_sel_match)) & item.valid;
 
     pa_in_range_match u_pte_range_match (
-        .tag_pa_base    (pw_finish_item.pa_base),
-        .tag_pa_up      (pw_finish_item.pa_up),
+        .pa_base        (pw_finish_item.pa_base),
+        .pa_up          (pw_finish_item.pa_up),
         .pa             (item.req_pa[PA_WIDTH-1:PA_BASE_LSB]),
-        .match          (pw_finish_match_raw)
+        .match          (pw_finish_range_match)
     );
 
     // 只有有效条目参与 PTE 的 CAM 比较: 已弹出条目的 req_pa 是残留值, 不能算命中
-    assign pw_finish_match = pw_finish_match_raw & item.valid;
+    assign pw_finish_match = pw_finish_range_match & item.valid;
 
     // =====================================================================
     // 控制类字段

@@ -5,24 +5,20 @@
 module pa_in_range_match
 import sdecoder_pkg::*;
 (
-    // 条目内容
-    input  logic [PA_BASE_WIDTH-1:0]    tag_pa_base,
-    input  logic [PA_UP_WIDTH-1:0]      tag_pa_up,
+    input  logic [PA_BASE_WIDTH-1:0]    pa_base,
+    input  logic [PA_UP_WIDTH-1:0]      pa_up,
 
-    // 待比较的地址
     input  logic [PA_BASE_WIDTH-1:0]    pa,
-
-    // 地址落在本条目描述的段里
     output logic                        match
 );
 
     wire [PA_BASE_WIDTH-PA_UP_WIDTH-1:0] high      = pa[PA_BASE_WIDTH-1:PA_UP_WIDTH];
     wire [PA_UP_WIDTH-1:0]               up        = pa[PA_UP_WIDTH-1:0];
-    wire [PA_BASE_WIDTH-PA_UP_WIDTH-1:0] base_high = tag_pa_base[PA_BASE_WIDTH-1:PA_UP_WIDTH];
-    wire [PA_UP_WIDTH-1:0]               base_up   = tag_pa_base[PA_UP_WIDTH-1:0];
+    wire [PA_BASE_WIDTH-PA_UP_WIDTH-1:0] base_high = pa_base[PA_BASE_WIDTH-1:PA_UP_WIDTH];
+    wire [PA_UP_WIDTH-1:0]               base_up   = pa_base[PA_UP_WIDTH-1:0];
 
     wire high_match  = (high == base_high);
-    wire range_match = (up >= base_up) && (up <= tag_pa_up);
+    wire range_match = (up >= base_up) && (up <= pa_up);
 
     assign match = high_match && range_match;
 

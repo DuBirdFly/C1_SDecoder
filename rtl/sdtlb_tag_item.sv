@@ -48,7 +48,7 @@ import sdecoder_pkg::*;
     input  logic                        inv_sel,
     input  logic [PA_BASE_WIDTH-1:0]    inv_sel_pa,
 
-    // 本条目内容透传输出
+    // 条目内容输出
     output SDTLB_TAG_ITEM_t             tag_item,
     output logic                        tag_valid
 );
@@ -58,22 +58,22 @@ import sdecoder_pkg::*;
     wire inv_sel_match;
 
     pa_in_range_match u_cam0_match (
-        .tag_pa_base (tag_item.pa_base),
-        .tag_pa_up   (tag_item.pa_up),
+        .pa_base     (tag_item.pa_base),
+        .pa_up       (tag_item.pa_up),
         .pa          (cam0_req_pa[PA_WIDTH-1:PA_BASE_LSB]),
         .match       (cam0_req_match)
     );
 
     pa_in_range_match u_cam1_match (
-        .tag_pa_base (tag_item.pa_base),
-        .tag_pa_up   (tag_item.pa_up),
+        .pa_base     (tag_item.pa_base),
+        .pa_up       (tag_item.pa_up),
         .pa          (cam1_req_pa[PA_WIDTH-1:PA_BASE_LSB]),
         .match       (cam1_req_match)
     );
 
     pa_in_range_match u_inv_match (
-        .tag_pa_base (tag_item.pa_base),
-        .tag_pa_up   (tag_item.pa_up),
+        .pa_base     (tag_item.pa_base),
+        .pa_up       (tag_item.pa_up),
         .pa          (inv_sel_pa),
         .match       (inv_sel_match)
     );

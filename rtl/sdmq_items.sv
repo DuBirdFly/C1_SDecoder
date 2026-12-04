@@ -2,42 +2,37 @@
 `include "sdecoder_pkg.svh"
 `default_nettype none
 
-// SDMQ 的 16 个条目 (sdmq_item) 的封装.
-//
-// 这里只做"广播 + 向量收拢 + one-hot 分发"的连线, 不含任何策略:
-//   - 申请写到哪两个条目、弹出选哪一条、发起 Page Walk 选哪一条, 都由顶层 sdmq.sv 决定;
-//   - 本模块只负责把顶层的 one-hot 向量分发到各条目, 以及把各条目的输出收成向量.
 module sdmq_items
 import sdecoder_pkg::*;
 (
     input  logic                        clk,
     input  logic                        rst_n,
 
-    // 申请: 同拍最多 2 笔 (cam0 / cam1 的未命中), 向量由顶层给出 (各自 one-hot0)
+    // 申请: 同拍最多 2 笔申请
     input  logic [SDMQ_DEPTH-1:0]       cam0_apply_en_vector,
     input  SDTLB_REQ_ITEM_t             cam0_apply_item,
     input  logic [SDMQ_DEPTH-1:0]       cam1_apply_en_vector,
     input  SDTLB_REQ_ITEM_t             cam1_apply_item,
 
-    // 弹出: 顶层按年龄选出最老条目 (one-hot), 这里只做分发
+    // 弹出
     output logic [SDMQ_DEPTH-1:0]       pop_valid_vector,
     input  logic [SDMQ_DEPTH-1:0]       pop_ready_vector,
 
-    // 发起 Page Walk: ready 是各条目的候选, valid 是顶层握手当拍打给选中条目的 one-hot
+    // 发起 Page Walk
     output logic [SDMQ_DEPTH-1:0]       pw_start_ready_vector,
     input  logic [SDMQ_DEPTH-1:0]       pw_start_valid_vector,
 
-    // Page Walk 返回: item 内容广播, self 由顶层按返回的条目号译码后给出
+    // Page Walk 返回
     input  logic                        pw_finish_en,
     input  SDPWU_FINISH_t               pw_finish_item,
 
-    // 置无效: 广播给全部条目
+    // 置无效
     input  logic                        inv_en,
     input  logic                        inv_all,
     input  logic                        inv_sel,
     input  logic [PA_BASE_WIDTH-1:0]    inv_sel_pa,
 
-    // 各条目的内容 (给顶层的年龄矩阵 / 响应拼装用)
+    // 条目的内容
     output SDMQ_ITEM_t                  item [SDMQ_DEPTH],
     output logic [SDMQ_DEPTH-1:0]       item_valid_vector
 );

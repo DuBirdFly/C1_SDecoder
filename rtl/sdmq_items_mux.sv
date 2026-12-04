@@ -1,9 +1,6 @@
 `include "sdecoder_pkg.svh"
 `default_nettype none
 
-// 按 one-hot0 的 sel 从 SDMQ 条目数组里选出 1 个条目
-// 注: SDMQ_ITEM_t 是 packed struct, 这里先摊平成位向量数组, 再喂给通用的 onehot0_mux
-//     (sel 全 0 时输出全 0; sel 多位同时有效时下标大的胜出, 调用方应保证 one-hot0)
 module sdmq_items_mux
 import sdecoder_pkg::*;
 (

@@ -3,25 +3,31 @@
 
 package sdecoder_pkg;
 
-    localparam PA_WIDTH      = 48; // PA[47:0]
+    localparam PA_WIDTH             = 48; // PA[47:0]
 
-    localparam PA_BASE_WIDTH = 18; // PA[47:30]
-    localparam PA_BASE_LSB   = PA_WIDTH - PA_BASE_WIDTH;    // 30: PA[47:30] 的 LSB
-
-    localparam PA_UP_WIDTH   = 5;  // PA[34:30]
-
-    localparam PA_HIGH_WIDTH = PA_BASE_WIDTH - PA_UP_WIDTH; // 13, PA[47:35]
-    localparam PA_HIGH_LSB   = PA_BASE_LSB + PA_UP_WIDTH;   // 35: PA[47:35] 的 LSB
-
-    typedef struct packed {
-        logic [PA_BASE_WIDTH-1:0]   pa_base;
-        logic [PA_UP_WIDTH-1:0]     pa_up;
-    } SDTLB_TAG_ITEM_t;
-
+    localparam PA_BASE_WIDTH        = 18; // PA[47:30]
+    localparam PA_UP_WIDTH          = 5;  // PA[34:30]
     localparam EID_WIDTH            = 11;
     localparam TOKEN_ID_WIDTH       = 11;
     localparam TOKEN_VALUE_WIDTH    = 10;
     localparam S_PFN_WIDTH          = 23; // S_PFN[52:30]
+
+    localparam PA_BASE_LSB   = PA_WIDTH - PA_BASE_WIDTH;    // 30: PA[47:30] 的 LSB
+    localparam PA_HIGH_LSB   = PA_BASE_LSB + PA_UP_WIDTH;   // 35: PA[47:35] 的 LSB
+    localparam PA_HIGH_WIDTH = PA_BASE_WIDTH - PA_UP_WIDTH; // 13, PA[47:35]
+
+    localparam REQ_ID_WIDTH = 8;
+
+    typedef struct packed {
+        logic [REQ_ID_WIDTH-1:0]        id;
+        logic [PA_WIDTH-1:0]            pa;
+    } SDTLB_REQ_ITEM_t;
+
+    typedef struct packed {
+        logic [PA_BASE_WIDTH-1:0]       pa_base;
+        logic [PA_UP_WIDTH-1:0]         pa_up;
+    } SDTLB_TAG_ITEM_t;
+    localparam SDTLB_TAG_ITEM_WIDTH = $bits(SDTLB_TAG_ITEM_t);
 
     typedef struct packed {
         logic [EID_WIDTH-1:0]           eid;
@@ -29,37 +35,20 @@ package sdecoder_pkg;
         logic [TOKEN_VALUE_WIDTH-1:0]   token_value;
         logic [S_PFN_WIDTH-1:0]         s_pfn;
     } SDTLB_DATA_ITEM_t;
-
-    localparam SDTLB_TAG_ITEM_WIDTH = $bits(SDTLB_TAG_ITEM_t);
     localparam SDTLB_DATA_ITEM_WIDTH = $bits(SDTLB_DATA_ITEM_t);
 
-    localparam REQ_ID_WIDTH = 8;
-
     typedef struct packed {
-        logic [REQ_ID_WIDTH-1:0]    id;
-        logic [PA_WIDTH-1:0]        pa;
-    } SDTLB_REQ_ITEM_t;
-
-    typedef struct packed {
-        SDTLB_REQ_ITEM_t            req_item;
-        SDTLB_TAG_ITEM_t            tag_item;
-        SDTLB_DATA_ITEM_t           data_item;
+        SDTLB_REQ_ITEM_t                req_item;
+        SDTLB_TAG_ITEM_t                tag_item;
+        SDTLB_DATA_ITEM_t               data_item;
     } SDTLB_HIT_ITEM_t;
 
     typedef struct packed {
-        SDTLB_TAG_ITEM_t            tag_item;
-        SDTLB_DATA_ITEM_t           data_item;
+        SDTLB_TAG_ITEM_t                tag_item;
+        SDTLB_DATA_ITEM_t               data_item;
     } SDTLB_FILL_ITEM_t;
 
     localparam SDTLB_ENTRIES = 128;
-
-    localparam SDIOR_ADDR_WIDTH = 4;
-    localparam SDIOR_DATA_WIDTH = 64;
-    localparam SDIOR_IS_PA_LSB   = 0;   // SDecoder_IS.INV_SEL_PA[47:30] 在寄存器字里的 lsb
-    localparam SDIOR_PTBR_LSB    = 4;   // SDecoder_PTBR.SDT_L1_BASE[47:4] 在寄存器字里的 lsb
-    localparam logic [SDIOR_ADDR_WIDTH-1:0] ADDR_SDECODER_IA = 4'd0;   // 写即触发: 置无效全部条目
-    localparam logic [SDIOR_ADDR_WIDTH-1:0] ADDR_SDECODER_IS = 4'd1;   // 写即触发: 置无效 INV_SEL_PA 的条目
-    localparam logic [SDIOR_ADDR_WIDTH-1:0] ADDR_SDECODER_PTBR = 4'd2;   // RW: 一级表基地址
 
     localparam SDMQ_DEPTH = 16;
     localparam SDMQ_RSP_ERR_WIDTH = 5;
@@ -70,7 +59,6 @@ package sdecoder_pkg;
     } SDPWU_START_t;
 
     typedef struct packed {
-        logic [SDMQ_DEPTH-1:0]          sdmq_start_vector;
         logic [PA_BASE_WIDTH-1:0]       pa_base;
         logic [PA_UP_WIDTH-1:0]         pa_up;
         logic [EID_WIDTH-1:0]           eid;
@@ -78,6 +66,7 @@ package sdecoder_pkg;
         logic [TOKEN_VALUE_WIDTH-1:0]   token_value;
         logic [S_PFN_WIDTH-1:0]         s_pfn;
         logic [SDMQ_RSP_ERR_WIDTH-1:0]  err;
+        logic [SDMQ_DEPTH-1:0]          sdmq_start_vector;
     } SDPWU_FINISH_t;
 
     typedef struct packed {
@@ -120,8 +109,19 @@ package sdecoder_pkg;
         logic [S_PFN_WIDTH-1:0]         pw_s_pfn;
         logic [SDMQ_RSP_ERR_WIDTH-1:0]  pw_err;
     } SDMQ_ITEM_t;
-
     localparam SDMQ_ITEM_WIDTH = $bits(SDMQ_ITEM_t);
+
+
+    // =======================================================
+    localparam SDIOR_ADDR_WIDTH     = 4;
+    localparam SDIOR_DATA_WIDTH     = 64;
+
+    localparam SDIOR_IS_PA_LSB      = 0;
+    localparam SDIOR_PTBR_LSB       = 4;
+
+    localparam ADDR_SDECODER_IA     = 0;
+    localparam ADDR_SDECODER_IS     = 1;
+    localparam ADDR_SDECODER_PTBR   = 2;
 
 endpackage
 
