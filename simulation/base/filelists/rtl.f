@@ -13,18 +13,19 @@
 ./rtl/common/tlb_fill_pointer.sv
 
 ./rtl/pa_in_range_match.sv
-./rtl/sdtlb_tag_item.sv
-./rtl/sdtlb_data_item.sv
-./rtl/sdtlb_tag.sv
-./rtl/sdtlb_data.sv
-./rtl/sdtlb.sv
+./rtl/sdtlb/sdtlb_tag_item.sv
+./rtl/sdtlb/sdtlb_data_item.sv
+./rtl/sdtlb/sdtlb_tag.sv
+./rtl/sdtlb/sdtlb_data.sv
+./rtl/sdtlb/sdtlb.sv
 
-./rtl/sdior.sv
-./rtl/sdmq_item.sv
-./rtl/sdmq_items.sv
-./rtl/sdmq_items_mux.sv
-./rtl/sdmq_pop_ctrl.sv
-./rtl/sdmq_pw_start_ctrl.sv
-./rtl/sdmq.sv
+./rtl/sdior/sdior.sv
+
+./rtl/sdmq/sdmq_item.sv
+./rtl/sdmq/sdmq_items.sv
+./rtl/sdmq/sdmq_items_mux.sv
+./rtl/sdmq/sdmq_pop_ctrl.sv
+./rtl/sdmq/sdmq_pw_start_ctrl.sv
+./rtl/sdmq/sdmq.sv
 
 ./rtl/sdecoder-undef.svh
