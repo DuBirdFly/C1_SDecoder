@@ -26,6 +26,7 @@
 ./rtl/sdmq/sdmq_items_mux.sv
 ./rtl/sdmq/sdmq_pop_ctrl.sv
 ./rtl/sdmq/sdmq_pw_start_ctrl.sv
+./rtl/sdmq/sdmq_pw_finish_ctrl.sv
 ./rtl/sdmq/sdmq.sv
 
 ./rtl/sdecoder-undef.svh

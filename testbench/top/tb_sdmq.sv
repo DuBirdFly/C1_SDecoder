@@ -12,6 +12,8 @@
 // 场景 5: 置无效 (inv_all) -> 条目 flushed -> 照常弹出
 // 场景 6: almost_full 门限 (14 / 15 个已用条目) 与弹出后恢复
 // 场景 7: 16 条同段占满, 2 个 PW 先后发起但后发起的先返回, pop_ready 恒 1 时按年龄弹出
+// 场景 8: 装填握手: SDTLB 忙时等待, 握手成功后装填内容正确
+// 场景 9: 装填等待期间来 flush -> 撤销装填 (一次都不装填), 条目按 flushed 弹出
 module tb_sdmq;
 
     import sdecoder_pkg::*;
@@ -67,6 +69,10 @@ module tb_sdmq;
     int unsigned checks = 0;
     int unsigned errors = 0;
 
+    // 装填握手统计 (看 fill_sdtlb_valid & fill_sdtlb_ready)
+    int                 n_fill;
+    SDTLB_FILL_ITEM_t   fill_got;
+
     // 当前场景号: 场景之间打空拍时停在上一场景号上, 波形上便于定位
     int scenario_num;
 
@@ -109,6 +115,14 @@ module tb_sdmq;
         .inv_sel          (inv_sel          ),
         .inv_sel_pa       (inv_sel_pa       )
     );
+
+    // 监视 SDTLB 装填握手: 记握手次数和最近一次的装填内容
+    always @(posedge clk) begin
+        if ((fill_sdtlb_valid === 1'b1) && (fill_sdtlb_ready === 1'b1)) begin
+            n_fill   = n_fill + 1;
+            fill_got = fill_sdtlb_item;
+        end
+    end
 
 `ifdef DUMP_FSDB
     initial begin
@@ -259,14 +273,17 @@ module tb_sdmq;
         wait_cycle();
     endtask
 
-    // Page Walk 返回: 拉高一拍
+    // Page Walk 返回: 等 sdmq 空闲后拉高一拍, 再等 ctrl 处理完发出标记
     task automatic do_pw_finish(input SDPWU_FINISH_t pte);
+        wait (pw_finish_ready === 1'b1);    // ctrl 处理上一笔 PTE 期间 ready 为 0
         wait_cycle();
         pw_finish_item  <= pte;
         pw_finish_valid <= 1'b1;
         wait_cycle();                   // 这一沿握手
         pw_finish_valid <= 1'b0;
         pw_finish_item  <= '0;
+        wait (dut.pw_finish_mark_en === 1'b1);  // ctrl 处理完, 这一拍发标记
+        wait_cycle();                       // 这一沿标记落进条目
     endtask
 
     // 按段置无效 (拉高一拍), pa_base 是 PA[47:30]
@@ -311,6 +328,8 @@ module tb_sdmq;
         pw_start_valid   = 1'b0;
         pw_finish_valid  = 1'b0;
         pw_finish_item   = '0;
+        fill_sdtlb_ready = 1'b1;        // 默认 SDTLB 总能接收装填
+        n_fill           = 0;
         inv_en            = 1'b0;
         inv_all           = 1'b0;
         inv_sel           = 1'b0;
@@ -558,6 +577,92 @@ module tb_sdmq;
         chk("场景7: 一拍 ready 取走最老的 idx0",      (dut.items[idx_a].valid === 1'b0) && (sdmq_pop_valid === 1'b0));
         chk("场景7: 全部弹出后 almost_full = 0",      almost_full === 1'b0);
 
+        next_scenario(8);
+
+        // ====================================================================
+        // 场景 8: 装填握手: SDTLB 忙时等待, 握手成功后装填内容正确
+        // ====================================================================
+        fill_sdtlb_ready = 1'b0;            // 模拟 SDTLB 暂时不能装填
+        do_miss0(PA_A, ID_A);
+        idx = find_item(ID_A);
+        do_pw_start(start);
+
+        n_fill = 0;
+        pte = make_pte(PTE_AB_BASE, PTE_AB_UP, '0, 11'h444, 23'h04000);
+        pte.sdmq_start_vector = start.sdmq_start_vector;
+
+        wait_cycle();
+        pw_finish_item  <= pte;
+        pw_finish_valid <= 1'b1;
+        wait_cycle();                       // 这一沿 PTE 握手
+        pw_finish_valid <= 1'b0;
+        pw_finish_item  <= '0;
+
+        wait_cycle();                       // ctrl 进 FILL, 拉高装填 valid 等 ready
+        chk("场景8: 装填等待时 fill_sdtlb_valid = 1", fill_sdtlb_valid === 1'b1);
+        chk("场景8: 装填等待时 pw_finish_ready = 0",  pw_finish_ready === 1'b0);
+        chk("场景8: 装填等待时还没标记条目",          dut.items[idx].pw_finish === 1'b0);
+        repeat (2) wait_cycle();
+        chk("场景8: 等 2 拍仍在等装填",               fill_sdtlb_valid === 1'b1);
+
+        fill_sdtlb_ready = 1'b1;            // 放开, 这一拍握手
+        wait_cycle();                       // 这一沿装填握手
+        chk("场景8: 握手后 fill_sdtlb_valid 落下",    fill_sdtlb_valid === 1'b0);
+        wait (dut.pw_finish_mark_en === 1'b1);
+        wait_cycle();                       // 这一沿标记落进条目
+
+        chk("场景8: 只装填了一次",                    n_fill == 1);
+        chk("场景8: 装填 pa_base 正确",               fill_got.tag_item.pa_base === PTE_AB_BASE);
+        chk("场景8: 装填 pa_up 正确",                 fill_got.tag_item.pa_up === PTE_AB_UP);
+        chk("场景8: 装填 eid 正确",                   fill_got.data_item.eid === 11'h444);
+        chk("场景8: 装填 token_id 正确",              fill_got.data_item.token_id === 11'h222);
+        chk("场景8: 装填 token_value 正确",           fill_got.data_item.token_value === 10'h0aa);
+        chk("场景8: 装填 s_pfn 正确",                 fill_got.data_item.s_pfn === 23'h04000);
+        chk("场景8: 条目已标记完成",                  dut.items[idx].pw_finish === 1'b1);
+        chk("场景8: 条目被 PTE 命中",                 dut.items[idx].pw_finish_hit === 1'b1);
+
+        wait_cycle();                       // pop_ctrl 寄存一拍
+        do_pop(got);
+        chk("场景8: 弹出的 id 正确",                  got.req_id === ID_A);
+
+        next_scenario(9);
+
+        // ====================================================================
+        // 场景 9: 装填等待期间来 flush -> 撤销装填 (一次都不装填), 按 flushed 弹出
+        // ====================================================================
+        fill_sdtlb_ready = 1'b0;            // 让 ctrl 停在 FILL 等装填
+        do_miss0(PA_A, ID_A);
+        idx = find_item(ID_A);
+        do_pw_start(start);
+
+        n_fill = 0;
+        pte = make_pte(PTE_AB_BASE, PTE_AB_UP, '0, 11'h555, 23'h05000);
+        pte.sdmq_start_vector = start.sdmq_start_vector;
+
+        wait_cycle();
+        pw_finish_item  <= pte;
+        pw_finish_valid <= 1'b1;
+        wait_cycle();                       // 这一沿 PTE 握手
+        pw_finish_valid <= 1'b0;
+        pw_finish_item  <= '0;
+
+        wait_cycle();                       // ctrl 进 FILL, 装填 valid 已拉高
+        chk("场景9: 装填等待时 fill_sdtlb_valid = 1", fill_sdtlb_valid === 1'b1);
+
+        do_inv_sel(PA_A[PA_WIDTH-1:PA_BASE_LSB]);   // 等待期间刷新这个段
+        chk("场景9: flush 后撤销装填",                fill_sdtlb_valid === 1'b0);
+        chk("场景9: 条目被标记 flushed",              dut.items[idx].flushed === 1'b1);
+
+        fill_sdtlb_ready = 1'b1;            // 装填口放开也不能再装填
+        wait (dut.pw_finish_mark_en === 1'b1);
+        wait_cycle();                       // 这一沿标记落进条目
+        chk("场景9: 一次装填都没有",                  n_fill == 0);
+        chk("场景9: 仍然标记 pw_finish",              dut.items[idx].pw_finish === 1'b1);
+
+        wait_cycle();                       // pop_ctrl 寄存一拍
+        do_pop(got);
+        chk("场景9: 弹出带 flushed",                  got.flushed === 1'b1);
+
         $display("\n%0d checks, %0d errors", checks, errors);
         if (errors == 0) begin
             $display("RESULT: PASS");
@@ -575,6 +680,7 @@ module tb_sdmq;
         chk("复位后 almost_full = 0",      almost_full === 1'b0);
         chk("复位后 pw_start_ready = 0",  pw_start_ready === 1'b0);
         chk("复位后 fill_sdtlb_valid = 0",  fill_sdtlb_valid === 1'b0);
+        chk("复位后 pw_finish_ready = 1",  pw_finish_ready === 1'b1);
     endtask
 
 endmodule

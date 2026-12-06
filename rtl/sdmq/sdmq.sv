@@ -28,7 +28,6 @@ import sdecoder_pkg::*;
 
     // =====================================================================
     // 装填 SDTLB: 与 sdtlb 的 fill_* 握手
-    // [WARN] 先不要实现 fill 装填, 因为还没想好装填的时机
     // =====================================================================
     output logic                                fill_sdtlb_valid,
     input  logic                                fill_sdtlb_ready,
@@ -80,21 +79,14 @@ import sdecoder_pkg::*;
     logic [SDMQ_DEPTH-1:0] pw_start_ready_vector;
     logic [SDMQ_DEPTH-1:0] pw_start_valid_vector;
 
+    SDPWU_FINISH_t         pw_finish_mark_item;
+    logic                  pw_finish_mark_en;
+
     logic [SDMQ_DEPTH-1:0] cam0_free_vector;
     logic [SDMQ_DEPTH-1:0] cam1_free_vector;
 
     wire  [SDMQ_DEPTH-1:0] cam0_apply_en_vector = cam0_miss_en ? cam0_free_vector : '0;
     wire  [SDMQ_DEPTH-1:0] cam1_apply_en_vector = cam1_miss_en ? cam1_free_vector : '0;
-
-    // 装填 SDTLB: 时机未定, 暂不实现, 输出固定为 0 避免 X
-    assign fill_sdtlb_valid = 1'b0;
-    assign fill_sdtlb_item  = '0;
-
-    // Page Walk 结束: 当前 SDMQ 总能接收
-    // [TODO] 后续与弹出 / 装填冲突时再考虑反压
-    assign pw_finish_ready = 1'b1;
-
-    wire pw_finish_mark_en = pw_finish_valid & pw_finish_ready;
 
     // =====================================================================
     // 条目阵列
@@ -115,7 +107,7 @@ import sdecoder_pkg::*;
         .pw_start_valid_vector  (pw_start_valid_vector  ),
 
         .pw_finish_mark_en      (pw_finish_mark_en      ),
-        .pw_finish_mark_item    (pw_finish_item         ),
+        .pw_finish_mark_item    (pw_finish_mark_item    ),
 
         .inv_en                 (inv_en                 ),
         .inv_all                (inv_all                ),
@@ -194,6 +186,27 @@ import sdecoder_pkg::*;
     );
 
     // =====================================================================
+    // Page Walk 结束: 装填 SDTLB + 标记条目
+    // =====================================================================
+    sdmq_pw_finish_ctrl u_pw_finish_ctrl (
+        .clk                    (clk                    ),
+        .rst_n                  (rst_n                  ),
+
+        .pw_finish_valid        (pw_finish_valid        ),
+        .pw_finish_ready        (pw_finish_ready        ),
+        .pw_finish_item         (pw_finish_item         ),
+
+        .items                  (items                  ),
+
+        .pw_finish_mark_item    (pw_finish_mark_item    ),
+        .pw_finish_mark_en      (pw_finish_mark_en      ),
+
+        .fill_sdtlb_valid       (fill_sdtlb_valid       ),
+        .fill_sdtlb_ready       (fill_sdtlb_ready       ),
+        .fill_sdtlb_item        (fill_sdtlb_item        )
+    );
+
+    // =====================================================================
     // 占用条目计数 (almost_full 判据)
     // =====================================================================
     logic [CNT_WIDTH-1:0] used_cnt;
@@ -229,9 +242,17 @@ import sdecoder_pkg::*;
     // 同一条目不可能既 "可弹出" 又 "可发起 Page Walk"
     `assert_clk(a_pop_pw_exclusive, ((pop_valid_vector & pw_start_ready_vector) == '0))
 
-    // [TODO] fill 尚未实现, 等 fill 落地后再补它对条目分配的约束:
-    //        fill 握手成功的 T+0 拍 (当拍) 允许 camN_miss_en 申请,
-    //        T+1/2/3/4 拍断言不可能存在 camN_miss_en 的申请
+    // 装填窗口: SDTLB 在装填的 T+0/T+1/T+2 禁止查表, 而查表的 miss 要 1 拍才到 SDMQ,
+    // 所以装填握手之后的 T+1/T+2/T+3 拍不会再出现新的 miss 申请
+    //   - T+0 允许: T-1 拍的查表结果正好这一拍到
+    //   - T+4 起可能又有: T+3 拍恢复查表, 下一拍出 miss
+    // 注: 这是对上游 (SDTLB 的装填窗口 + 顶层反压) 的接口假设, 破了只会少标一次
+    //     pw_finish_hit, 多走一次 Page Walk, 是性能问题不是功能问题
+    `assert_clk(a_fill_no_apply_after,
+        ((fill_sdtlb_valid & fill_sdtlb_ready) |=>
+            ((cam0_miss_en | cam1_miss_en) == 1'b0) ##1
+            ((cam0_miss_en | cam1_miss_en) == 1'b0) ##1
+            ((cam0_miss_en | cam1_miss_en) == 1'b0)))
 `endif
 
 endmodule
