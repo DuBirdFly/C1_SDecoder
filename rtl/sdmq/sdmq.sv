@@ -69,12 +69,10 @@ import sdecoder_pkg::*;
     // =====================================================================
     // 条目阵列与向量
     // =====================================================================
-    SDMQ_ITEM_t item [SDMQ_DEPTH];
+    SDMQ_ITEM_t            items            [SDMQ_DEPTH];
+    logic [SDMQ_DEPTH-1:0] items_age_matrix [SDMQ_DEPTH];
 
-    logic [SDMQ_DEPTH-1:0] item_valid_vector;
-
-    logic [SDMQ_DEPTH-1:0] cam0_apply_en_vector;
-    logic [SDMQ_DEPTH-1:0] cam1_apply_en_vector;
+    logic [SDMQ_DEPTH-1:0] items_valid_vector;
 
     logic [SDMQ_DEPTH-1:0] pop_valid_vector;
     logic [SDMQ_DEPTH-1:0] pop_ready_vector;
@@ -82,7 +80,11 @@ import sdecoder_pkg::*;
     logic [SDMQ_DEPTH-1:0] pw_start_ready_vector;
     logic [SDMQ_DEPTH-1:0] pw_start_valid_vector;
 
-    logic [SDMQ_DEPTH-1:0] matrix [SDMQ_DEPTH-1:0];
+    logic [SDMQ_DEPTH-1:0] cam0_free_vector;
+    logic [SDMQ_DEPTH-1:0] cam1_free_vector;
+
+    wire  [SDMQ_DEPTH-1:0] cam0_apply_en_vector = cam0_miss_en ? cam0_free_vector : '0;
+    wire  [SDMQ_DEPTH-1:0] cam1_apply_en_vector = cam1_miss_en ? cam1_free_vector : '0;
 
     // 装填 SDTLB: 时机未定, 暂不实现, 输出固定为 0 避免 X
     assign fill_sdtlb_valid = 1'b0;
@@ -120,21 +122,18 @@ import sdecoder_pkg::*;
         .inv_sel                (inv_sel                ),
         .inv_sel_pa             (inv_sel_pa             ),
 
-        .item                   (item                   ),
-        .item_valid_vector      (item_valid_vector      )
+        .items                  (items                  ),
+        .items_valid_vector     (items_valid_vector     )
     );
 
     // =====================================================================
     // 申请条目 (年龄矩阵)
     // 注: 两路各找一个空闲条目 (cam0 从低往高找, cam1 从高往低找)
     // =====================================================================
-    logic [SDMQ_DEPTH-1:0] cam0_free_vector;
-    logic [SDMQ_DEPTH-1:0] cam1_free_vector;
-
     find_first_zero #(
         .A_WIDTH (SDMQ_DEPTH)
     ) u_cam0_free (
-        .a         (item_valid_vector       ),
+        .a         (items_valid_vector      ),
         .direction (1'b0                    ),
         .dec       (cam0_free_vector        ),
         .enc       (                        )
@@ -143,14 +142,11 @@ import sdecoder_pkg::*;
     find_first_zero #(
         .A_WIDTH (SDMQ_DEPTH)
     ) u_cam1_free (
-        .a         (item_valid_vector       ),
+        .a         (items_valid_vector      ),
         .direction (1'b1                    ),
         .dec       (cam1_free_vector        ),
         .enc       (                        )
     );
-
-    assign cam0_apply_en_vector = cam0_miss_en ? cam0_free_vector : '0;
-    assign cam1_apply_en_vector = cam1_miss_en ? cam1_free_vector : '0;
 
     age_matrix #(
         .ITEM_DEPTH (SDMQ_DEPTH)
@@ -158,7 +154,7 @@ import sdecoder_pkg::*;
         .clk       (clk                     ),
         .req_pos_1 (cam0_apply_en_vector    ),
         .req_pos_2 (cam1_apply_en_vector    ),
-        .matrix    (matrix                  )
+        .matrix    (items_age_matrix        )
     );
 
     // =====================================================================
@@ -167,10 +163,13 @@ import sdecoder_pkg::*;
     sdmq_pop_ctrl u_pop_ctrl (
         .clk                    (clk              ),
         .rst_n                  (rst_n            ),
-        .matrix                 (matrix           ),
-        .pop_items              (item             ),
+
+        .items                  (items            ),
+        .items_age_matrix       (items_age_matrix ),
+
         .pop_valid_vector       (pop_valid_vector ),
         .pop_ready_vector       (pop_ready_vector ),
+
         .pop_item               (sdmq_pop_item    ),
         .pop_valid              (sdmq_pop_valid   ),
         .pop_ready              (sdmq_pop_ready   )
@@ -182,10 +181,13 @@ import sdecoder_pkg::*;
     sdmq_pw_start_ctrl u_pw_start_ctrl (
         .clk                   (clk                   ),
         .rst_n                 (rst_n                 ),
-        .matrix                (matrix                ),
-        .pw_items              (item                  ),
+
+        .items                 (items                 ),
+        .items_age_matrix      (items_age_matrix      ),
+
         .pw_start_ready_vector (pw_start_ready_vector ),
         .pw_start_valid_vector (pw_start_valid_vector ),
+
         .pw_start_valid        (pw_start_valid        ),
         .pw_start_ready        (pw_start_ready        ),
         .pw_start_item         (pw_start_item         )
@@ -211,9 +213,9 @@ import sdecoder_pkg::*;
     // 注: 申请 / 弹出 / pw_start 向量的 one-hot0 以及两路申请不重叠,
     //     由 sdmq_items 在条目层统一兜底, 这里不再重复
 
-    // 申请向量是从 item_valid_vector 里找 0 得到的, 这条兜住选择逻辑的连线
-    `assert_clk(a_cam0_apply_from_free, ((cam0_apply_en_vector & item_valid_vector) == '0))
-    `assert_clk(a_cam1_apply_from_free, ((cam1_apply_en_vector & item_valid_vector) == '0))
+    // 申请向量是从 items_valid_vector 里找 0 得到的, 这条兜住选择逻辑的连线
+    `assert_clk(a_cam0_apply_from_free, ((cam0_apply_en_vector & items_valid_vector) == '0))
+    `assert_clk(a_cam1_apply_from_free, ((cam1_apply_en_vector & items_valid_vector) == '0))
 
     // 接口假设: 上层用 almost_full 反压, 保证申请到达时还有空闲条目.
     // 违反时申请会被静默丢弃 (apply 向量为 0), 下面的计数断言发现不了, 只能靠这两条
@@ -222,7 +224,7 @@ import sdecoder_pkg::*;
 
     // 计数器与条目 valid 的统计值一致
     // 兜住: 两路写进同一格 (apply_num 加 2 而 valid 只加 1) / 弹出译码错 / 计数失步
-    `assert_clk(a_used_cnt_match, (used_cnt == $countones(item_valid_vector)))
+    `assert_clk(a_used_cnt_match, (used_cnt == $countones(items_valid_vector)))
 
     // 同一条目不可能既 "可弹出" 又 "可发起 Page Walk"
     `assert_clk(a_pop_pw_exclusive, ((pop_valid_vector & pw_start_ready_vector) == '0))

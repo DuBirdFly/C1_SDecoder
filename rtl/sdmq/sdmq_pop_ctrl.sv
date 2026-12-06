@@ -17,9 +17,9 @@ import sdecoder_pkg::*;
     input  logic                    clk,
     input  logic                    rst_n,
 
-    input  logic [SDMQ_DEPTH-1:0]   matrix [SDMQ_DEPTH],
+    input  SDMQ_ITEM_t              items               [SDMQ_DEPTH],
+    input  logic [SDMQ_DEPTH-1:0]   items_age_matrix    [SDMQ_DEPTH],
 
-    input  SDMQ_ITEM_t              pop_items [SDMQ_DEPTH],
     input  logic [SDMQ_DEPTH-1:0]   pop_valid_vector,
     output logic [SDMQ_DEPTH-1:0]   pop_ready_vector,
 
@@ -37,14 +37,14 @@ import sdecoder_pkg::*;
     age_matrix_find_oldest #(
         .ITEM_DEPTH (SDMQ_DEPTH)
     ) u_find_oldest_pop (
-        .matrix     (matrix                              ),
-        .item_valid (pop_valid_vector                    ),
-        .oldest_vec (pop_oldest_vector                   )
+        .matrix     (items_age_matrix  ),
+        .item_valid (pop_valid_vector  ),
+        .oldest_vec (pop_oldest_vector )
     );
 
     sdmq_items_mux u_sel_mux (
         .sel   (pop_oldest_vector),
-        .items (pop_items        ),
+        .items (items            ),
         .item  (pop_oldest_item  )
     );
 

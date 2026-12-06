@@ -8,11 +8,10 @@ import sdecoder_pkg::*;
     input  logic                    clk,
     input  logic                    rst_n,
 
-    input  logic [SDMQ_DEPTH-1:0]   matrix [SDMQ_DEPTH],
+    input  SDMQ_ITEM_t              items               [SDMQ_DEPTH],
+    input  logic [SDMQ_DEPTH-1:0]   items_age_matrix    [SDMQ_DEPTH],
 
-    input  SDMQ_ITEM_t              pw_items [SDMQ_DEPTH],
     input  logic [SDMQ_DEPTH-1:0]   pw_start_ready_vector,
-
     output logic [SDMQ_DEPTH-1:0]   pw_start_valid_vector,
 
     input  logic                    pw_start_valid,
@@ -31,19 +30,18 @@ import sdecoder_pkg::*;
     assign pw_start_item.pa                = pw_start_en ? pw_start_oldest_item.req_pa : '0;
     assign pw_start_item.sdmq_start_vector = pw_start_valid_vector;
 
-
     age_matrix_find_oldest #(
         .ITEM_DEPTH (SDMQ_DEPTH)
     ) u_find_oldest_pw (
-        .matrix     (matrix                ),
-        .item_valid (pw_start_ready_vector ),
-        .oldest_vec (pw_start_oldest_vector)
+        .matrix     (items_age_matrix       ),
+        .item_valid (pw_start_ready_vector  ),
+        .oldest_vec (pw_start_oldest_vector )
     );
 
     sdmq_items_mux u_sel_mux (
-        .sel   (pw_start_oldest_vector),
-        .items (pw_items              ),
-        .item  (pw_start_oldest_item  )
+        .sel        (pw_start_oldest_vector ),
+        .items      (items                  ),
+        .item       (pw_start_oldest_item   )
     );
 
 `ifdef ASSERT_ON

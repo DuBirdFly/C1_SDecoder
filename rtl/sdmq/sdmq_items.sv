@@ -33,8 +33,8 @@ import sdecoder_pkg::*;
     input  logic [PA_BASE_WIDTH-1:0]    inv_sel_pa,
 
     // 条目的内容
-    output SDMQ_ITEM_t                  item [SDMQ_DEPTH],
-    output logic [SDMQ_DEPTH-1:0]       item_valid_vector
+    output SDMQ_ITEM_t                  items [SDMQ_DEPTH],
+    output logic [SDMQ_DEPTH-1:0]       items_valid_vector
 );
 
     wire  [SDMQ_DEPTH-1:0] cam_apply_en_vector;
@@ -72,10 +72,10 @@ import sdecoder_pkg::*;
                 .inv_sel         (inv_sel                          ),
                 .inv_sel_pa      (inv_sel_pa                       ),
 
-                .item            (item[genvar_i]                   )
+                .item            (items[genvar_i]                  )
             );
 
-            assign item_valid_vector[genvar_i] = item[genvar_i].valid;
+            assign items_valid_vector[genvar_i] = items[genvar_i].valid;
         end
     endgenerate
 

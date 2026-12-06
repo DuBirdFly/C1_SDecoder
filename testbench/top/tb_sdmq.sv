@@ -190,7 +190,7 @@ module tb_sdmq;
     function automatic int find_item(input logic [REQ_ID_WIDTH-1:0] id);
         find_item = -1;
         for (int i = 0; i < SDMQ_DEPTH; i++) begin
-            if (dut.item[i].valid === 1'b1 && dut.item[i].req_id === id) begin
+            if (dut.items[i].valid === 1'b1 && dut.items[i].req_id === id) begin
                 find_item = i;
             end
         end
@@ -200,7 +200,7 @@ module tb_sdmq;
     function automatic int count_valid();
         count_valid = 0;
         for (int i = 0; i < SDMQ_DEPTH; i++) begin
-            count_valid += dut.item[i].valid;
+            count_valid += dut.items[i].valid;
         end
     endfunction
 
@@ -341,7 +341,7 @@ module tb_sdmq;
 
         do_pop(got);
         chk("场景1: 先弹出更老的 cam0 申请",      got.req_id === ID_A);
-        chk("场景1: 弹出后该条目 valid = 0",      dut.item[idx_a].valid === 1'b0);
+        chk("场景1: 弹出后该条目 valid = 0",      dut.items[idx_a].valid === 1'b0);
 
         do_pop(got);
         chk("场景1: 再弹出 cam1 申请",            got.req_id === ID_B);
@@ -358,15 +358,15 @@ module tb_sdmq;
         chk("场景2: 启动请求的 pa 正确",          start.pa === PA_A);
         chk("场景2: start 向量 one-hot",          $onehot(start.sdmq_start_vector));
         chk("场景2: start 向量指向该条目",        start.sdmq_start_vector[idx] === 1'b1);
-        chk("场景2: 条目 pw_start 置 1",          dut.item[idx].pw_start === 1'b1);
+        chk("场景2: 条目 pw_start 置 1",          dut.items[idx].pw_start === 1'b1);
         chk("场景2: 在途时不能弹出",              sdmq_pop_valid === 1'b0);
 
         pte = make_pte(PTE_AB_BASE, PTE_AB_UP, '0, 11'h111, 23'h01000);
         pte.sdmq_start_vector = start.sdmq_start_vector;
         do_pw_finish(pte);
-        chk("场景2: pw_finish 置 1",              dut.item[idx].pw_finish === 1'b1);
-        chk("场景2: pw_finish_hit 置 1",          dut.item[idx].pw_finish_hit === 1'b1);
-        chk("场景2: 写入 PTE 数据",               dut.item[idx].pw_s_pfn === 23'h01000);
+        chk("场景2: pw_finish 置 1",              dut.items[idx].pw_finish === 1'b1);
+        chk("场景2: pw_finish_hit 置 1",          dut.items[idx].pw_finish_hit === 1'b1);
+        chk("场景2: 写入 PTE 数据",               dut.items[idx].pw_s_pfn === 23'h01000);
         wait_cycle();                   // pop_ctrl 寄存一拍
         chk("场景2: 完成后可弹出",                sdmq_pop_valid === 1'b1);
 
@@ -391,9 +391,9 @@ module tb_sdmq;
         pte = make_pte(PTE_AB_BASE, PTE_AB_UP, '0, 11'h222, 23'h02000);
         pte.sdmq_start_vector = start.sdmq_start_vector;
         do_pw_finish(pte);
-        chk("场景3: 两条都被 PTE 命中",           (dut.item[idx_a].pw_finish_hit === 1'b1) &&
-                                                  (dut.item[idx_b].pw_finish_hit === 1'b1));
-        chk("场景3: 后面的条目也写入 PTE 数据",   dut.item[idx_b].pw_s_pfn === 23'h02000);
+        chk("场景3: 两条都被 PTE 命中",           (dut.items[idx_a].pw_finish_hit === 1'b1) &&
+                                                  (dut.items[idx_b].pw_finish_hit === 1'b1));
+        chk("场景3: 后面的条目也写入 PTE 数据",   dut.items[idx_b].pw_s_pfn === 23'h02000);
 
         do_pop(got);
         chk("场景3: 先弹出更老的",                got.req_id === ID_A);
@@ -412,9 +412,9 @@ module tb_sdmq;
         pte = make_pte(PTE_AB_BASE, PTE_AB_UP, ERR_PAGE_FAULT, 11'h333, 23'h03000);
         pte.sdmq_start_vector = start.sdmq_start_vector;
         do_pw_finish(pte);
-        chk("场景4: 非法 PTE 不置 pw_finish_hit", dut.item[idx].pw_finish_hit === 1'b0);
-        chk("场景4: 非法 PTE 仍置 pw_finish",     dut.item[idx].pw_finish === 1'b1);
-        chk("场景4: 条目带回错误位",              dut.item[idx].pw_err !== '0);
+        chk("场景4: 非法 PTE 不置 pw_finish_hit", dut.items[idx].pw_finish_hit === 1'b0);
+        chk("场景4: 非法 PTE 仍置 pw_finish",     dut.items[idx].pw_finish === 1'b1);
+        chk("场景4: 条目带回错误位",              dut.items[idx].pw_err !== '0);
 
         do_pop(got);
         chk("场景4: 弹出的条目带错误位",          got.pw_err !== '0);
@@ -430,8 +430,8 @@ module tb_sdmq;
         idx   = find_item(ID_C);
 
         do_inv_sel(PA_A[PA_WIDTH-1:PA_BASE_LSB]);
-        chk("场景5: 命中段的条目被标记 flushed",  dut.item[idx_a].flushed === 1'b1);
-        chk("场景5: 不同段的条目不受影响",        dut.item[idx].flushed === 1'b0);
+        chk("场景5: 命中段的条目被标记 flushed",  dut.items[idx_a].flushed === 1'b1);
+        chk("场景5: 不同段的条目不受影响",        dut.items[idx].flushed === 1'b0);
         wait_cycle();                   // pop_ctrl 寄存一拍
         chk("场景5: 只有 flushed 的条目可弹出",   sdmq_pop_valid === 1'b1);
 
@@ -488,7 +488,7 @@ module tb_sdmq;
 
         n_cnt = 0;
         for (int i = 0; i < SDMQ_DEPTH; i++) begin
-            n_cnt += dut.item[i].valid;
+            n_cnt += dut.items[i].valid;
         end
         chk("场景7: 16 个条目都装填成功",      n_cnt == 16);
         chk("场景7: 占满后 almost_full = 1",   almost_full === 1'b1);
@@ -521,10 +521,10 @@ module tb_sdmq;
 
         n_hit = 0;
         for (int i = 0; i < SDMQ_DEPTH; i++) begin
-            n_hit += dut.item[i].pw_finish_hit;
+            n_hit += dut.items[i].pw_finish_hit;
         end
-        chk("场景7: 先返回的是次老条目",       dut.item[idx_b].pw_finish === 1'b1);
-        chk("场景7: 最老条目仍在途",           dut.item[idx_a].pw_finish === 1'b0);
+        chk("场景7: 先返回的是次老条目",       dut.items[idx_b].pw_finish === 1'b1);
+        chk("场景7: 最老条目仍在途",           dut.items[idx_a].pw_finish === 1'b0);
         chk("场景7: 16 条都被这个 PTE 命中",   n_hit == 16);
         chk("场景7: 有可弹条目",               sdmq_pop_valid === 1'b1);
 
@@ -541,7 +541,7 @@ module tb_sdmq;
         do_pw_finish(pte);
         wait_cycle();                       // pop_ctrl 装进这条
 
-        chk("场景7: 最老条目这时才完成",       dut.item[idx_a].pw_finish === 1'b1);
+        chk("场景7: 最老条目这时才完成",       dut.items[idx_a].pw_finish === 1'b1);
         chk("场景7: 最老条目变为可弹出",       sdmq_pop_valid === 1'b1);
 
         // ready 保持低 8 拍: 期间 pop_valid / pop_item 都不能变
@@ -555,7 +555,7 @@ module tb_sdmq;
         sdmq_pop_ready = 1'b1;
         wait_cycle();
         sdmq_pop_ready = 1'b0;
-        chk("场景7: 一拍 ready 取走最老的 idx0",      (dut.item[idx_a].valid === 1'b0) && (sdmq_pop_valid === 1'b0));
+        chk("场景7: 一拍 ready 取走最老的 idx0",      (dut.items[idx_a].valid === 1'b0) && (sdmq_pop_valid === 1'b0));
         chk("场景7: 全部弹出后 almost_full = 0",      almost_full === 1'b0);
 
         $display("\n%0d checks, %0d errors", checks, errors);
