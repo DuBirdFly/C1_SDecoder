@@ -21,9 +21,9 @@ import sdecoder_pkg::*;
     input  logic                            pw_start_valid,
 
     // Page Walk 结束
-    input  logic                            pw_finish_en,
-    input  logic                            pw_finish_self,
-    input  SDPWU_FINISH_t                   pw_finish_item,
+    input  logic                            pw_finish_mark_en,
+    input  logic                            pw_finish_mark_self,
+    input  SDPWU_FINISH_t                   pw_finish_mark_item,
 
     // 置无效 (刷新)
     input  logic                            inv_en,
@@ -55,8 +55,8 @@ import sdecoder_pkg::*;
     wire inv_hit_en = inv_en & (inv_all | (inv_sel & inv_sel_match)) & item.valid;
 
     pa_in_range_match u_pte_range_match (
-        .pa_base        (pw_finish_item.pa_base),
-        .pa_up          (pw_finish_item.pa_up),
+        .pa_base        (pw_finish_mark_item.pa_base),
+        .pa_up          (pw_finish_mark_item.pa_up),
         .pa             (item.req_pa[PA_WIDTH-1:PA_BASE_LSB]),
         .match          (pw_finish_range_match)
     );
@@ -110,7 +110,7 @@ import sdecoder_pkg::*;
         else if (apply_en) begin
             item.pw_finish <= 1'b0;
         end
-        else if (pw_finish_en & pw_finish_self) begin
+        else if (pw_finish_mark_en & pw_finish_mark_self) begin
             item.pw_finish <= 1'b1;
         end
     end
@@ -122,7 +122,7 @@ import sdecoder_pkg::*;
         else if (apply_en) begin
             item.pw_finish_hit <= 1'b0;
         end
-        else if (pw_finish_en & (pw_finish_item.err == '0) & pw_finish_match) begin
+        else if (pw_finish_mark_en & (pw_finish_mark_item.err == '0) & pw_finish_match) begin
             item.pw_finish_hit <= 1'b1;
         end
     end
@@ -138,14 +138,14 @@ import sdecoder_pkg::*;
     end
 
     always_ff @(posedge clk) begin
-        if (pw_finish_en) begin
-            if (pw_finish_self | ((pw_finish_item.err == '0) & pw_finish_match)) begin
-                item.pw_pa_base         <= pw_finish_item.pa_base;
-                item.pw_eid             <= pw_finish_item.eid;
-                item.pw_token_id        <= pw_finish_item.token_id;
-                item.pw_token_value     <= pw_finish_item.token_value;
-                item.pw_s_pfn           <= pw_finish_item.s_pfn;
-                item.pw_err             <= pw_finish_item.err;
+        if (pw_finish_mark_en) begin
+            if (pw_finish_mark_self | ((pw_finish_mark_item.err == '0) & pw_finish_match)) begin
+                item.pw_pa_base         <= pw_finish_mark_item.pa_base;
+                item.pw_eid             <= pw_finish_mark_item.eid;
+                item.pw_token_id        <= pw_finish_mark_item.token_id;
+                item.pw_token_value     <= pw_finish_mark_item.token_value;
+                item.pw_s_pfn           <= pw_finish_mark_item.s_pfn;
+                item.pw_err             <= pw_finish_mark_item.err;
             end
         end
     end
@@ -188,14 +188,14 @@ import sdecoder_pkg::*;
     // 申请只能落在无效条目上; 其余事件只能落在有效条目上
     `assert_clk(a_apply_on_invalid, (apply_en |-> !item.valid))
     `assert_clk(a_pop_on_valid, (pop_en |-> item.valid))
-    `assert_clk(a_pw_finish_self_on_valid, ((pw_finish_en & pw_finish_self) |-> item.valid))
+    `assert_clk(a_pw_finish_mark_self_on_valid, ((pw_finish_mark_en & pw_finish_mark_self) |-> item.valid))
 
     // =====================================================================
     // Page Walk 状态一致性
     // =====================================================================
     // 发起只能给空闲条目; 完成只针对在途的 Page Walk
     `assert_clk(a_pw_start_not_busy, (pw_start_valid |-> !page_walk_busy))
-    `assert_clk(a_pw_finish_self_busy, ((pw_finish_en & pw_finish_self) |-> page_walk_busy))
+    `assert_clk(a_pw_finish_mark_self_busy, ((pw_finish_mark_en & pw_finish_mark_self) |-> page_walk_busy))
 
     // pw_finish 不可能先于 pw_start 出现 (pw_start 为 0 时 pw_finish 必须为 0)
     `assert_clk(a_pw_finish_needs_start, (item.pw_finish |-> item.pw_start))

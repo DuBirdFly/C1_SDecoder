@@ -671,11 +671,13 @@ SDMQ 与 SDPWU_CTRL 握手当拍, SDMQ 送出选中的条目 (`pa` + one-hot 的
 
 #### Page Walk 结束
 
-`pw_finish_valid` & `pw_finish_ready` 握手当拍只接收 PTE, 条目的 `pw_finish` / `pw_finish_hit` / `pw_*` 数据不在握手当拍写, 而是等 `sdmq_pw_finish_ctrl` 处理完 (中间可能先装填 SDTLB, 见下一节) 之后, 用 1 拍 `pw_finish_en` 统一标记:
+`pw_finish_valid` & `pw_finish_ready` 握手当拍只接收 PTE, 条目的 `pw_finish` / `pw_finish_hit` / `pw_*` 数据不在握手当拍写, 而是等 `sdmq_pw_finish_ctrl` 处理完 (中间可能先装填 SDTLB, 见下一节) 之后, 用 1 拍 `pw_finish_mark_en` 统一标记:
 
 1. 按边带里的 `sdmq_start_vector` 找到发起本次 Page Walk 的条目, 置起它的 `pw_finish`
 2. 如果 PTE 合法: 用 PTE 覆盖的映射范围与 SDMQ 中剩余条目做 CAM 比较, 命中的条目标记 `pw_finish_hit`, 并写入拼装 SLMD 需要的数据 (`pw_pa_base` / `pw_eid` / `pw_token_id` / `pw_token_value` / `pw_s_pfn`); 发起本次 Page Walk 的条目自身也必然命中
 3. 如果 PTE 非法: 不标记 `pw_finish_hit`, 把边带信息中的错误位写进发起条目的 `pw_err`
+
+注: 握手拍把边带锁存成 `pw_finish_mark_item`, 后面的装填和 `pw_finish_mark_en` 都用锁存值 (SDPWU 只保证握手完成前边带不变, 握手之后可能已经换成另一笔 PTE)
 
 注: SDMQ 忙时可以把 `pw_finish_ready` 拉低 (握手之后到处理完成之前一直是 0), 此时边带信息不生效, 条目状态也不更新; 被选中的 SDPWU 在 `FINISH` 状态等握手
 
@@ -690,7 +692,7 @@ SDMQ 与 SDPWU_CTRL 握手当拍, SDMQ 送出选中的条目 (`pa` + one-hot 的
 1. 判定这次 PTE 是否需要装填
 2. 需要装填就拉高 `fill_sdtlb_valid` + `fill_sdtlb_item`, 与 `fill_sdtlb_ready` 握手
 3. 等 1 拍, 让握手拍可能还在途的 miss 申请落进 SDMQ 条目 (装填的 T+0/T+1/T+2 禁止查表, 之后不会再产生新的 miss)
-4. 发 1 拍 `pw_finish_en` 标记条目 (见上一节)
+4. 发 1 拍 `pw_finish_mark_en` 标记条目 (见上一节)
 
 装填判定的对象是边带 `sdmq_start_vector` 指出的发起条目; 判定在发 `fill_sdtlb_valid` 那一拍现场做, 尤其 `flushed` 要现场读 —— 握手之后到装填之前可能来 flush, 把结论存下来就会把旧映射写进 SDTLB
 
@@ -700,7 +702,7 @@ SDMQ 与 SDPWU_CTRL 握手当拍, SDMQ 送出选中的条目 (`pa` + one-hot 的
 | --- | --- | --- |
 | valid | 1 | Page Walk 在途期间不能弹出该条目 |
 | pw_start | 1 | 发起时置 1, 只有重新装填该条目才清 |
-| pw_finish | 0 | `pw_finish_en` 还没发, 这次 Page Walk 还没标记 |
+| pw_finish | 0 | `pw_finish_mark_en` 还没发, 这次 Page Walk 还没标记 |
 | pw_finish_hit | 0/1 | 之前别的 Page Walk 的 PTE 可能覆盖过这个 PA |
 | flushed | 0/1 | Page Walk 期间或之后软件可能做置无效操作 |
 
@@ -724,9 +726,9 @@ SDMQ 与 SDPWU_CTRL 握手当拍, SDMQ 送出选中的条目 (`pa` + one-hot 的
 
 注: `pw_finish_hit = 1` 时不装填是为了避免重复装填: 同一个 PA 范围可能被多次 Page Walk 覆盖 (例如 2 个 Miss 请求的 PA 落在同一个段内, 但各自发起了一次 Page Walk), 先完成的那次已经装填过 SDTLB, 后完成的那次不再装填
 
-注: 判据里的 `pw_finish_hit` 是 `pw_finish_en` 标记之前的值; 装填排在 `pw_finish_en` 之前, 所以它天然还是旧值
+注: 判据里的 `pw_finish_hit` 是 `pw_finish_mark_en` 标记之前的值; 装填排在 `pw_finish_mark_en` 之前, 所以它天然还是旧值
 
-注: 不装填时也照样发 1 拍 `pw_finish_en`, 否则发起条目的 `pw_finish` 置不起来, 条目永远弹不出
+注: 不装填时也照样发 1 拍 `pw_finish_mark_en`, 否则发起条目的 `pw_finish` 置不起来, 条目永远弹不出
 
 注: 装填的具体内容见 SDTLB 的 "装填条目" 章节
 

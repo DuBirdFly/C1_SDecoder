@@ -23,8 +23,8 @@ import sdecoder_pkg::*;
     input  logic [SDMQ_DEPTH-1:0]       pw_start_valid_vector,
 
     // Page Walk 返回
-    input  logic                        pw_finish_en,
-    input  SDPWU_FINISH_t               pw_finish_item,
+    input  logic                        pw_finish_mark_en,
+    input  SDPWU_FINISH_t               pw_finish_mark_item,
 
     // 置无效
     input  logic                        inv_en,
@@ -38,10 +38,10 @@ import sdecoder_pkg::*;
 );
 
     wire  [SDMQ_DEPTH-1:0] cam_apply_en_vector;
-    logic [SDMQ_DEPTH-1:0] pw_finish_self_vector;
+    logic [SDMQ_DEPTH-1:0] pw_finish_mark_self_vector;
 
     assign cam_apply_en_vector = cam0_apply_en_vector | cam1_apply_en_vector;
-    assign pw_finish_self_vector = pw_finish_item.sdmq_start_vector;
+    assign pw_finish_mark_self_vector = pw_finish_mark_item.sdmq_start_vector;
 
     genvar genvar_i;
     generate
@@ -51,28 +51,28 @@ import sdecoder_pkg::*;
                                                cam0_apply_item : cam1_apply_item;
 
             sdmq_item u_item (
-                .clk             (clk                              ),
-                .rst_n           (rst_n                            ),
+                .clk                  (clk                                 ),
+                .rst_n                (rst_n                               ),
 
-                .apply_en        (cam_apply_en_vector[genvar_i]    ),
-                .apply_item      (apply_item                       ),
+                .apply_en             (cam_apply_en_vector[genvar_i]       ),
+                .apply_item           (apply_item                          ),
 
-                .pop_valid       (pop_valid_vector[genvar_i]       ),
-                .pop_ready       (pop_ready_vector[genvar_i]       ),
+                .pop_valid            (pop_valid_vector[genvar_i]          ),
+                .pop_ready            (pop_ready_vector[genvar_i]          ),
 
-                .pw_start_ready  (pw_start_ready_vector[genvar_i]  ),
-                .pw_start_valid  (pw_start_valid_vector[genvar_i]  ),
+                .pw_start_ready       (pw_start_ready_vector[genvar_i]     ),
+                .pw_start_valid       (pw_start_valid_vector[genvar_i]     ),
 
-                .pw_finish_en    (pw_finish_en                     ),
-                .pw_finish_self  (pw_finish_self_vector[genvar_i]  ),
-                .pw_finish_item  (pw_finish_item                   ),
+                .pw_finish_mark_en    (pw_finish_mark_en                   ),
+                .pw_finish_mark_self  (pw_finish_mark_self_vector[genvar_i]),
+                .pw_finish_mark_item  (pw_finish_mark_item                 ),
 
-                .inv_en          (inv_en                           ),
-                .inv_all         (inv_all                          ),
-                .inv_sel         (inv_sel                          ),
-                .inv_sel_pa      (inv_sel_pa                       ),
+                .inv_en               (inv_en                              ),
+                .inv_all              (inv_all                             ),
+                .inv_sel              (inv_sel                             ),
+                .inv_sel_pa           (inv_sel_pa                          ),
 
-                .item            (items[genvar_i]                  )
+                .item                 (items[genvar_i]                     )
             );
 
             assign items_valid_vector[genvar_i] = items[genvar_i].valid;
@@ -88,7 +88,7 @@ import sdecoder_pkg::*;
     `assert_clk(a_pw_start_valid_onehot0, $onehot0(pw_start_valid_vector))
 
     // 返回握手当拍, start 向量必须恰好指向 1 个条目 (全 0 会让结果无人认领)
-    `assert_clk(a_pw_finish_self_onehot, (pw_finish_en |-> $onehot(pw_finish_self_vector)))
+    `assert_clk(a_pw_finish_mark_self_onehot, (pw_finish_mark_en |-> $onehot(pw_finish_mark_self_vector)))
 `endif
 
 endmodule

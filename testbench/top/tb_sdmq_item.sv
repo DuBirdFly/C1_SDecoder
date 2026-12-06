@@ -41,9 +41,9 @@ module tb_sdmq_item;
     logic                       pw_start_ready;
     logic                       pw_start_valid;
 
-    logic                       pw_finish_en;
-    logic                       pw_finish_self;
-    SDPWU_FINISH_t              pw_finish_item;
+    logic                       pw_finish_mark_en;
+    logic                       pw_finish_mark_self;
+    SDPWU_FINISH_t              pw_finish_mark_item;
 
     logic                       inv_en;
     logic                       inv_all;
@@ -75,9 +75,9 @@ module tb_sdmq_item;
         .pw_start_ready  (pw_start_ready  ),
         .pw_start_valid  (pw_start_valid  ),
 
-        .pw_finish_en    (pw_finish_en    ),
-        .pw_finish_self  (pw_finish_self  ),
-        .pw_finish_item  (pw_finish_item  ),
+        .pw_finish_mark_en    (pw_finish_mark_en    ),
+        .pw_finish_mark_self  (pw_finish_mark_self  ),
+        .pw_finish_mark_item  (pw_finish_mark_item  ),
 
         .inv_en          (inv_en          ),
         .inv_all         (inv_all         ),
@@ -176,14 +176,14 @@ module tb_sdmq_item;
         input SDPWU_FINISH_t pte
     );
         wait_cycle();
-        pw_finish_item <= pte;
-        pw_finish_self <= self;
-        pw_finish_en   <= 1'b1;
+        pw_finish_mark_item <= pte;
+        pw_finish_mark_self <= self;
+        pw_finish_mark_en   <= 1'b1;
         wait_cycle();                   // 这一沿写条目
-        pw_finish_en   <= 1'b0;
-        pw_finish_self <= 1'b0;
+        pw_finish_mark_en   <= 1'b0;
+        pw_finish_mark_self <= 1'b0;
         // 清成不命中, 避免条目无效时 pw_finish_match 引起断言误报
-        pw_finish_item <= make_pte('0, '0, '0, '0, '0);
+        pw_finish_mark_item <= make_pte('0, '0, '0, '0, '0);
     endtask
 
     // 等 pop_valid 后握手一拍 (条目在下一拍清 valid)
@@ -199,9 +199,9 @@ module tb_sdmq_item;
         apply_item     = '0;
         pop_ready      = 1'b0;
         pw_start_valid = 1'b0;
-        pw_finish_en   = 1'b0;
-        pw_finish_self = 1'b0;
-        pw_finish_item = '0;
+        pw_finish_mark_en   = 1'b0;
+        pw_finish_mark_self = 1'b0;
+        pw_finish_mark_item = '0;
         inv_en         = 1'b0;
         inv_all        = 1'b0;
         inv_sel        = 1'b0;

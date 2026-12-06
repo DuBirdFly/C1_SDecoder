@@ -94,7 +94,7 @@ import sdecoder_pkg::*;
     // [TODO] 后续与弹出 / 装填冲突时再考虑反压
     assign pw_finish_ready = 1'b1;
 
-    wire pw_finish_en = pw_finish_valid & pw_finish_ready;
+    wire pw_finish_mark_en = pw_finish_valid & pw_finish_ready;
 
     // =====================================================================
     // 条目阵列
@@ -114,8 +114,8 @@ import sdecoder_pkg::*;
         .pw_start_ready_vector  (pw_start_ready_vector  ),
         .pw_start_valid_vector  (pw_start_valid_vector  ),
 
-        .pw_finish_en           (pw_finish_en           ),
-        .pw_finish_item         (pw_finish_item         ),
+        .pw_finish_mark_en      (pw_finish_mark_en      ),
+        .pw_finish_mark_item    (pw_finish_item         ),
 
         .inv_en                 (inv_en                 ),
         .inv_all                (inv_all                ),

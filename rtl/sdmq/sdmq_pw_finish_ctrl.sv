@@ -8,10 +8,10 @@
 //       1. 判定这次 PTE 是否需要装填 SDTLB
 //       2. 需要装填时, 跟 SDTLB 完成 `fill_sdtlb_*` 握手
 //       3. 等在途申请都落进 SDMQ 条目
-//       4. 发 1 拍 `pw_finish_en`
-//   - `pw_finish_en` 由条目层消费: 边带 `sdmq_start_vector` 选中的条目置起 `pw_finish`,
-//     被这次 PTE 覆盖的条目置起 `pw_finish_hit`; 本模块只发使能, 不碰条目字段
-//   - 发完 `pw_finish_en` 回空闲, 重新拉高 `pw_finish_ready`
+//       4. 发 1 拍 `pw_finish_mark_en`
+//   - `pw_finish_mark_en` 由条目层消费: 边带 `sdmq_start_vector` 选中的条目置起 `pw_finish`,
+//     被这次 PTE 覆盖的条目置起 `pw_finish_hit`; 本模块只给使能和边带, 不碰条目字段
+//   - 发完 `pw_finish_mark_en` 回空闲, 重新拉高 `pw_finish_ready`
 //
 // 装填判定
 //   - 判定对象: 用边带 `pw_finish_item.sdmq_start_vector` 选出发起本次 Page Walk 的那个条目
@@ -22,14 +22,15 @@
 //       - `pw_finish_item.err == '0`
 //       - 该条目 `pw_finish_hit == 0`
 //       - 该条目 `flushed == 0`
-//   - 因为本模块把 `pw_finish_en` 排在装填之后, 判 `pw_finish_hit` 时它天然还是旧值
+//     三者合起来记作 `fill_needed`, 每拍组合重算
+//   - 因为本模块把 `pw_finish_mark_en` 排在装填之后, 判 `pw_finish_hit` 时它天然还是旧值
 //     (设计文档里 "同拍判定, 用握手前的 `pw_finish_hit`" 那条注可以删掉)
-//   - 不装填的分支也照样要发 `pw_finish_en`: 否则发起条目的 `pw_finish` 置不起来, 条目永远弹不出
+//   - 不装填的分支也照样要发 `pw_finish_mark_en`: 否则发起条目的 `pw_finish` 置不起来, 条目永远弹不出
 //
 // 时序 (T = `fill_sdtlb_valid & fill_sdtlb_ready` 握手当拍; 不装填时 T = PTE 握手当拍)
 //   - T+0: 装填握手. 同拍可能还有最后一笔 apply 申请 (来自 T-1 的查表: SDTLB 的 `camN_miss_en`
 //         是 st1 寄存器的组合输出, 查表到 apply 之间只有 1 拍)
-//   - T+1: 该申请已写进 SDMQ 条目 (`item.valid` 为 1), 此时发 `pw_finish_en`, 它才有资格被标记
+//   - T+1: 该申请已写进 SDMQ 条目 (`item.valid` 为 1), 此时发 `pw_finish_mark_en`, 它才有资格被标记
 //   - T+1 / T+2: SDTLB 处于装填窗口 (装填的 T+0/T+1/T+2 禁止查表), 不会再有新的 miss / apply
 //   - 不装填的分支没有装填窗口的约束, 但仍然固定等 1 拍, 两条分支时序一致
 //
@@ -41,26 +42,62 @@
 //
 // 不变量 (都应当写成断言)
 //   - `pw_finish_ready` 只有 IDLE 为 1, 出 IDLE 就为 0, 直到这次 PTE 处理完
-//   - 每次 `pw_finish_valid & pw_finish_ready` 握手, 有且只有 1 拍 `pw_finish_en`
+//   - 每次 `pw_finish_valid & pw_finish_ready` 握手, 有且只有 1 拍 `pw_finish_mark_en`
 //   - `pw_finish_item.sdmq_start_vector` 恒为 one-hot, 且选中的条目必然 `valid & page_walk_busy`
-//   - `pw_finish_item` 从条目层直通, 不另外寄存: SDPWU 保证握手完成前边带不变
+//   - `pw_finish_item` 只在握手完成前由 SDPWU 保持不变, 之后随时可能换成另一笔 PTE;
+//     而装填和 `pw_finish_mark_en` 都在握手之后, 所以必须在本模块的握手拍锁存一份,
+//     用锁存的 `pw_finish_mark_item` 拼 `fill_sdtlb_item` 并输出给条目层
 //
 // 端口 (还没实现, 先按下面规划)
 //   - 输入:  `pw_finish_valid` / `pw_finish_item` / `items[]` (选 start 条目)
-//   - 输出:  `pw_finish_ready` / `pw_finish_en` / `fill_sdtlb_valid` / `fill_sdtlb_item`
+//   - 输出:  `pw_finish_ready` / `pw_finish_mark_en` / `pw_finish_mark_item`
+//            / `fill_sdtlb_valid` / `fill_sdtlb_item`
 //   - 握手:  `fill_sdtlb_ready`
 //   - 不需要 `camN_miss_en`: 等待拍数固定为 1, 不按实际申请个数算
 //
 // [IMPORTANT] Page Walk 是极小概率事件, 用状态机把整条路径串行化, 不追求吞吐
 //   - IDLE       : `pw_finish_ready = 1`, 等 PTE 握手
-//   - FILL       : 判装填条件, 需要装填就拉高 `fill_sdtlb_valid` 等 `fill_sdtlb_ready`
+//   - FILL       : 判 `fill_needed`, 成立就拉高 `fill_sdtlb_valid` 等 `fill_sdtlb_ready` 握手;
+//                  等待期间 flush 到来 (`fill_needed` 落下) 就撤下 valid, 转 WAIT_APPLY
 //   - WAIT_APPLY : 固定等 1 拍, 让在途申请落进 SDMQ 条目
-//   - ISSUE_EN   : 发 1 拍 `pw_finish_en`, 下一拍回 IDLE
+//   - ISSUE_EN   : 发 1 拍 `pw_finish_mark_en`, 下一拍回 IDLE
+//
+// [IMPORTANT] 本接口允许在握手之前撤销 `fill_sdtlb_valid` (与常规 valid/ready 规则不同)
+//   - 原因: 装填判定要现场读 `flushed`. 判定成立之后、握手之前如果来了 flush, valid 必须落下,
+//     否则会把 flush 之前的旧 PTE 写进 SDTLB; 这里的 "撤销" 就是 "这一拍不发"
+//   - 撤销只可能落在 `fill_sdtlb_ready` 为 0 的拍: 让 `flushed` 变 1 的那次 flush 同时抬高 SDTLB 的
+//     `inv_busy` (`fill_sdtlb_ready = ~inv_busy`), 而 `flushed` 是 FF, 比 flush 命令晚一拍
+//     -> 撤销拍 ready 必为 0, 即绝不会撤销一个当拍本来能成功的握手
+//   - 单调: `flushed` 只由 apply 清 0, 发起条目在途期间不会被 apply, 所以一次 PTE 最多撤一次,
+//     valid 不会反复拉高拉低; 撤销之后本次 PTE 不再拉高
+//   - 接收端无副作用: SDTLB 只在 `fill_en = fill_sdtlb_valid & fill_sdtlb_ready` 时推进装填指针并
+//     写 TAG/DATA, `fill_sdtlb_item` 也只在握手之后才被用到, 撤掉 valid 不留痕迹
+//   - 断言: `fill_sdtlb_valid |-> fill_needed`; 未握手的 1->0 必须发生在 `fill_sdtlb_ready` 为 0 的拍;
+//     一次 PTE 里 `fill_sdtlb_valid & fill_sdtlb_ready` 最多 1 次
+//
 
 module sdmq_pw_finish_ctrl
 import sdecoder_pkg::*;
 (
+    input  logic                    clk,
+    input  logic                    rst_n,
 
+    // Page Walk 结束: 与 SDPWU_TOP 握手, 本模块是握手的从方
+    input  logic                    pw_finish_valid,
+    output logic                    pw_finish_ready,
+    input  SDPWU_FINISH_t           pw_finish_item,
+
+    // 条目内容: 用 pw_finish_item.sdmq_start_vector 选出本次发起 Page Walk 的条目
+    input  SDMQ_ITEM_t              items               [SDMQ_DEPTH],
+
+    // 标记条目: 握手拍锁存的边带 + 1 拍使能, 由 sdmq_items 分发给各个条目
+    output SDPWU_FINISH_t           pw_finish_mark_item,
+    output logic                    pw_finish_mark_en,
+
+    // 装填 SDTLB: 与 sdtlb 的 fill_* 握手
+    output logic                    fill_sdtlb_valid,
+    input  logic                    fill_sdtlb_ready,
+    output SDTLB_FILL_ITEM_t        fill_sdtlb_item
 );
 
 endmodule
