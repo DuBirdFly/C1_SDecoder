@@ -63,15 +63,11 @@ import sdecoder_pkg::*;
     input  logic [PA_BASE_WIDTH-1:0]            inv_sel_pa
 );
 
-    localparam int unsigned CNT_WIDTH = $clog2(SDMQ_DEPTH + 1);
-
     // =====================================================================
     // 条目阵列与向量
     // =====================================================================
     SDMQ_ITEM_t            items            [SDMQ_DEPTH];
     logic [SDMQ_DEPTH-1:0] items_age_matrix [SDMQ_DEPTH];
-
-    logic [SDMQ_DEPTH-1:0] items_valid_vector;
 
     logic [SDMQ_DEPTH-1:0] pop_valid_vector;
     logic [SDMQ_DEPTH-1:0] pop_ready_vector;
@@ -82,12 +78,6 @@ import sdecoder_pkg::*;
     SDPWU_FINISH_t         pw_finish_mark_item;
     logic                  pw_finish_mark_en;
 
-    logic [SDMQ_DEPTH-1:0] cam0_free_vector;
-    logic [SDMQ_DEPTH-1:0] cam1_free_vector;
-
-    wire  [SDMQ_DEPTH-1:0] cam0_apply_en_vector = cam0_miss_en ? cam0_free_vector : '0;
-    wire  [SDMQ_DEPTH-1:0] cam1_apply_en_vector = cam1_miss_en ? cam1_free_vector : '0;
-
     // =====================================================================
     // 条目阵列
     // =====================================================================
@@ -95,9 +85,9 @@ import sdecoder_pkg::*;
         .clk                    (clk                    ),
         .rst_n                  (rst_n                  ),
 
-        .cam0_apply_en_vector   (cam0_apply_en_vector   ),
+        .cam0_apply_en          (cam0_miss_en          ),
         .cam0_apply_item        (cam0_miss_item         ),
-        .cam1_apply_en_vector   (cam1_apply_en_vector   ),
+        .cam1_apply_en          (cam1_miss_en          ),
         .cam1_apply_item        (cam1_miss_item         ),
 
         .pop_valid_vector       (pop_valid_vector       ),
@@ -115,38 +105,9 @@ import sdecoder_pkg::*;
         .inv_sel_pa             (inv_sel_pa             ),
 
         .items                  (items                  ),
-        .items_valid_vector     (items_valid_vector     )
-    );
+        .items_age_matrix       (items_age_matrix       ),
 
-    // =====================================================================
-    // 申请条目 (年龄矩阵)
-    // 注: 两路各找一个空闲条目 (cam0 从低往高找, cam1 从高往低找)
-    // =====================================================================
-    find_first_zero #(
-        .A_WIDTH (SDMQ_DEPTH)
-    ) u_cam0_free (
-        .a         (items_valid_vector      ),
-        .direction (1'b0                    ),
-        .dec       (cam0_free_vector        ),
-        .enc       (                        )
-    );
-
-    find_first_zero #(
-        .A_WIDTH (SDMQ_DEPTH)
-    ) u_cam1_free (
-        .a         (items_valid_vector      ),
-        .direction (1'b1                    ),
-        .dec       (cam1_free_vector        ),
-        .enc       (                        )
-    );
-
-    age_matrix #(
-        .ITEM_DEPTH (SDMQ_DEPTH)
-    ) u_age_matrix (
-        .clk       (clk                     ),
-        .req_pos_1 (cam0_apply_en_vector    ),
-        .req_pos_2 (cam1_apply_en_vector    ),
-        .matrix    (items_age_matrix        )
+        .almost_full            (almost_full            )
     );
 
     // =====================================================================
@@ -206,38 +167,9 @@ import sdecoder_pkg::*;
         .fill_sdtlb_item        (fill_sdtlb_item        )
     );
 
-    // =====================================================================
-    // 占用条目计数 (almost_full 判据)
-    // =====================================================================
-    logic [CNT_WIDTH-1:0] used_cnt;
-
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            used_cnt <= '0;
-        end
-        else begin
-            used_cnt <= used_cnt + cam0_miss_en + cam1_miss_en - (sdmq_pop_valid & sdmq_pop_ready);
-        end
-    end
-
-    assign almost_full = (used_cnt >= (SDMQ_DEPTH - 1));
-
 `ifdef ASSERT_ON
-    // 注: 申请 / 弹出 / pw_start 向量的 one-hot0 以及两路申请不重叠,
-    //     由 sdmq_items 在条目层统一兜底, 这里不再重复
-
-    // 申请向量是从 items_valid_vector 里找 0 得到的, 这条兜住选择逻辑的连线
-    `assert_clk(a_cam0_apply_from_free, ((cam0_apply_en_vector & items_valid_vector) == '0))
-    `assert_clk(a_cam1_apply_from_free, ((cam1_apply_en_vector & items_valid_vector) == '0))
-
-    // 接口假设: 上层用 almost_full 反压, 保证申请到达时还有空闲条目.
-    // 违反时申请会被静默丢弃 (apply 向量为 0), 下面的计数断言发现不了, 只能靠这两条
-    `assert_clk(a_cam0_miss_has_slot, (cam0_miss_en |-> (|cam0_apply_en_vector)))
-    `assert_clk(a_cam1_miss_has_slot, (cam1_miss_en |-> (|cam1_apply_en_vector)))
-
-    // 计数器与条目 valid 的统计值一致
-    // 兜住: 两路写进同一格 (apply_num 加 2 而 valid 只加 1) / 弹出译码错 / 计数失步
-    `assert_clk(a_used_cnt_match, (used_cnt == $countones(items_valid_vector)))
+    // 注: 申请方向 (找空闲条目 / 两路不重叠 / 计数) 的约束都在 sdmq_items 里兜,
+    //     这里只留跨模块的性质
 
     // 同一条目不可能既 "可弹出" 又 "可发起 Page Walk"
     `assert_clk(a_pop_pw_exclusive, ((pop_valid_vector & pw_start_ready_vector) == '0))
