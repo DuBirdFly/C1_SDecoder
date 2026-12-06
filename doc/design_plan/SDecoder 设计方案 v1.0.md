@@ -200,11 +200,13 @@ flowchart LR
    3. SDPWU 完成 Page Walk 后, 在 SDPWU 内部判定表项合法性, 并将 PTE 连同合法性判定结果交给 SDMQ
 4. SDMQ 接收 PTE
    1. 所有 SDPWU 复用一套访存接口, 所以断言 SDMQ 一拍最多接收 1 个 PTE
-   2. 接收 PTE 时 CAM 所有 SDMQ 条目, 将命中条目都标记 pw_finish_hit, 且附带用于拼装 SLMD 的信息
-   3. 接收 PTE 时, 按边带信号里带回的 start 向量 (one-hot), 置起对应条目的 pw_finish
+   2. 握手当拍只接收 PTE, 不改条目状态; 之后由 `sdmq_pw_finish_ctrl` 串行处理 (先装填, 再标记)
 5. 装填 SDTLB
    1. 如果满足装填条件 `!illegal & !pw_finish_hit & !flushed` (见 SDMQ 一节的 "装填 SDTLB"), 则用该 PTE 装填 SDTLB; 否则不装填 (避免重复装填 SDTLB)
-6. 响应 SLMD
+6. 标记 SDMQ 条目
+   1. 按边带信号里带回的 start 向量 (one-hot), 置起对应条目的 pw_finish
+   2. CAM 所有 SDMQ 条目, 将命中条目都标记 pw_finish_hit, 且附带用于拼装 SLMD 的信息
+7. 响应 SLMD
    1. SLMD_CALC_SDMQ 通过 `sdmq_pop_valid` / `sdmq_pop_ready` 从 SDMQ 取走可响应的最老条目, 握手后 SDMQ 在下一拍把该条目的 valid 置为 0
    2. SLMD_CALC_SDMQ 在握手当拍拼装 SLMD, 用 FF 寄存后, 再在响应接口上完成 valid / ready 握手
 
@@ -669,13 +671,13 @@ SDMQ 与 SDPWU_CTRL 握手当拍, SDMQ 送出选中的条目 (`pa` + one-hot 的
 
 #### Page Walk 结束
 
-SDMQ 在 `pw_finish_valid` & `pw_finish_ready` 握手当拍:
+`pw_finish_valid` & `pw_finish_ready` 握手当拍只接收 PTE, 条目的 `pw_finish` / `pw_finish_hit` / `pw_*` 数据不在握手当拍写, 而是等 `sdmq_pw_finish_ctrl` 处理完 (中间可能先装填 SDTLB, 见下一节) 之后, 用 1 拍 `pw_finish_en` 统一标记:
 
 1. 按边带里的 `sdmq_start_vector` 找到发起本次 Page Walk 的条目, 置起它的 `pw_finish`
 2. 如果 PTE 合法: 用 PTE 覆盖的映射范围与 SDMQ 中剩余条目做 CAM 比较, 命中的条目标记 `pw_finish_hit`, 并写入拼装 SLMD 需要的数据 (`pw_pa_base` / `pw_eid` / `pw_token_id` / `pw_token_value` / `pw_s_pfn`); 发起本次 Page Walk 的条目自身也必然命中
 3. 如果 PTE 非法: 不标记 `pw_finish_hit`, 把边带信息中的错误位写进发起条目的 `pw_err`
 
-注: SDMQ 忙时可以把 `pw_finish_ready` 拉低, 此时边带信息不生效, 条目状态也不更新; 被选中的 SDPWU 在 `FINISH` 状态等握手
+注: SDMQ 忙时可以把 `pw_finish_ready` 拉低 (握手之后到处理完成之前一直是 0), 此时边带信息不生效, 条目状态也不更新; 被选中的 SDPWU 在 `FINISH` 状态等握手
 
 注: 一次 Page Walk 得到的 PTE 可以服务多个 SDMQ 条目, 一次 Page Walk 可能把多个 SDMQ 条目标记为 `pw_finish_hit`
 
@@ -683,20 +685,24 @@ SDMQ 在 `pw_finish_valid` & `pw_finish_ready` 握手当拍:
 
 #### 装填 SDTLB
 
-SDMQ 在 `pw_finish_valid` & `pw_finish_ready` 握手当拍就进行装填判断: 满足下面的装填条件就给 SDTLB 发 `fill_sdtlb_valid` + `fill_sdtlb_item`, 和 `fill_sdtlb_ready` 握手成功才装填, 不满足就不装填
+装填不在 PTE 握手掌拍做. 握手只接收 PTE, 之后由 `sdmq_pw_finish_ctrl` 串行处理 (Page Walk 是极小概率事件, 不追求吞吐), 这段时间 `pw_finish_ready` 保持 0:
 
-发起本次 Page Walk 的条目由 `pw_finish_valid` 边带里的 `sdmq_start_vector` 确定; 从发起 Page Walk 到本次 Page Walk 结束, 该条目各字段的取值如下
+1. 判定这次 PTE 是否需要装填
+2. 需要装填就拉高 `fill_sdtlb_valid` + `fill_sdtlb_item`, 与 `fill_sdtlb_ready` 握手
+3. 等 1 拍, 让握手拍可能还在途的 miss 申请落进 SDMQ 条目 (装填的 T+0/T+1/T+2 禁止查表, 之后不会再产生新的 miss)
+4. 发 1 拍 `pw_finish_en` 标记条目 (见上一节)
 
-表: Page Walk 完成的当拍发起条目的字段取值
+装填判定的对象是边带 `sdmq_start_vector` 指出的发起条目; 判定在发 `fill_sdtlb_valid` 那一拍现场做, 尤其 `flushed` 要现场读 —— 握手之后到装填之前可能来 flush, 把结论存下来就会把旧映射写进 SDTLB
+
+表: 装填判定拍发起条目的字段取值
 
 | 字段 | 取值 | 说明 |
 | --- | --- | --- |
 | valid | 1 | Page Walk 在途期间不能弹出该条目 |
 | pw_start | 1 | 发起时置 1, 只有重新装填该条目才清 |
-| pw_finish | 0 | Page Walk 结束, 本拍为 0, 下一拍才置 1 |
-| pw_err | 0 | 必须保证 Page Walk 返回的是合法结果 |
-| flushed | 0/1 | Page Walk 期间软件可能做置无效操作 |
-| pw_finish_hit | 0/1 | 期间别的 Page Walk 的 PTE 可能覆盖到这个 PA |
+| pw_finish | 0 | `pw_finish_en` 还没发, 这次 Page Walk 还没标记 |
+| pw_finish_hit | 0/1 | 之前别的 Page Walk 的 PTE 可能覆盖过这个 PA |
+| flushed | 0/1 | Page Walk 期间或之后软件可能做置无效操作 |
 
 装填 SDTLB 条件:
 
@@ -718,7 +724,9 @@ SDMQ 在 `pw_finish_valid` & `pw_finish_ready` 握手当拍就进行装填判断
 
 注: `pw_finish_hit = 1` 时不装填是为了避免重复装填: 同一个 PA 范围可能被多次 Page Walk 覆盖 (例如 2 个 Miss 请求的 PA 落在同一个段内, 但各自发起了一次 Page Walk), 先完成的那次已经装填过 SDTLB, 后完成的那次不再装填
 
-注: 装填判据用的 `pw_finish_hit` 是判定时刻之前的值, 不含本拍新标记的结果 (因为 pw_finish_hit 是 FF, 所以判定拍也就是 Page Walk 的完成拍进行 `always_ff pw_finish_hit <= 1`, 但下一拍 `pw_finish_hit` 才更新, 这符合设计初衷)
+注: 判据里的 `pw_finish_hit` 是 `pw_finish_en` 标记之前的值; 装填排在 `pw_finish_en` 之前, 所以它天然还是旧值
+
+注: 不装填时也照样发 1 拍 `pw_finish_en`, 否则发起条目的 `pw_finish` 置不起来, 条目永远弹不出
 
 注: 装填的具体内容见 SDTLB 的 "装填条目" 章节
 
@@ -729,6 +737,8 @@ SDMQ 在 `pw_finish_valid` & `pw_finish_ready` 握手当拍就进行装填判断
 - 诚然 flush 无脑高优先级显得简单粗暴, 因为确实可能发生把不该刷的 SDMQ 条目给刷了, 但这么做代价有限, 无非之后 CAM 请求又得去做一下 Page Walk 罢了
 
 **警告: SDecoder_IS 类的 flush 刷新有问题, 因为压根不能判断 SDMQ 里命中的是段还是页, 如果命中是段, 就很可能把旧的段信息写到 SDTLB 里 !!! 建议无论 SDecoder_IS 还是 SDecoder_IA, SDMQ 里标记为 flushed 的条目都不回填到 SDTLB 里, 至于对外输出的 flushed 标志与响应, 则还需要再讨论.**
+
+**解决方案: 无论是段式还是页式, 都按段式 (32GB) 进行刷新**
 
 ### SDTLB
 
