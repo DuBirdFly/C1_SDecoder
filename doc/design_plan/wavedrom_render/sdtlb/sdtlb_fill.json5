@@ -12,11 +12,12 @@
         },
         {
             "name": "pipeline",
-            "wave": "x.=.=.=.xxxx",
+            "wave": "x.=.=.=.=.xx",
             "data": [
                 "ST0",
                 "ST1",
-                "ST2"
+                "ST2",
+                "ST3"
             ]
         },
         {},

@@ -1,0 +1,31 @@
+{
+    "head": {
+        "text": "请求接口 (CAM) 示例",
+        "tock": 0,
+        "every": 1
+    },
+    "signal": [
+        {
+            "name": "clk",
+            "wave": "p..............."
+        },
+        {
+            "name": "camN_req_valid",
+            "wave": "01.010...1.....0"
+        },
+        {
+            "name": "camN_req_valid_data",
+            "wave": "x34x5xxxx6...78x"
+        },
+        {
+            "name": "camN_req_ready",
+            "wave": "1......0....1..."
+        }
+    ],
+    "edge": [
+    ],
+    "config": {
+        "hscale": 1,
+        "skin": "default"
+    }
+}

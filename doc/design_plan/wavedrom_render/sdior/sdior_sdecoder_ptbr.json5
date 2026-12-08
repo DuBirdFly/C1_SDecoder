@@ -1,0 +1,24 @@
+{
+    "reg": [
+        {
+            "bits": 4,
+            "type": 0
+        },
+        {
+            "bits": 44,
+            "name": "sdt_l1_base",
+            "attr": [
+                "RW"
+            ],
+            "type": 3
+        },
+        {
+            "bits": 16,
+            "type": 0
+        }
+    ],
+    "config": {
+        "bits": 64,
+        "lanes": 2
+    }
+}

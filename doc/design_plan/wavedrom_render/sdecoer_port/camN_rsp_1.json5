@@ -1,0 +1,38 @@
+{
+    "head": {
+        "text": "响应握手不及时时反压请求示例",
+        "tock": 0,
+        "every": 1
+    },
+    "signal": [
+        {
+            "name": "clk",
+            "wave": "p............."
+        },
+        {
+            "name": "camN_rsp_valid",
+            "wave": "0...1......0..",
+            "over": "0.........30.."
+        },
+        {
+            "name": "camN_rsp_ready",
+            "wave": "1.0.......1...",
+            "over": "0.........30..",
+            "node": "..a.......b..."
+        },
+        {},
+        {
+            "name": "camN_req_ready",
+            "wave": "1.0.......1...",
+            "node": "..c.......d..."
+        }
+    ],
+    "edge": [
+        "a~>c",
+        "b~>d"
+    ],
+    "config": {
+        "hscale": 1,
+        "skin": "default"
+    }
+}
