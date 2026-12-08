@@ -165,7 +165,7 @@ flowchart LR
 
 各接口逐信号的定义见 "接口信号" 一节; 另有 `clk` / `rst_n`, 整个 SDecoder 工作在单时钟域下
 
-除寄存器配置接口外, 其余接口均采用 valid-ready 握手, 信号名为 `*valid` / `*ready` 风格, valid-ready 握手完成于 `valid` 与 `ready` 同时为高的上升沿 (详见 “接口信号” 章节)
+除寄存器配置接口外, 其余接口均采用 valid-ready 握手, 信号名为 `*valid` / `*ready` 风格, valid-ready 握手完成于 `valid` 与 `ready` 同时为高的上升沿 (详见 "接口信号" 章节)
 
 由于响应**不**保序, 为了使请求和响应能够匹配, 请求和响应接口都需要带 id 号, **且同一时刻在途的 id 必须唯一**, 上游只能按 id 进行匹配, 不能依赖响应顺序进行匹配
 
@@ -600,7 +600,7 @@ SDMQ 将满时同时拉低两路请求接口的 ready 信号, 不再接受任何
 - `page_walk_busy` = 0, 即该条目没有在途在做 Page Walk
 - 满足以下任一
   - `pw_finish_hit` = 1(已命中 PTE)
-  - `flushed` = 0(被软件置无效)
+  - `flushed` = 1(被软件置无效)
   - `pw_finish` = 1(Page Walk 已结束)
 
 等价表达式: `valid & !page_walk_busy & (pw_finish_hit | flushed | page_walk_done)`
@@ -942,7 +942,7 @@ SDTLB 只允许硬件回填, 软件不可写入
 3. valid 拉高后, 边带的 data 信号必须保持稳定直到握手
 4. ready 可以自由变化
    1. 但通常建议不要组合依赖 valid 产生, 避免组合环
-5. 反压：ready = 0 时发送方必须保持 valid 和 data 不变，直到 ready = 1
+5. 反压: ready = 0 时发送方必须保持 valid 和 data 不变, 直到 ready = 1
 6. 如果 ready 路径过长, 则需要 skid buffer/FIFO
 
 ## 请求接口 (CAM)
@@ -959,6 +959,8 @@ SDTLB 只允许硬件回填, 软件不可写入
 注: 共有 2 组请求接口 (CAM), N 可取 [0, 1], 分别对应 SDTLB 的两组输入接口 (cam0 / cam1)
 
 注: **`camN_req_id` 必须在途唯一**
+
+图: 请求接口 (CAM) 握手时序图 ([camN_req.json5](wavedrom_render/sdecoder_port/camN_req.json5))
 
 ## 响应接口 (CAM)
 
@@ -979,6 +981,10 @@ SDTLB 只允许硬件回填, 软件不可写入
 注: **camN_rsp_id 必须与 camN_req_id 一一对应**
 
 注: camN_rsp_ready 为 0 时会反压 camN_req_ready
+
+图: 命中通路的响应比请求固定延迟 3 拍 (假设全命中, 且响应无条件接收) ([camN_rsp_0.json5](wavedrom_render/sdecoder_port/camN_rsp_0.json5))
+
+图: 响应握手不及时时反压请求示例 ([camN_rsp_1.json5](wavedrom_render/sdecoder_port/camN_rsp_1.json5))
 
 ## 响应接口 (SDMQ)
 
@@ -1013,7 +1019,7 @@ SDTLB 只允许硬件回填, 软件不可写入
 注: `pw_pte_invalid` 包含了以下情况
 
 - PTE 未建立 (Valid = 0), 缺页异常
-- PTE 已建立 (Valid = 0), 字段取值非法
+- PTE 已建立 (Valid = 1), 字段取值非法
 
 ## 访存接口 (Page Walk)
 
@@ -1094,7 +1100,7 @@ SDTLB 只允许硬件回填, 软件不可写入
 | --- | --- | --- | --- | --- | --- | --- |
 | trigger | 64 | 0 | WO | 1 | 0 | 1 |
 
-图: SDecoder_IA 的位域 ([sdtlb_cam_req.json5](wavedrom_render/sdior/sdior_ia.json5))
+图: SDecoder_IA 的位域 ([sdior_ia.json5](wavedrom_render/sdior/sdior_ia.json5))
 
 ### SDecoder_IS
 
@@ -1119,7 +1125,7 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 | --- | --- | --- | --- | --- | --- | --- |
 | sdt_l1_base[47:4] | 44 | 4 | RW | 0 | 0 | 1 |
 
-图: 图: SDecoder_PTBR 的位域 ([sdior_sdecoder_ptbr.json5](wavedrom_render/sdior/sdior_sdecoder_ptbr.json5))
+图: SDecoder_PTBR 的位域 ([sdior_sdecoder_ptbr.json5](wavedrom_render/sdior/sdior_sdecoder_ptbr.json5))
 
 <!-- 其他寄存器的描述之后写 -->
 
