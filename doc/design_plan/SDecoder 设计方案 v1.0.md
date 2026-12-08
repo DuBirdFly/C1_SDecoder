@@ -207,7 +207,7 @@ CAM 命中到响应输出的通路设置了浅 FIFO, 仅用于缓存在途的 SD
    3. SDMQ 一拍最多接收 1 个 PTE, 且可能因为各种冲突导致不能第一时间接收 PTE
 6. 装填 SDTLB
    1. 如果满足 "装填条件", 则装填 SDTLB; 否则不装填
-   2. "装填条件" 见 SDMQ 一节的 "装填 SDTLB"
+   2. "装填条件" 见 SDMQ 一节的 "Page Walk 结束 (SDTLB 装填)"
 7. 标记 SDMQ 条目
    1. 一拍标记所有 SDMQ 条目的状态
    2. 如果该 SDMQ 条目就是发起 Page Walk 的那个条目, 则无论如何都要将该条目标记为 "完成", 且要将 PTE 存进去
@@ -646,68 +646,49 @@ Page Walk 开始于 SDMQ 与 SDPWU_CTRL 之间的 `pw_start_valid` / `pw_start_r
 
 注: 断言条目不会在 Page Walk 已经开始但未结束时, 就将该条目提前弹出
 
-### Page Walk 结束
+### Page Walk 结束 (SDTLB 装填)
 
-`pw_finish_valid` & `pw_finish_ready` 握手当拍只接收 PTE, 条目的 `pw_finish` / `pw_finish_hit` / `pw_*` 数据不在握手当拍写, 而是等 `sdmq_pw_finish_ctrl` 处理完 (中间可能先装填 SDTLB, 见下一节) 之后, 用 1 拍 `pw_finish_mark_en` 统一标记:
+SDPWU 用 valid / ready 握手把本次 Page Walk 的结果交给 SDMQ
 
-1. 按边带里的 `sdmq_start_vector` 找到发起本次 Page Walk 的条目, 置起它的 `pw_finish`
-2. 如果 PTE 合法: 用 PTE 覆盖的映射范围与 SDMQ 中剩余条目做 CAM 比较, 命中的条目标记 `pw_finish_hit`, 并写入拼装 SLMD 需要的数据 (`pw_pa_base` / `pw_guid` / `pw_handle_id` / `pw_handle_key` / `pw_s_pfn`); 发起本次 Page Walk 的条目自身也必然命中
-3. 如果 PTE 非法: 不标记 `pw_finish_hit`, 把边带信息中的错误位写进发起条目的 `pw_err`
+握手当拍只接收并把这份结果锁存下来 (握手之后 SDPWU 可能马上换成下一笔, 所以后续都用锁存值), 条目的状态字段不在当拍更新, 而是由一个完成控制模块 (`sdmq_pw_finish_ctrl`) 用下面 3 个状态串行处理; 处理期间该握手不再接收新的结果 (ready 保持 0)
 
-注: 握手拍把边带锁存成 `pw_finish_mark_item`, 后面的装填和 `pw_finish_mark_en` 都用锁存值 (SDPWU 只保证握手完成前边带不变, 握手之后可能已经换成另一笔 PTE)
+Page Walk 是极小概率事件, 这里不追求吞吐, 所以使用状态机而不是流水线
 
-注: SDMQ 忙时可以把 `pw_finish_ready` 拉低 (握手之后到处理完成之前一直是 0), 此时边带信息不生效, 条目状态也不更新; 被选中的 SDPWU 在 `FINISH` 状态等握手
+```mermaid
+flowchart TD
+    IDLE["IDLE<br/>给出握手 ready"] -->|"完成握手"| FILL["FILL<br/>每拍现判是否需要装填"]
+    FILL -->|"装填握手完成"| ISSUE["ISSUE_MARK<br/>发一拍标记使能"]
+    FILL -->|"不需要装填"| ISSUE
+    ISSUE --> IDLE
+    classDef state fill:#ede9fe,stroke:#7c3aed,color:#3b0764
+    class IDLE,FILL,ISSUE state
+```
 
-注: 一次 Page Walk 得到的 PTE 可以服务多个 SDMQ 条目, 一次 Page Walk 可能把多个 SDMQ 条目标记为 `pw_finish_hit`
+图: Page Walk 完成控制的状态机
 
-注: 这里不清 SDMQ 的 `pw_start` 字段, 它只在条目被重新装填 (`valid` 0→1) 时由 "装填条目" 一并清 0, 详见 "条目内容" 的字段说明
+- **装填判定**: 用锁存结果里带回的发起向量 (one-hot) 选出**发起条目** (它此时必然已申请、已开始 Page Walk、且还没标记完成), 每拍现场重算 "需要装填 = 本次结果合法 & 发起条目未被其它 Page Walk 命中过 & 发起条目未被刷新"; 后两个标志都取条目当前值、不缓存结论 (装填排在标记之前, 所以读到的是标记前的旧值)
+- **撤销**: 装填请求允许在装填握手之前撤销 (判定成立之后才来刷新时, 请求必须跟着落下, 否则会把旧 PTE 写进 SDTLB); 撤销只会发生在装填未被允许的拍 (刷新会让 SDTLB 同时拒绝装填), 一次 Page Walk 最多撤一次
+- **时序**: 以装填握手当拍为 T (不需要装填时 T 为判出 "不需要装填" 的拍), T+0 可能还有最后一笔在途申请 (来自 T-1 的查表), T+1 该申请已落进条目并发出 1 拍标记使能, T+1 ~ T+3 SDTLB 处于装填窗口, 不会再有新申请 (这条是对 SDTLB 的假设, 破了只是少标一次命中)
+- **标记**: 标记使能那 1 拍, 条目层按锁存结果, 置起发起条目的 "Page Walk 已结束" 标志; 结果合法则把被覆盖的条目标记 "已命中" 并写入拼装 SLMD 需要的字段 (段/页基址、GUID、HandleID、HandleKey、S_PFN), 结果非法则只把错误位写进发起条目的 Page Walk 错误字段
 
-### 装填 SDTLB
+[WARN] 一般是不允许 valid 进行撤销的, 这里后续还需要再考虑
 
-装填不在 PTE 握手掌拍做. 握手只接收 PTE, 之后由 `sdmq_pw_finish_ctrl` 串行处理 (Page Walk 是极小概率事件, 不追求吞吐), 这段时间 `pw_finish_ready` 保持 0:
-
-1. 判定这次 PTE 是否需要装填
-2. 需要装填就拉高 `fill_sdtlb_valid` + `fill_sdtlb_item`, 与 `fill_sdtlb_ready` 握手
-3. 等 1 拍, 让握手拍可能还在途的 miss 申请落进 SDMQ 条目 (装填的 T+0/T+1/T+2 禁止查表, 之后不会再产生新的 miss)
-4. 发 1 拍 `pw_finish_mark_en` 标记条目 (见上一节)
-
-装填判定的对象是边带 `sdmq_start_vector` 指出的发起条目; 判定在发 `fill_sdtlb_valid` 那一拍现场做, 尤其 `flushed` 要现场读 —— 握手之后到装填之前可能来 flush, 把结论存下来就会把旧映射写进 SDTLB
-
-表: 装填判定拍发起条目的字段取值
-
-| 字段 | 取值 | 说明 |
-| --- | --- | --- |
-| valid | 1 | Page Walk 在途期间不能弹出该条目 |
-| pw_start | 1 | 发起时置 1, 只有重新装填该条目才清 |
-| pw_finish | 0 | `pw_finish_mark_en` 还没发, 这次 Page Walk 还没标记 |
-| pw_finish_hit | 0/1 | 之前别的 Page Walk 的 PTE 可能覆盖过这个 PA |
-| flushed | 0/1 | Page Walk 期间或之后软件可能做置无效操作 |
-
-装填 SDTLB 条件:
-
-- 本次 PTE 合法
-- `pw_finish_hit = 0`
-- `flushed = 0`
-
-等价表达式: `!illegal & !pw_finish_hit & !flushed`
-
-表: 发起条目的 pw_finish_hit / flushed 组合
+表: 发起条目的 "pw_finish_hit" / "flushed" 组合
 
 | pw_finish_hit | flushed | 装填 SDTLB | 该条目的响应 |
 | --- | --- | --- | --- |
 | 0 | 0 | 用本次 PTE 装填 | 正常 SLMD |
-| 1 | 0 | 不装填 (已被别的 PTE 覆盖并装填过) | 正常 SLMD, 用先写入的 `pte_hit_*` 拼装 |
-| 0 | 1 | 不装填 | `sdmq_rsp_flushed` |
-| 1 | 1 | 不装填 | `sdmq_rsp_flushed` (优先级 `flushed` > `pw_finish_hit`) |
+| 1 | 0 | 不装填 (已被别的 PTE 覆盖并装填过) | 正常 SLMD, 用之前写入的映射数据拼装 |
+| 0 | 1 | 不装填 | 返回 "已刷新" 的无效响应 |
+| 1 | 1 | 不装填 | 返回 "已刷新" 的无效响应 (刷新优先于命中) |
 
+注: 已命中时不再装填是为了避免重复装填: 同一个 PA 范围可能被多次 Page Walk 覆盖, 先完成的那次已经装填过
 
-注: `pw_finish_hit = 1` 时不装填是为了避免重复装填: 同一个 PA 范围可能被多次 Page Walk 覆盖 (例如 2 个 Miss 请求的 PA 落在同一个段内, 但各自发起了一次 Page Walk), 先完成的那次已经装填过 SDTLB, 后完成的那次不再装填
+注: 不需要装填时也照样发 1 拍标记使能, 否则发起条目永远标不成 "已结束", 条目永远弹不出; 一次 Page Walk 必然发 1 拍 sdmq 条目标记使能
 
-注: 判据里的 `pw_finish_hit` 是 `pw_finish_mark_en` 标记之前的值; 装填排在 `pw_finish_mark_en` 之前, 所以它天然还是旧值
+注: 标记时不清 "已开始 Page Walk" 标志, 它只在条目被重新申请时清 0; 装填内容见 SDTLB 的 "装填条目"
 
-注: 不装填时也照样发 1 拍 `pw_finish_mark_en`, 否则发起条目的 `pw_finish` 置不起来, 条目永远弹不出
-
-注: 装填的具体内容见 SDTLB 的 "装填条目" 章节
+注: 断言: 握手 ready 只在空闲状态给出; 每次握手有且只有 1 拍标记使能; 装填请求只在 "需要装填" 成立时给出; 未握手的撤销只发生在装填未被允许的拍
 
 ## SDTLB
 
@@ -869,9 +850,9 @@ SDTLB 只允许硬件回填, 软件不可写入
 
 注: 因为查表和装填都是流水进行的, T+3 拍写 SDTLB DATA 的时候并不影响当拍查表, 但为了设计方便, 禁止查表
 
-# 刷新时序
+# 软件刷新
 
-<!-- 整个 "刷新时序" 章节待重置 -->
+<!-- 整个 "软件刷新" 章节待重置 -->
 
 ## 刷新 SDMQ
 
@@ -894,6 +875,14 @@ SDTLB 只允许硬件回填, 软件不可写入
 - 假设 Page Walk 的结果把所有 SDMQ 条目都置为 pw_finish_hit, 但因为 SLMD 响应接口一次只能响应一个数据, 所以需要多拍才能把 SDMQ 的条目删完, 在这几拍恰好发生了 flush 操作, 则会出现 pw_finish_hit 和 flushed 均为 1 的情况
 - 因为 flushed 的语意是把这个范围的旧映射清掉, 极端情况软件发起 flush 全部 SDTLB 的操作, 但很久之后才布表完成, 此时如果 SDTLB 还残留了旧的映射关系, 则 CAM 请求则会命中旧的映射关系, 依然乐观认为 SDTLB 的值和 Memory 中的 Page Table 是一致的, 这就会导致错误的结果
 - 诚然 flush 无脑高优先级显得简单粗暴, 因为确实可能发生把不该刷的 SDMQ 条目给刷了, 但这么做代价有限, 无非之后 CAM 请求又得去做一下 Page Walk 罢了
+
+## SDTLB (查表 & 刷新)
+
+前文已经提到装填期间 (多拍) 无法进行查表, 即 "查表" 有效时一定不在装填, 所以 "查表" 与 "置无效" 的冲突仅在 "置无效" 有效的当拍
+
+涉及的模块仅 `sdtlb_tag_item` 这一个, 因为 "置无效" 对于 SDTLB 而言只是使用时序逻辑将 `tag_valid` 信号给拉低, 所以实际上 "查表" 与 "置无效" 没有冲突
+
+为了简化设计, 刷新期间全都禁止查表
 
 ## SDTLB (装填 & 刷新)
 
@@ -923,14 +912,6 @@ SDTLB 只允许硬件回填, 软件不可写入
 3. 不执行置无效期间所有的 "在途装填 (inflight-fill)"
    1. 无论是那种类型的置无效, 置无效期间, 所有在途装填都不装填 (为了避免 "装填" 和 "置无效" 同拍读写 Latch 的冲突)
    2. 经分析, 事实上只有 `T-1` 拍的在途装填被丢弃
-
-## SDTLB (查表 & 刷新)
-
-前文已经提到装填期间 (多拍) 无法进行查表, 即 "查表" 有效时一定不在装填, 所以 "查表" 与 "置无效" 的冲突仅在 "置无效" 有效的当拍
-
-涉及的模块仅 `sdtlb_tag_item` 这一个, 因为 "置无效" 对于 SDTLB 而言只是使用时序逻辑将 `tag_valid` 信号给拉低, 所以实际上 "查表" 与 "置无效" 没有冲突
-
-为了简化设计, 刷新期间全都禁止查表
 
 # 接口信号
 
