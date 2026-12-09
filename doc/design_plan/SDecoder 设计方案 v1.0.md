@@ -39,7 +39,7 @@ flowchart LR
 2. 命中通路流水线处理
 3. 未命中通路设置共用 1 组访存接口的 N 个 SDPWU
 4. 未命中通路乱序处理
-5. 未命中通路支持预取
+5. 未命中通路支持预取 (暂未实现)
 
 ## 术语
 
@@ -73,7 +73,7 @@ flowchart LR
 | SEG | Segment |
 | SLA | SWLink Address |
 | SLMD | SWLink Memory Descriptor |
-| HandleID | Handle ID |
+| HandleID | Handle Identifier |
 | HandleKey | Handle Key |
 | W1C | Write 1 to Clear |
 
@@ -158,7 +158,7 @@ flowchart LR
 | `cam0_rsp_*` | Slave | 输出 | cam0 命中时返回 SLMD |
 | `cam1_req_*` | Slave | 输入 | 上游 master 发起的请求 |
 | `cam1_rsp_*` | Slave | 输出 | cam1 命中时返回 SLMD |
-| `sdmq_rsp_*` | Slave | 输出 | 未命中队列的响应, 条目从 SDMQ 弹出后返回的 SLMD 或错误 |
+| `sdmq_rsp_*` | Slave | 输出 | 未命中队列的响应, 条目从 SDMQ 弹出后返回的 SLMD 或可能的异常信息 |
 | `pw_mem_raddr*` | Master | 输出 | Page Walk 访存请求, 读地址通道, N 个 SDPWU 共用 |
 | `pw_mem_rdata*` | Master | 输入 | Page Walk 访存响应, 读数据通道, N 个 SDPWU 共用 |
 | `ior_*` | Slave | 输入 / 输出 | 配置内部的寄存器 |
@@ -181,12 +181,12 @@ flowchart LR
 
 SDTLB 的查表是多拍流水实现的, 所以 `SLMD_CALC_CAM[n]`      在固定节拍的延迟后才能收到所需的 CAM 结果; `SLMD_CALC_CAM[n]` 接收 SDTLB 的 CAM 结果后, 将拼装成 SLMD 输出到响应接口上
 
-CAM 命中到响应输出的通路设置了浅 FIFO, 仅用于缓存在途的 SDTLB 查表信息. 上级模块应尽快从响应接口取走数据, 取走不及时会反压该路查表请求接口的 ready 信号, 如果上游有能力做到无条件接收响应, 则可以在例化 SDecoder 时将响应端的 ready 信号置为常 1
+CAM 命中到响应输出的通路设置了浅 FIFO, 用于缓存在途的 SDTLB 查表信息. 上级模块应尽快从响应接口取走数据, 取走不及时会反压该路查表请求接口的 ready 信号, 如果上游有能力做到无条件接收响应, 则可以在例化 SDecoder 时将响应端的 ready 信号置为常 1
 
 注: 命中通路通常情况下无阻塞, 会阻塞请求源请求的情况有 4 种:
 
 1. 响应接口数据无法被取走
-2. SDMQ 将满 (避免队列溢出)
+2. SDMQ 将满 (避免缓存队列溢出)
 3. SDTLB 正在进行装填 (Latch 不允许同时读写)
 4. 正在执行刷新操作
 
@@ -232,8 +232,8 @@ CAM 命中到响应输出的通路设置了浅 FIFO, 仅用于缓存在途的 SD
 
 SDecoder 只处理 Mem 空间, 因此断言 PA[47] 恒为 0, 实际有用的是 PA[46:0]; 不过虽然 PA[47] 恒为 0, 但现在 Page Table 中仍然保留该位:
 
-1. 一级表的基地址 IOR.SDecoder_PTBR.sdt_l1_base[47]
-2. 二级表的基地址 PTE.SDT_L2_BASE[47]
+1. 断言一级表的基地址 IOR.SDecoder_PTBR.sdt_l1_base[47] 为 1
+2. 断言二级表的基地址 PTE.SDT_L2_BASE[47] 为 1
 
 所以对于一个 PA 请求, 其位域划分如下:
 
@@ -249,7 +249,7 @@ SDecoder 只处理 Mem 空间, 因此断言 PA[47] 恒为 0, 实际有用的是 
 软件约束:
 
 1. 代换表必须存放在本芯片的本地 HBM / DDR 上, 不允许存放在远端池化内存中. 否则读表本身就会变成一次远端访问, 会经过一次 SWLink 环回
-2. 代换表在内存中的基地址对界 (要求): 硬件只使用基地址的高位, 不对对界做检查
+2. 代换表在内存中的基地址对界: 硬件只使用基地址的高位, 不对对界做检查
    1. IOR.SDecoder_PTBR.sdt_l1_base 按 16B 对界 (一级条目大小为 16B)
    2. PTE.SDT_L2_BASE 按 8B 对界 (二级条目大小为 8B)
 3. PA 查表的索引是"基地址 + 索引 × 条目宽度", 一级表本身基地址 IOR.SDecoder_PTBR.sdt_l1_base 由软件填写 IO 寄存器, 二级表基地址 PTE.SDT_L2_BASE 由一级表条目提供
@@ -261,7 +261,7 @@ SDecoder 只处理 Mem 空间, 因此断言 PA[47] 恒为 0, 实际有用的是 
 | 位域 | 位宽 | 名称 | 说明 |
 | --- | --- | --- | --- |
 | [127:112] | 16 | RSVD | 保留 |
-| [111:67] | 45 | PTE.SDT_L2_BASE[47:3] | 二级表基地址字段 |
+| [111:67] | 45 | SDT_L2_BASE[47:3] | 二级表基地址字段 |
 | [66:56] | 11 | GUID[10:0] | SLMD 的组成部分 |
 | [55:45] | 11 | HandleID[10:0] | SLMD 的组成部分 |
 | [44:35] | 10 | HandleKey[9:0] | SLMD 的组成部分 |
@@ -337,7 +337,7 @@ SDecoder 只处理 Mem 空间, 因此断言 PA[47] 恒为 0, 实际有用的是 
 
 SDPWU_CTRL 是 SDPWU_TOP 的控制单元, 负责控制 N 个 SDPWU 的启动
 
-SDPWU_CTRL 在有空闲 SDPWU 时置起 `pw_start_valid` 信号, SDMQ 用 Age Selector 组合选出可 Page Walk 的最老条目, 并置起 `pw_start_ready` 信号, 握手当拍把 SDMQ 待做 Page Walk 的请求分发给空闲的 SDPWU
+SDPWU_CTRL 在有空闲 SDPWU 时置起 `pw_start_valid` 信号, SDMQ 选出可 Page Walk 的最老条目, 并置起 `pw_start_ready` 信号, 握手当拍把 SDMQ 待做 Page Walk 的请求分发给空闲的 SDPWU
 
 ```mermaid
 flowchart TD
@@ -346,7 +346,7 @@ flowchart TD
     SDPWU0(("SDPWU[0]"))
     SDPWU1(("SDPWU[1]"))
     SDPWUN(("SDPWU[N]"))
-    SEL(["onehot 选择器"])
+    SEL([" "])
     CTRL -->|"pw_start_valid &<br/>pw_start_ready"| SDMQ
     CTRL -->|"pw_start_valid[0] &<br/>pw_start_ready[0]"| SDPWU0
     CTRL -->|"pw_start_valid[1] &<br/>pw_start_ready[1]"| SDPWU1
@@ -368,9 +368,9 @@ flowchart TD
 
 图: SDPWU_CTRL 与 SDPWU 的连接关系
 
-注: SDMQ 不保证随时都能接收 `pw_finish_valid` (可能同时还要处理弹出 / 装填), 所以 `pw_finish_ready` 由 SDMQ 给出, 可以为 0; 被选中的 SDPWU 在 `FINISH` 状态等待握手完成 (可以持续多拍), 握手完成前, 边带信息保持不变
+注: SDMQ 不保证随时都能接收 `pw_finish_valid` , 即 SDMQ 给出的 `pw_finish_ready` 可以在特殊时刻为 0 (比如 SDMQ 正忙于处理 SDTLB 的装填). 如果确实 SDPWU 发起了 `pw_finish_valid` 但 SDMQ 无法用 `pw_finish_ready` 接受, 则 SDPWU 在 `FINISH` 状态等待阻塞直到握手完成 (可能持续多拍), 握手完成前, SDPWU 的边带信息保持不变
 
-所有 SDPWU 复用一套访存接口, 所以断言 SDMQ 一拍最多接收 1 个 PTE. 所以用一个 onehot 选择器将 N 个 "SDPWU 完成 Page Walk 的输出" 合并为 1 个, 并把 `pw_finish_ready` 按同一路选择送回去, 没被选中的 SDPWU 阻塞在 `FINISH` 状态等待握手
+所有 SDPWU 复用一套访存接口, 访存请求和访存响应需要带上 SDPWU 专属的 id 号
 
 ```mermaid
 flowchart LR
@@ -421,7 +421,7 @@ flowchart LR
 
 图: SDPWU 的接口
 
-上图 SDPWU 内的 "IDLE, Page Walk, FINISH" 是 SDPWU 内部状态机的示意. 其中, IDLE 和 FINISH 是 SDPWU 内实际存在的状态机, Page Walk 是多级访存多个状态机状态的示意
+上图是 SDPWU 的接口示意图, "IDLE, Page Walk, FINISH" 是 SDPWU 的内部状态转移, 其中, "IDLE" 和 "FINISH" 是 SDPWU 内单独的状态机状态, "Page Walk" 是多级访存相关的一系列状态机状态
 
 SDPWU 的开始和结束都用 valid+ready 握手
 
@@ -471,7 +471,7 @@ flowchart TD
 - PTE 未建立 (Valid = 0), 此时属于缺页异常
 - PTE 已建立 (Valid = 1), 但是字段取值非法, 比如 `SEG_BASE + SEG_LEN > 31` 的情况
 
-注: SDT_L2_ITEM_CHK 目前不判断 PTE 是否存在字段取值非法的情况, 因为目前只要 SDT_L2 的 PTE 的 valid 不是 0, 其他 PTE 字段无论软件怎么填都没事
+注: SDT_L2_ITEM_CHK 目前不判断 PTE 是否存在字段取值非法的情况, 只判断 SDT_L2 的 PTE 的 valid 不是 0
 
 表: `SDT_L1_ITEM_CHK` 状态转移表
 
@@ -546,7 +546,9 @@ SDMQ 是一个深度为 `SDMQ_DEPTH` 的队列, 每个条目主要存储 SDTLB �
 | flushed | 1 | 条目被软件刷新 |
 | pw_start | 1 | 该条目已分配给 SDPWU 开始过 Page Walk |
 | pw_finish | 1 | 该条目的 Page Walk 已结束 |
-| pw_finish_hit | 1 | PTE 结果是否被当前条目命中 |
+| pw_finish_hit | 1 | 该条目是否被 PTE 命中 |
+
+注: pw_finish_hit 可能源于自己发起的 Page Walk 返回的 PTE, 也可能源于其他条目发起的 Page Walk 返回的 PTE
 
 表: SDMQ 条目的字段 (数据类):
 
@@ -580,9 +582,9 @@ SDMQ 是一个深度为 `SDMQ_DEPTH` 的队列, 每个条目主要存储 SDTLB �
 2. 将 SDMQ 条目非 valid 的 "控制类" 字段均置为 0
 3. 将该请求的 req_pa 和 req_id 也一并写入 SDMQ
 
-SDMQ 可以悬挂多个请求, 但这些 Miss 请求**不做**装填条目时的相关性判断. "同一时刻在途的 id 必须唯一, 响应按 id 乱序返回, 上游按 id 匹配", 所以即使 PA[46:30] 完全相同, 它们的 id 也必然不同. 因此**不能把多个请求合并成同一个 SDMQ 条目**
+SDMQ 可以悬挂多个请求, 但这些 Miss 请求**不做**申请条目时的相关性判断. "同一时刻在途的 id 必须唯一, 响应按 id 乱序返回, 上游按 id 匹配", 所以即使 PA[46:30] 完全相同, 它们的 id 也必然不同. 因此**不能把多个请求合并成同一个 SDMQ 条目**
 
-SDMQ 将满时同时拉低两路请求接口的 ready 信号, 不再接受任何新的请求; 因此断言装填有效时, 一定存在空闲的 SDMQ 条目
+SDMQ "将满" 时同时拉低两路请求接口的 ready 信号, 不再接受任何新的请求; 因此断言装填有效时, 一定存在空闲的 SDMQ 条目
 
 由于 SDTLB 有 2 个 CAM 接口, SDMQ 可以同拍接收 2 条请求的条目装填, 所以 "SDMQ 将满" 指的是 SDMQ 里还剩 0 或 1 个空闲条目; 也就是说 SDMQ 的有效深度是 `SDMQ_DEPTH-1`
 
@@ -591,7 +593,7 @@ SDMQ 将满时同时拉低两路请求接口的 ready 信号, 不再接受任何
 - 当 SDMQ 还剩 2 个空闲条目, 此时 2 个 CAM 请求接口的 ready 信号还是处于高电平. 若此时 2 个请求同时装填 SDMQ, 则 SDMQ 会被写满, 即还剩 0 个空闲条目. 2 个 CAM 请求接口的 ready 信号此时应该拉低反压上游请求, 直到 SDMQ 弹出 2 个条目后才恢复 ready 高电平
 - 当 SDMQ 还剩 2 个空闲条目, 此时 2 个 CAM 请求接口的 ready 信号还是处于高电平. 若此时 1 个 CAM 请求接口装填 SDMQ, 则 SDMQ 还能剩下 1 个空闲条目. 为避免之后 2 个请求同时装填 SDMQ 而导致 SDMQ 溢出, 2 个 CAM 请求接口的 ready 信号此时**提前**拉低反压上游请求, 直到 SDMQ 弹出 1 个条目后才恢复 ready 高电平
 
-注: 与 Core 内 DTB 不同, Core 内 DTBMQ (DTB_MISS_QUEUE) 如果只有 1 个空闲条目, 则将空闲条目分配给流水线 A 上的请求, 流水线 B 上的请求做 "DTBMQ 满" 的冲突处理; SDecoder 的 2 个 CAM 请求接口是机会均等的, 应该不会出现优先把空闲条目分配给某一路请求的情况, 所以 SDMQ 将满但未满时提前拉低 ready
+注: 与 Core 内 DTB 不同, Core 内 DTBMQ (DTB_MISS_QUEUE) 如果只有 1 个空闲条目, 则将空闲条目分配给流水线 A 上的请求, 流水线 B 上的请求做 "DTBMQ 满" 的冲突处理; SDecoder 的 2 个 CAM 请求接口是机会均等的, 不应出现优先把空闲条目分配给某一路请求的情况, 所以 SDMQ 将满但未满时提前拉低 ready
 
 ### 弹出条目
 
@@ -647,13 +649,19 @@ Page Walk 开始于 SDMQ 与 SDPWU_CTRL 之间的 `pw_start_valid` / `pw_start_r
 
 注: 断言条目不会在 Page Walk 已经开始但未结束时, 就将该条目提前弹出
 
+注：该版设计不阻塞同 32G 范围内的 SDMQ 条目同时申请 SDPWU, 所以以连续流的形式访问 SDecoder 时, 可能会导致 SDMQ 内占满了最终访问同一个 PTE 的条目, 而且所有 SDPWU 都需要服务于访问这同一个 PTE 条目的访存. 但这不会非常影响 Sdecoder 的性能, 首先, 只要任意一个 SDPWU 返回了 PTE, 就都能在 SDTLB 里置上映射关系, 所以新的 SDecoder 代换请求不会被影响, 而 SDMQ 里的条目也是一并被置上 hit 标志, 也不会受到太多影响. “阻塞” 和 “不阻塞” 的劣势分别在于:
+
+- “阻塞”: 假设如果进行第 1G 和第 2G 的地址代换, 且这 2 个地址代换最终都是页式代换, 则 2 者实际访问的 PTE 不同, 那么第 2G 的 Page Walk 要等到第 1G 的 Page Walk 完成完成才能挂上 SDPWU
+- “不阻塞”: 假设先连续来了 4 个第 1G 的地址代换, 把 SDPWU 全占满了 (虽然访问的是完全相同的 PTE), 如果此时来了一个第 33G 的地址代换, 则第一时间无法为这个新的代换请求申请 SDPWU
+
+
 ### Page Walk 结束 (SDTLB 装填)
 
 SDPWU 用 valid / ready 握手把本次 Page Walk 的结果交给 SDMQ
 
 握手当拍只接收并把这份结果锁存下来 (握手之后 SDPWU 可能马上换成下一笔, 所以后续都用锁存值), 条目的状态字段不在当拍更新, 而是由一个完成控制模块 (`sdmq_pw_finish_ctrl`) 用下面 3 个状态串行处理; 处理期间该握手不再接收新的结果 (ready 保持 0)
 
-Page Walk 是极小概率事件, 这里不追求吞吐, 所以使用状态机而不是流水线
+Page Walk 是小概率发生的必然事件, 这里不追求吞吐, 所以使用状态机而不是流水线来简化设计
 
 ```mermaid
 flowchart TD
@@ -721,7 +729,7 @@ flowchart LR
 | 组织结构 | 全相联 (CAM + FF + Latch) |
 | 查表 | 2 个 CAM 并行读端口 |
 | 写入 | 只允许硬件装填 |
-| 清除 | 由刷新接口置无效 |
+| 清除 | 由软件接口写 IOR 进行刷新 |
 
 注: SDTLB 条目除 Valid 用 FF 外, 其余字段都用 Latch. Latch 被同拍读写时行为未知, 因此 Latch 类的条目 "读" 和 "写" 不能同拍发生
 
@@ -760,7 +768,7 @@ flowchart LR
 | --- | --- | --- |
 | T+0 | 请求拍 | 128 个 Tag 并行比较 (组合逻辑) |
 | T+1 | 查 TAG | 用打拍后的 `hit_vector` 选出 **Tag 字段** (组合逻辑) |
-| T+2 | 查 DATA | 用打拍后的 `hit_vector` 组合选出 **Data 字段** (组合逻辑) |
+| T+2 | 读 DATA | 用打拍后的 `hit_vector` 组合选出 **Data 字段** (组合逻辑) |
 | T+3 | 输出 | 最后再打一拍, 作为响应输出 (时序逻辑, reg-out 输出) |
 
 图: 查表流水时序图 ([sdtlb_cam.json5](wavedrom_render/sdtlb/sdtlb_cam.json5))
@@ -845,15 +853,15 @@ SDTLB 只允许硬件回填, 软件不可写入
 | T+0 | 禁止 (~~允许~~) | 避免查表命中在途装填 |
 | T+1 | 禁止 (~~允许~~) | 避免查表命中在途装填 |
 | T+2 | 禁止 | 正在装填 SDTLB TAG (Latch), 当拍查表结果不可信 |
-| T+3 | 禁止 (~~允许~~) | 正在装填 SDTLB DATA (Latch) |
+| T+3 | 禁止 (~~允许?~~) | 正在装填 SDTLB DATA (Latch) |
 
 注: T+0 拍和 T+1 拍虽然也不会导致 Latch 的读写端口冲突, 但是为了避免方案 2 那样额外的设计复杂度, 也禁止查表
 
-注: 因为查表和装填都是流水进行的, T+3 拍写 SDTLB DATA 的时候并不影响当拍查表, 但为了设计方便, 禁止查表
+注: ~~因为查表和装填都是流水进行的, T+3 拍写 SDTLB DATA 的时候并不影响当拍查表, 但为了设计方便, 禁止查表~~ 不进行无意义的禁止查表, 放开 T+3 拍, 让 T+3 拍允许查表
 
 # 软件刷新
 
-"刷新" 指通过写 IOR 的方式置无效 SDecoder 内缓存的映射关系. 对于软件而言, 刷新发生在 "修改 Page Table" 之后, 此时内存中真实的映射关系和 SDTLB 中旧的映射关系不一致, 需要软件主动通过写 IOR 通知 SDecoder 清除内部的旧映射关系
+"刷新" 指通过写 IOR 的方式清除 SDecoder 内缓存的映射关系. 对于软件而言, 刷新发生在 "修改 Page Table" 之后, 此时内存中真实的映射关系和 SDTLB 中旧的映射关系不一致, 需要软件主动通过写 IOR 通知 SDecoder 清除内部的旧映射关系
 
 为避免 "新代换请求使用旧代换映射" 或是 "旧代换请求使用新代换映射", 软件需要在发起 IOR 的软件刷新之后, 使用 `memb` 以保证不会代换出错.
 
@@ -883,7 +891,9 @@ SDTLB 只允许硬件回填, 软件不可写入
    2. 刷新的最后 1 拍, 才实际进行刷新
    3. 因为刷新实际生效被推迟, 直到 "接受当拍及之前" 发起的装填都已经落地, 所以不需要再显式等待在途装填
 
-目前 SDTLB 的处理方法是:
+注: “刷新的处理方法 1” 中, 如果想要更精细地控制, 可以仅丢弃 “被刷新命中的在途装填”
+
+目前 SDTLB 的刷新节拍类似上述 “处理方法 1”, 具体的的处理流程是:
 
 1. 2 拍流水进行刷新
    1. T0 拍从 SDIOR 获得刷新请求 `flush_en`
@@ -1116,10 +1126,13 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 3. 缺预取机制: 待讨论
 4. 寄存器描述不完备, 目前只描述了关键功能寄存器, 其他的寄存器可能变动, 先不写在详细设计方案
 5. SDTLB 的装填时序需要随代码的完善而补充
-6. [WONT_DO] S_PFN[52:30] 修改为 S_PFN[52:13]
+6. [WONT-DO] S_PFN[52:30] 修改为 S_PFN[52:13]
 7. [TODO] SDTLB_ENTRIES 需要重命名为 SDTLB_ITEM_NUM
-8. [TODO] "置无效" 和 "刷新" 只使用 1 种术语, 建议使用 "刷新" 术语, 只在 "刷新" 类寄存器的描述里, 使用 "置无效" 去描述 "刷新" 的行为
+8. [FINISH] "置无效" 和 "刷新" 只使用 1 种术语, 建议使用 "刷新" 术语, 只在 "刷新" 类寄存器的描述里, 使用 "置无效" 去描述 "刷新" 的行为
 9. [TODO] IOR 基址需要再考虑一下, 现在的基址是随便填的
 10. [TODO] `REQ_ID_WIDTH` 可能改成 4 比较好, 一般不会有那么多在途请求
-11. [TODO] 代码和参数里不再使用 "inv_*" 全使用 "flush_*"
+11. [FINISH] 代码和参数里不再使用 "inv_*" 全使用 "flush_*"
+12. [TODO] Markdown 版本的图滞后于 Word 版的图
+13. [TODO] 补模块内接口信号
+14. [TODO] 放开 SDTLB 的 T+3 拍的查表限制
 
