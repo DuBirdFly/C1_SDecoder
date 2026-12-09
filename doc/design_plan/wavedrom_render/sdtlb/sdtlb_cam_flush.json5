@@ -1,0 +1,44 @@
+{
+    "head": {
+        "text": "sdtlb_cam_flush 查表和刷新冲突",
+        "tock": 0,
+        "every": 1
+    },
+    "signal": [
+        {
+            "name": "clk",
+            "wave": "p................."
+        },
+        {
+            "name": "(ior) flush_en",
+            "wave": "0.10...|..1...0...",
+            "node": "..a.......b......."
+        },
+        {
+            "name": "(actual) flush_en_st1",
+            "wave": "0..10..|...1...0..",
+            "node": "....c..........d.."
+        },
+        {
+            "name": "flush_busy",
+            "wave": "0.1.0..|..1....0..",
+            "node": "..e.f.....g....h.."
+        },
+        {},
+        {
+            "name": "camN_req_ready",
+            "wave": "1.0.1..|..0....1..",
+            "under": "0.2.0.....2....0.."
+        }
+    ],
+    "edge": [
+        "a->e",
+        "c->f",
+        "b->g",
+        "d->h"
+    ],
+    "config": {
+        "hscale": 1,
+        "skin": "default"
+    }
+}

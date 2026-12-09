@@ -1,6 +1,6 @@
 {
     "head": {
-        "text": "sdtlb_fill_inv (fill 与 inv 端口冲突, 不能同时读写 Latch)"
+        "text": "sdtlb_fill_flush (fill 与 flush 端口冲突, 不能同时读写 Latch)"
         // "tock": 0,
         // "every": 1
     },
@@ -12,17 +12,17 @@
         },
         {},
         {
-            "name": "(ior) inv_en (st0)",
+            "name": "(ior) flush_en (st0)",
             "wave": "0.......1.........|...0.............",
             "node": "........a..........................."
         },
         {
-            "name": "(actual) inv_en_st1",
+            "name": "(actual) flush_en_st1",
             "wave": "0.........1.......|.....0...........",
             "node": "........................b..........."
         },
         {
-            "name": "inv_busy_cnt",
+            "name": "flush_busy_cnt",
             "wave": "=.......4.4.......|.....=...........",
             "data": [
                 "0",
@@ -32,7 +32,7 @@
             ]
         },
         {
-            "name": "inv_busy",
+            "name": "flush_busy",
             "wave": "0.......1.........|.....0...........",
             "node": "........c...............d..........."
         },
