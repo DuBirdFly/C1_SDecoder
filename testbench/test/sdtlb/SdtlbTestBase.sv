@@ -21,7 +21,7 @@ class SdtlbTestBase extends uvm_test;
     task run_phase(uvm_phase phase);
         SdtlbSmokeSeq  smokeSeq;
         SdtlbSegSeq    segSeq;
-        SdtlbInvSeq    invSeq;
+        SdtlbFlushSeq  flushSeq;
         SdtlbDualSeq   dualSeq;
         SdtlbRotateSeq rotateSeq;
         SdtlbFreeSeq   freeSeq;
@@ -34,8 +34,8 @@ class SdtlbTestBase extends uvm_test;
         segSeq = SdtlbSegSeq::type_id::create("segSeq");
         segSeq.start(sdtlb_env.agt.sqr);
 
-        invSeq = SdtlbInvSeq::type_id::create("invSeq");
-        invSeq.start(sdtlb_env.agt.sqr);
+        flushSeq = SdtlbFlushSeq::type_id::create("flushSeq");
+        flushSeq.start(sdtlb_env.agt.sqr);
 
         dualSeq = SdtlbDualSeq::type_id::create("dualSeq");
         dualSeq.start(sdtlb_env.agt.sqr);

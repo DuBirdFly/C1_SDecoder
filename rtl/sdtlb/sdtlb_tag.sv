@@ -23,10 +23,10 @@ import sdecoder_pkg::*;
     input  logic [PA_UP_WIDTH-1:0]              fill_pa_up,
 
     // 置无效 (刷新) 请求
-    input  logic                                inv_en,
-    input  logic                                inv_all,
-    input  logic                                inv_sel,
-    input  logic [PA_BASE_WIDTH-1:0]            inv_sel_pa,
+    input  logic                                flush_en,
+    input  logic                                flush_all,
+    input  logic                                flush_sel,
+    input  logic [PA_BASE_WIDTH-1:0]            flush_sel_pa,
 
     output SDTLB_TAG_ITEM_t                     tag_item [SDTLB_ENTRIES],
 
@@ -76,10 +76,10 @@ import sdecoder_pkg::*;
                 .fill_pa_base     (fill_pa_base_r),
                 .fill_pa_up       (fill_pa_up_r),
 
-                .inv_en           (inv_en),
-                .inv_all          (inv_all),
-                .inv_sel          (inv_sel),
-                .inv_sel_pa       (inv_sel_pa),
+                .flush_en         (flush_en),
+                .flush_all        (flush_all),
+                .flush_sel        (flush_sel),
+                .flush_sel_pa     (flush_sel_pa),
 
                 .tag_item         (tag_item[genvar_i]),
                 .tag_valid        (tag_valid_vector[genvar_i])
@@ -88,14 +88,14 @@ import sdecoder_pkg::*;
     endgenerate
 
 `ifdef ASSERT_ON
-    logic [SDTLB_ENTRIES-1:0] inv_match_vector;
+    logic [SDTLB_ENTRIES-1:0] flush_match_vector;
 
-    for (genvar_i = 0; genvar_i < SDTLB_ENTRIES; genvar_i++) begin : gen_inv_match
-        assign inv_match_vector[genvar_i] = gen_tag_item[genvar_i].u_tag_item.inv_match_for_assert;
+    for (genvar_i = 0; genvar_i < SDTLB_ENTRIES; genvar_i++) begin : gen_flush_match
+        assign flush_match_vector[genvar_i] = gen_tag_item[genvar_i].u_tag_item.flush_match_for_assert;
     end
 
-    // inv_sel 相当于一次 CAM 查表: 装填不与已有条目冲突的前提下, 它最多命中一个条目
-    `assert_clk(a_inv_sel_onehot0, ((inv_en && inv_sel) |-> $onehot0(inv_match_vector)))
+    // flush_sel 相当于一次 CAM 查表: 装填不与已有条目冲突的前提下, 它最多命中一个条目
+    `assert_clk(a_flush_sel_onehot0, ((flush_en && flush_sel) |-> $onehot0(flush_match_vector)))
 `endif
 
 endmodule

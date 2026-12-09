@@ -1,7 +1,7 @@
 `ifndef _SDTLB_DRV_SV_
 `define _SDTLB_DRV_SV_
 
-// SDTLB 的 driver: 查表 / 装填是 valid / ready 握手, 置无效是 inv_en 单拍脉冲
+// SDTLB 的 driver: 查表 / 装填是 valid / ready 握手, 置无效是 flush_en 单拍脉冲
 //   每个端口一个 task, driver 里 fork-join 并行驱动 (某个端口等 ready 时不挡别的端口)
 //   查表请求的 id 由 driver 自己发号 (每次 +1), scoreboard 从 monitor 采样到的 req_item 里拿
 class SdtlbDrv extends uvm_driver#(SdtlbItem);
@@ -34,10 +34,10 @@ class SdtlbDrv extends uvm_driver#(SdtlbItem);
         vif.drv.cam0_req_valid <= 1'b0;
         vif.drv.cam1_req_valid <= 1'b0;
         vif.drv.fill_valid     <= 1'b0;
-        vif.drv.inv_en         <= 1'b0;
-        vif.drv.inv_all        <= 1'b0;
-        vif.drv.inv_sel        <= 1'b0;
-        vif.drv.inv_sel_pa     <= '0;
+        vif.drv.flush_en       <= 1'b0;
+        vif.drv.flush_all      <= 1'b0;
+        vif.drv.flush_sel      <= 1'b0;
+        vif.drv.flush_sel_pa   <= '0;
 
         do @(vif.drv); while (vif.rst_n !== 1'b1);
         repeat (5) @(vif.drv);
@@ -60,7 +60,7 @@ class SdtlbDrv extends uvm_driver#(SdtlbItem);
                     cam0_req_drive(req);
                     cam1_req_drive(req);
                     fill_drive(req);
-                    inv_drive(req);
+                    flush_drive(req);
                     wait_drive(req);
                 join
 
@@ -108,19 +108,19 @@ class SdtlbDrv extends uvm_driver#(SdtlbItem);
         end
     endtask
 
-    // 置无效: inv_en 只拉高一拍, payload 在这一拍被 DUT 锁存, 下一拍才真正清条目
+    // 置无效: flush_en 只拉高一拍, payload 在这一拍被 DUT 锁存, 下一拍才真正清条目
     // (没有 ready: 置无效永远被接收, 它自己负责让 fill_ready 拉低)
-    task inv_drive(SdtlbItem tr);
-        if (tr.inv_en) begin
-            vif.drv.inv_en     <= 1'b1;
-            vif.drv.inv_all    <= tr.inv_all;
-            vif.drv.inv_sel    <= tr.inv_sel;
-            vif.drv.inv_sel_pa <= tr.inv_sel_pa;
+    task flush_drive(SdtlbItem tr);
+        if (tr.flush_en) begin
+            vif.drv.flush_en     <= 1'b1;
+            vif.drv.flush_all    <= tr.flush_all;
+            vif.drv.flush_sel    <= tr.flush_sel;
+            vif.drv.flush_sel_pa <= tr.flush_sel_pa;
             @(vif.drv);
-            vif.drv.inv_en     <= 1'b0;
-            vif.drv.inv_all    <= 1'b0;
-            vif.drv.inv_sel    <= 1'b0;
-            vif.drv.inv_sel_pa <= '0;
+            vif.drv.flush_en     <= 1'b0;
+            vif.drv.flush_all    <= 1'b0;
+            vif.drv.flush_sel    <= 1'b0;
+            vif.drv.flush_sel_pa <= '0;
         end
     endtask
 

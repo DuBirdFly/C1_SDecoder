@@ -2,12 +2,12 @@
 
 `timescale 1ns/1ps
 
-// sdtlb_tag_item 单元自检: 装填 (fill) 与置无效 (inv) 的行为.
+// sdtlb_tag_item 单元自检: 装填 (fill) 与置无效 (flush) 的行为.
 //
-// 注意: 装填和置无效不允许同拍 —— 顶层用 inv_busy 把"写阵列那拍"的在途装填门掉,
-//       条目层也有断言 a_inv_sel_fill_exclusive 兜底, 所以本 tb 只测顺序发生的组合.
+// 注意: 装填和置无效不允许同拍 —— 顶层用 flush_busy 把"写阵列那拍"的在途装填门掉,
+//       条目层也有断言 a_flush_sel_fill_exclusive 兜底, 所以本 tb 只测顺序发生的组合.
 //
-// 本 tb 的次序: 只装填 -> 只置无效 -> inv_sel 不匹配 (不清) -> inv_all (清) -> 再装填恢复命中.
+// 本 tb 的次序: 只装填 -> 只置无效 -> flush_sel 不匹配 (不清) -> flush_all (清) -> 再装填恢复命中.
 module tb_sdtlb_tag_item;
 
     import sdecoder_pkg::*;
@@ -33,11 +33,11 @@ module tb_sdtlb_tag_item;
     logic [PA_BASE_WIDTH-1:0]   fill_pa_base;
     logic [PA_UP_WIDTH-1:0]     fill_pa_up;
 
-    // 置无效 (inv_en 是总使能, inv_all / inv_sel 只在它有效的当拍起作用)
-    logic                       inv_en;
-    logic                       inv_all;
-    logic                       inv_sel;
-    logic [PA_BASE_WIDTH-1:0]   inv_sel_pa;
+    // 置无效 (flush_en 是总使能, flush_all / flush_sel 只在它有效的当拍起作用)
+    logic                       flush_en;
+    logic                       flush_all;
+    logic                       flush_sel;
+    logic [PA_BASE_WIDTH-1:0]   flush_sel_pa;
 
     SDTLB_TAG_ITEM_t            tag_item;
     logic                       tag_valid;
@@ -69,10 +69,10 @@ module tb_sdtlb_tag_item;
         .fill_pa_base  (fill_pa_base),
         .fill_pa_up    (fill_pa_up  ),
 
-        .inv_en           (inv_en         ),
-        .inv_all          (inv_all        ),
-        .inv_sel           (inv_sel         ),
-        .inv_sel_pa           (inv_sel_pa         ),
+        .flush_en         (flush_en       ),
+        .flush_all        (flush_all      ),
+        .flush_sel         (flush_sel       ),
+        .flush_sel_pa         (flush_sel_pa       ),
 
         .tag_item         (tag_item       ),
         .tag_valid        (tag_valid      )
@@ -128,24 +128,24 @@ module tb_sdtlb_tag_item;
     endtask
 
     // 按地址置无效, 拉高一拍
-    task automatic do_inv(input logic [PA_BASE_WIDTH-1:0] base);
+    task automatic do_flush(input logic [PA_BASE_WIDTH-1:0] base);
         wait_cycle();
-        inv_en      <= 1'b1;
-        inv_sel_pa  <= base;
-        inv_sel     <= 1'b1;
+        flush_en     <= 1'b1;
+        flush_sel_pa <= base;
+        flush_sel    <= 1'b1;
         wait_cycle();                   // 这一沿清 Valid
-        inv_en      <= 1'b0;
-        inv_sel     <= 1'b0;
+        flush_en     <= 1'b0;
+        flush_sel    <= 1'b0;
     endtask
 
-    // 清所有条目 (inv_all), 拉高一拍
-    task automatic do_inv_all();
+    // 清所有条目 (flush_all), 拉高一拍
+    task automatic do_flush_all();
         wait_cycle();
-        inv_en  <= 1'b1;
-        inv_all <= 1'b1;
+        flush_en  <= 1'b1;
+        flush_all <= 1'b1;
         wait_cycle();                   // 这一沿清 Valid
-        inv_en  <= 1'b0;
-        inv_all <= 1'b0;
+        flush_en  <= 1'b0;
+        flush_all <= 1'b0;
     endtask
 
     // 查一次表 (命中是组合输出, 在请求有效的那一拍取值)
@@ -164,18 +164,18 @@ module tb_sdtlb_tag_item;
     logic hit;
 
     initial begin
-        cam0_req_en     = 1'b0;
-        cam0_req_pa     = '0;
-        cam1_req_en     = 1'b0;
-        cam1_req_pa     = '0;
+        cam0_req_en  = 1'b0;
+        cam0_req_pa  = '0;
+        cam1_req_en  = 1'b0;
+        cam1_req_pa  = '0;
         fill_en      = 1'b0;
         fill_pa_base = '0;
         fill_pa_up   = '0;
-        inv_en          = 1'b0;
-        inv_all         = 1'b0;
-        inv_sel          = 1'b0;
-        inv_sel_pa          = '0;
-        hit             = 1'b0;
+        flush_en     = 1'b0;
+        flush_all    = 1'b0;
+        flush_sel    = 1'b0;
+        flush_sel_pa = '0;
+        hit          = 1'b0;
 
         wait (rst_n === 1'b1);
         repeat (10) wait_cycle();
@@ -190,25 +190,25 @@ module tb_sdtlb_tag_item;
 
         // ====================================================================
         // 只置无效 -> 条目无效, 查表不命中
-        do_inv(TAG_A);
+        do_flush(TAG_A);
         chk("只置无效: Valid = 0", tag_valid === 1'b0);
         do_req(TAG_A, hit);
         chk("只置无效: 查表不命中", hit === 1'b0);
 
         // ====================================================================
-        // inv_sel 地址不匹配 -> 有效条目保持不变
+        // flush_sel 地址不匹配 -> 有效条目保持不变
         do_fill(TAG_A, TAG_A_UP);
-        do_inv(TAG_B);
-        chk("inv_sel 不匹配: Valid 保持 1", tag_valid === 1'b1);
+        do_flush(TAG_B);
+        chk("flush_sel 不匹配: Valid 保持 1", tag_valid === 1'b1);
         do_req(TAG_A, hit);
-        chk("inv_sel 不匹配: 仍然命中", hit === 1'b1);
+        chk("flush_sel 不匹配: 仍然命中", hit === 1'b1);
 
         // ====================================================================
-        // inv_all -> 有效条目被清掉
-        do_inv_all();
-        chk("inv_all: Valid = 0", tag_valid === 1'b0);
+        // flush_all -> 有效条目被清掉
+        do_flush_all();
+        chk("flush_all: Valid = 0", tag_valid === 1'b0);
         do_req(TAG_A, hit);
-        chk("inv_all: 查表不命中", hit === 1'b0);
+        chk("flush_all: 查表不命中", hit === 1'b0);
 
         // 装填通路没被破坏: 清空后再来一次普通装填仍能命中
         do_fill(TAG_A, TAG_A_UP);

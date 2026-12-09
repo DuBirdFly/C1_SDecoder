@@ -4,7 +4,7 @@
 // sdior 的 scoreboard (RAL 版)
 //   期望值不再由 scb 自己维护, 全部取自 RAL 的 mirror:
 //     SDIOR_RD : 读回值必须等于对应寄存器的 mirror 值 (IA 是 volatile, 按设计读回恒 0)
-//     SDIOR_INV: inv_sel 那一拍的 inv_sel_pa 必须等于 IS.INV_SEL_PA 的 mirror
+//     SDIOR_FLUSH: flush_sel 那一拍的 flush_sel_pa 必须等于 IS.INV_SEL_PA 的 mirror
 //     SDIOR_WR : 只计数; mirror 由 uvm_reg_predictor 根据总线事务更新
 //   check_phase: 打印访问次数并汇总比对错误
 class SdiorScb extends uvm_scoreboard;
@@ -15,11 +15,11 @@ class SdiorScb extends uvm_scoreboard;
 
     sdior_reg_block reg_model;      // 由 env 注入
 
-    int wr_cnt = 0;
-    int rd_cnt = 0;
-    int inv_all_cnt = 0;
-    int inv_sel_cnt = 0;
-    int err_cnt = 0;
+    int wr_cnt        = 0;
+    int rd_cnt        = 0;
+    int flush_all_cnt = 0;
+    int flush_sel_cnt = 0;
+    int err_cnt       = 0;
 
     function new(string name = "SdiorScb", uvm_component parent = null);
         super.new(name, parent);
@@ -66,23 +66,23 @@ class SdiorScb extends uvm_scoreboard;
                 end
             end
 
-            SDIOR_INV: begin
-                if (!tr.inv_en) begin
+            SDIOR_FLUSH: begin
+                if (!tr.flush_en) begin
                     err_cnt++;
-                    `uvm_error("SCB_INV", "置无效脉冲没有带 inv_en")
+                    `uvm_error("SCB_FLUSH", "置无效脉冲没有带 flush_en")
                 end
-                if (tr.inv_all) begin
-                    inv_all_cnt++;
+                if (tr.flush_all) begin
+                    flush_all_cnt++;
                 end
-                if (tr.inv_sel) begin
-                    inv_sel_cnt++;
-                    // 期望值 = IS.INV_SEL_PA 的 mirror (inv_sel_pa 就是 PA[47:30])
+                if (tr.flush_sel) begin
+                    flush_sel_cnt++;
+                    // 期望值 = IS.INV_SEL_PA 的 mirror (flush_sel_pa 就是 PA[47:30])
                     exp = reg_model.IS.get_field_by_name("INV_SEL_PA").get_mirrored_value();
-                    if (tr.inv_sel_pa !== exp) begin
+                    if (tr.flush_sel_pa !== exp) begin
                         err_cnt++;
                         `uvm_error(
-                            "SCB_INV_SEL_PA",
-                            $sformatf("inv_sel_pa = 0x%0h, expected 0x%0h", tr.inv_sel_pa, exp)
+                            "SCB_FLUSH_SEL_PA",
+                            $sformatf("flush_sel_pa = 0x%0h, expected 0x%0h", tr.flush_sel_pa, exp)
                         )
                     end
                 end
@@ -100,8 +100,8 @@ class SdiorScb extends uvm_scoreboard;
 
         `uvm_info(
             "SCB",
-            $sformatf("wr=%0d rd=%0d inv_all=%0d inv_sel=%0d err=%0d",
-                      wr_cnt, rd_cnt, inv_all_cnt, inv_sel_cnt, err_cnt),
+            $sformatf("wr=%0d rd=%0d flush_all=%0d flush_sel=%0d err=%0d",
+                      wr_cnt, rd_cnt, flush_all_cnt, flush_sel_cnt, err_cnt),
             UVM_LOW
         )
 

@@ -4,7 +4,7 @@
 // SDTLB 的总线事务: 用各端口的使能描述一拍里同时发生的事 (不再用 kind 区分)
 //   cam0_req_en / cam1_req_en : 查表请求 (driver 会拉 valid 等 ready 握手), 响应由 monitor 采样
 //   fill_en                   : 装填一个条目 (Page Walk 结果), 同样走 valid / ready
-//   inv_en                    : 置无效单拍脉冲, 与 inv_all / inv_sel 同拍有效
+//   flush_en                  : 置无效单拍脉冲, 与 flush_all / flush_sel 同拍有效
 //   wait_cycles_en            : 空等 wait_cycles 拍 (只在 driver 侧有意义)
 //
 // 后半部分是 monitor 逐拍采到的握手 / 响应现场 (scoreboard 的参考模型按拍推进)
@@ -22,10 +22,10 @@ class SdtlbItem extends uvm_sequence_item;
         `uvm_field_int (fill_token_id,                    UVM_ALL_ON)
         `uvm_field_int (fill_token_value,                 UVM_ALL_ON)
         `uvm_field_int (fill_s_pfn,                       UVM_ALL_ON)
-        `uvm_field_int (inv_en,                           UVM_ALL_ON)
-        `uvm_field_int (inv_all,                          UVM_ALL_ON)
-        `uvm_field_int (inv_sel,                          UVM_ALL_ON)
-        `uvm_field_int (inv_sel_pa,                       UVM_ALL_ON)
+        `uvm_field_int (flush_en,                         UVM_ALL_ON)
+        `uvm_field_int (flush_all,                        UVM_ALL_ON)
+        `uvm_field_int (flush_sel,                        UVM_ALL_ON)
+        `uvm_field_int (flush_sel_pa,                     UVM_ALL_ON)
         `uvm_field_int (wait_cycles_en,                   UVM_ALL_ON)
         `uvm_field_int (wait_cycles,                      UVM_ALL_ON)
         `uvm_field_int (cam0_req_valid,                   UVM_ALL_ON)
@@ -54,7 +54,7 @@ class SdtlbItem extends uvm_sequence_item;
     rand logic                          cam1_req_en;
     rand logic                          fill_en;
     // driver 侧当刺激 (单拍脉冲), monitor 侧也用它带回采到的脉冲
-    rand logic                          inv_en;
+    rand logic                          flush_en;
     rand logic                          wait_cycles_en;
 
     rand logic [PA_WIDTH-1:0]           cam0_req_pa;
@@ -67,9 +67,9 @@ class SdtlbItem extends uvm_sequence_item;
     rand logic [TOKEN_VALUE_WIDTH-1:0]  fill_token_value;
     rand logic [S_PFN_WIDTH-1:0]        fill_s_pfn;
 
-    rand logic                          inv_all;
-    rand logic                          inv_sel;
-    rand logic [PA_BASE_WIDTH-1:0]      inv_sel_pa;
+    rand logic                          flush_all;
+    rand logic                          flush_sel;
+    rand logic [PA_BASE_WIDTH-1:0]      flush_sel_pa;
 
     rand int unsigned                   wait_cycles;
 

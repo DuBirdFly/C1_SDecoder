@@ -45,10 +45,10 @@ module tb_sdtlb;
         .fill_ready         (sdtlb_if.fill_ready        ),
         .fill_item          (sdtlb_if.fill_item         ),
 
-        .inv_en             (sdtlb_if.inv_en            ),
-        .inv_all            (sdtlb_if.inv_all           ),
-        .inv_sel            (sdtlb_if.inv_sel           ),
-        .inv_sel_pa         (sdtlb_if.inv_sel_pa        )
+        .flush_en           (sdtlb_if.flush_en          ),
+        .flush_all          (sdtlb_if.flush_all         ),
+        .flush_sel          (sdtlb_if.flush_sel         ),
+        .flush_sel_pa       (sdtlb_if.flush_sel_pa      )
     );
 
 `ifdef DUMP_FSDB

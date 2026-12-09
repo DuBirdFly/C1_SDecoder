@@ -1,7 +1,7 @@
 `ifndef _SDTLB_BASE_SEQ_SV_
 `define _SDTLB_BASE_SEQ_SV_
 
-// SDTLB 序列基类: 提供 req / fill / inv / wait 的封装, 以及地址拼装的小工具
+// SDTLB 序列基类: 提供 req / fill / flush / wait 的封装, 以及地址拼装的小工具
 //   事务不再用 kind 区分, 而是由各端口使能描述: 一个 item 可以同时开多个使能
 //   (如查表 + 置无效同拍), 由 driver 用 fork-join 并行驱动
 class SdtlbBaseSeq extends uvm_sequence#(SdtlbItem);
@@ -51,10 +51,10 @@ class SdtlbBaseSeq extends uvm_sequence#(SdtlbItem);
         tr.fill_token_id    = '0;
         tr.fill_token_value = '0;
         tr.fill_s_pfn       = '0;
-        tr.inv_en           = 1'b0;
-        tr.inv_all          = 1'b0;
-        tr.inv_sel          = 1'b0;
-        tr.inv_sel_pa       = '0;
+        tr.flush_en         = 1'b0;
+        tr.flush_all        = 1'b0;
+        tr.flush_sel        = 1'b0;
+        tr.flush_sel_pa     = '0;
         tr.wait_cycles_en   = 1'b0;
         tr.wait_cycles      = 0;
         return tr;
@@ -88,18 +88,18 @@ class SdtlbBaseSeq extends uvm_sequence#(SdtlbItem);
         tr.fill_s_pfn       = pfn;
     endfunction
 
-    function void set_inv_sel(SdtlbItem tr, input logic [PA_BASE_WIDTH-1:0] inv_pa);
-        tr.inv_en     = 1'b1;
-        tr.inv_all    = 1'b0;
-        tr.inv_sel    = 1'b1;
-        tr.inv_sel_pa = inv_pa;
+    function void set_flush_sel(SdtlbItem tr, input logic [PA_BASE_WIDTH-1:0] flush_pa);
+        tr.flush_en     = 1'b1;
+        tr.flush_all    = 1'b0;
+        tr.flush_sel    = 1'b1;
+        tr.flush_sel_pa = flush_pa;
     endfunction
 
-    function void set_inv_all(SdtlbItem tr);
-        tr.inv_en     = 1'b1;
-        tr.inv_all    = 1'b1;
-        tr.inv_sel    = 1'b0;
-        tr.inv_sel_pa = '0;
+    function void set_flush_all(SdtlbItem tr);
+        tr.flush_en     = 1'b1;
+        tr.flush_all    = 1'b1;
+        tr.flush_sel    = 1'b0;
+        tr.flush_sel_pa = '0;
     endfunction
 
     function void set_wait(SdtlbItem tr, input int unsigned n);
@@ -149,17 +149,17 @@ class SdtlbBaseSeq extends uvm_sequence#(SdtlbItem);
         send(tr);
     endtask
 
-    task inv_sel(input logic [PA_BASE_WIDTH-1:0] pa);
+    task flush_sel(input logic [PA_BASE_WIDTH-1:0] pa);
         SdtlbItem tr;
         tr = new_item();
-        set_inv_sel(tr, pa);
+        set_flush_sel(tr, pa);
         send(tr);
     endtask
 
-    task inv_all();
+    task flush_all();
         SdtlbItem tr;
         tr = new_item();
-        set_inv_all(tr);
+        set_flush_all(tr);
         send(tr);
     endtask
 

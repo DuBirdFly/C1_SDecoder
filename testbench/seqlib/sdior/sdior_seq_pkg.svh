@@ -10,7 +10,7 @@ package sdior_seq_pkg;
         SDIOR_WR,
         SDIOR_RD,
         SDIOR_WAIT,
-        SDIOR_INV       // monitor 观测到的置无效脉冲, 只由 monitor 发, driver 不会用到
+        SDIOR_FLUSH       // monitor 观测到的置无效脉冲, 只由 monitor 发, driver 不会用到
     } Sdior_Item_Kind_e;
 
     `include "SdiorItem.sv"

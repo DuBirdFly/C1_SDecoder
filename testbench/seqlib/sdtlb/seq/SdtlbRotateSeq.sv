@@ -1,7 +1,7 @@
 `ifndef _SDTLB_ROTATE_SEQ_SV_
 `define _SDTLB_ROTATE_SEQ_SV_
 
-// SDTLB 替换指针: inv_all 之后连续装填超过 SDTLB_ENTRIES 条
+// SDTLB 替换指针: flush_all 之后连续装填超过 SDTLB_ENTRIES 条
 //   前 SDTLB_ENTRIES 条按 "最低位空闲" 顺序落进 0..N-1 号条目;
 //   之后没有空闲条目, 改用轮转指针, 从 0 号开始覆盖最老的条目
 class SdtlbRotateSeq extends SdtlbBaseSeq;
@@ -14,7 +14,7 @@ class SdtlbRotateSeq extends SdtlbBaseSeq;
 
     task body();
         // 清空后连续装填 SDTLB_ENTRIES + 2 条, 地址互不相同
-        inv_all();
+        flush_all();
         wait_cycles(.n(4));
 
         for (int unsigned i = 0; i < SDTLB_ENTRIES + 2; i++) begin

@@ -13,12 +13,12 @@
 // tag_valid(ff)    ________/‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
 // tag_item(latch)  X.......???4..............???5........
 // camN_req_match   X.......???????___________???????_____
-// inv_sel_match    X.......???????___________???????_____
+// flush_sel_match  X.......???????___________???????_____
 //
-// 注: camN_req_match 和 inv_sel_match 的 "?" 长度大概率大于 1 拍, 其中包括
+// 注: camN_req_match 和 flush_sel_match 的 "?" 长度大概率大于 1 拍, 其中包括
 // 半拍 latch 写入, 以及半拍的 CAM 组合逻辑比较. 所以需要断言 fill_en_icg
-// 所在的整拍都没有进行 camN_req_en 或 inv_sel 查表 (因为此时 camN_req_match
-// 和 inv_sel_match 都不可信)
+// 所在的整拍都没有进行 camN_req_en 或 flush_sel 查表 (因为此时 camN_req_match
+// 和 flush_sel_match 都不可信)
 
 module sdtlb_tag_item
 import sdecoder_pkg::*;
@@ -43,10 +43,10 @@ import sdecoder_pkg::*;
     input  logic [PA_UP_WIDTH-1:0]      fill_pa_up,
 
     // 置无效 (刷新) 请求
-    input  logic                        inv_en,
-    input  logic                        inv_all,
-    input  logic                        inv_sel,
-    input  logic [PA_BASE_WIDTH-1:0]    inv_sel_pa,
+    input  logic                        flush_en,
+    input  logic                        flush_all,
+    input  logic                        flush_sel,
+    input  logic [PA_BASE_WIDTH-1:0]    flush_sel_pa,
 
     // 条目内容输出
     output SDTLB_TAG_ITEM_t             tag_item,
@@ -55,7 +55,7 @@ import sdecoder_pkg::*;
 
     wire cam0_req_match;
     wire cam1_req_match;
-    wire inv_sel_match;
+    wire flush_sel_match;
 
     pa_in_range_match u_cam0_match (
         .pa_base     (tag_item.pa_base),
@@ -71,20 +71,20 @@ import sdecoder_pkg::*;
         .match       (cam1_req_match)
     );
 
-    pa_in_range_match u_inv_match (
+    pa_in_range_match u_flush_match (
         .pa_base     (tag_item.pa_base),
         .pa_up       (tag_item.pa_up),
-        .pa          (inv_sel_pa),
-        .match       (inv_sel_match)
+        .pa          (flush_sel_pa),
+        .match       (flush_sel_match)
     );
 
-    // 同拍 inv + fill: 置无效优先, 本次装填丢弃.
-    // note: inv 分支刻意不带 tag_valid, 否则条目当前 !valid 时 inv 分支不会被选中
+    // 同拍 flush + fill: 置无效优先, 本次装填丢弃.
+    // note: flush 分支刻意不带 tag_valid, 否则条目当前 !valid 时 flush 分支不会被选中
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             tag_valid <= 1'b0;
         end
-        else if (inv_en & (inv_all | (inv_sel & inv_sel_match))) begin
+        else if (flush_en & (flush_all | (flush_sel & flush_sel_match))) begin
             tag_valid <= 1'b0;
         end
         else if (fill_en) begin
@@ -109,11 +109,11 @@ import sdecoder_pkg::*;
     `assert_clk(a_fill_cam_exclusive,      (fill_en |-> !(cam0_req_en || cam1_req_en)))
     `assert_clk(a_fill_next_cam_exclusive, (fill_en |=> !(cam0_req_en || cam1_req_en)))
 
-    // inv_sel 置无效的当拍, 不允许 fill (因为 Latch inv_sel_match 的比较结果不可信)
-    `assert_clk(a_inv_sel_fill_exclusive, (inv_en & inv_sel) |-> !fill_en)
+    // flush_sel 置无效的当拍, 不允许 fill (因为 Latch flush_sel_match 的比较结果不可信)
+    `assert_clk(a_flush_sel_fill_exclusive, (flush_en & flush_sel) |-> !fill_en)
 
     // 给 sdtlb_tag 模块用的
-    wire inv_match_for_assert = tag_valid & inv_en & inv_sel & inv_sel_match;
+    wire flush_match_for_assert = tag_valid & flush_en & flush_sel & flush_sel_match;
 `endif
 
 endmodule

@@ -17,7 +17,7 @@
 //   3. 未命中请求晚 1 拍: en 与 pa 都对得上, 命中的请求不会发出未命中请求;
 //   4. 背靠背 (hit / hit / miss / hit) 时响应不串拍;
 //   5. cam1 独立跑一遍, 确认两路互不影响;
-//   6. 置无效: inv_en 单拍脉冲, 当拍 fill_ready 拉低 (共 2 拍), 下一拍清条目;
+//   6. 置无效: flush_en 单拍脉冲, 当拍 fill_ready 拉低 (共 2 拍), 下一拍清条目;
 //      置无效期间 (在途装填正要写 TAG Latch 那拍) 的在途装填整个丢弃.
 //   7. 连续 N 拍置无效可以流水: 每一笔各自生效, fill_ready 低 N+1 拍.
 //   8. 满表淘汰 + 置无效: 被丢的装填不能写坏淘汰目标的 DATA (TAG 没写, DATA 也不能写).
@@ -81,10 +81,10 @@ module tb_sdtlb_cam;
     logic                       fill_ready;
     SDTLB_FILL_ITEM_t           fill_item;
 
-    logic                       inv_en;
-    logic                       inv_all;
-    logic                       inv_sel;
-    logic [PA_BASE_WIDTH-1:0]   inv_sel_pa;
+    logic                       flush_en;
+    logic                       flush_all;
+    logic                       flush_sel;
+    logic [PA_BASE_WIDTH-1:0]   flush_sel_pa;
 
     int unsigned                checks = 0;
     int unsigned                errors = 0;
@@ -129,10 +129,10 @@ module tb_sdtlb_cam;
         .fill_ready         (fill_ready         ),
         .fill_item          (fill_item          ),
 
-        .inv_en             (inv_en             ),
-        .inv_all            (inv_all            ),
-        .inv_sel            (inv_sel            ),
-        .inv_sel_pa         (inv_sel_pa         )
+        .flush_en           (flush_en           ),
+        .flush_all          (flush_all          ),
+        .flush_sel          (flush_sel          ),
+        .flush_sel_pa       (flush_sel_pa       )
     );
 
 `ifdef DUMP_FSDB
@@ -259,15 +259,15 @@ module tb_sdtlb_cam;
     initial begin
         // 复位期间所有输入拉 0
         cam0_req_valid = 1'b0;
-        cam0_req_item = '0;
+        cam0_req_item  = '0;
         cam1_req_valid = 1'b0;
-        cam1_req_item = '0;
-        fill_valid  = 1'b0;
-        fill_item = '0;
-        inv_en      = 1'b0;
-        inv_all     = 1'b0;
-        inv_sel     = 1'b0;
-        inv_sel_pa  = '0;
+        cam1_req_item  = '0;
+        fill_valid     = 1'b0;
+        fill_item      = '0;
+        flush_en       = 1'b0;
+        flush_all      = 1'b0;
+        flush_sel      = 1'b0;
+        flush_sel_pa   = '0;
 
         wait (rst_n === 1'b1);
         repeat (2) @(posedge clk);
@@ -324,23 +324,23 @@ module tb_sdtlb_cam;
         run_cam(.use_cam1(1'b1));
 
         // ------------------------------------------------------------------
-        // 4) 置无效: 空闲时给一拍 inv_en; 当拍参数被锁存、fill_ready 当拍就拉低 (共 2 拍),
+        // 4) 置无效: 空闲时给一拍 flush_en; 当拍参数被锁存、fill_ready 当拍就拉低 (共 2 拍),
         //    下一拍才把命中条目清掉; 被挡住的装填等占用结束才被收下
         $display("");
         $display("--------------------------------------------------------------");
-        $display("置无效: 空闲时给一拍 inv_en, 命中条目的 Valid 被拉低");
+        $display("置无效: 空闲时给一拍 flush_en, 命中条目的 Valid 被拉低");
         @(posedge clk);                     // c: 拉起置无效 (只高一拍), 同拍也发一笔装填 (换个段)
-        inv_en     <= 1'b1;
-        inv_sel    <= 1'b1;
-        inv_sel_pa <= FILL_PA_BASE;
-        fill_valid <= 1'b1;
-        fill_item  <= '{tag_item: EXP_TAG2, data_item: EXP_DATA};
+        flush_en     <= 1'b1;
+        flush_sel    <= 1'b1;
+        flush_sel_pa <= FILL_PA_BASE;
+        fill_valid   <= 1'b1;
+        fill_item    <= '{tag_item: EXP_TAG2, data_item: EXP_DATA};
         @(negedge clk);                     // c: 置无效当拍 fill_ready 就被拉低
         chk("置无效当拍 fill_ready 就拉低",     (fill_ready === 1'b0));
         chk("装填还没进流水",                   (dut.fill_busy_cnt === 2'd0));
         chk("置无效还没生效",                   (dut.tag_valid_vector[0] === 1'b1));
-        @(posedge clk);                     // -> c+1: inv_en 撤掉
-        inv_en <= 1'b0;
+        @(posedge clk);                     // -> c+1: flush_en 撤掉
+        flush_en <= 1'b0;
         @(negedge clk);                     // c+1
         chk("占用期间 fill_valid 有效也不收",   (fill_ready === 1'b0));
         chk("置无效第 1 拍还没生效",            (dut.tag_valid_vector[0] === 1'b1));
@@ -355,7 +355,7 @@ module tb_sdtlb_cam;
         @(posedge clk);                     // -> c+4: 条目的 valid 置起
         @(negedge clk);                     // c+4
         chk("等下来的装填重新占用了刚清掉的条目", (dut.tag_valid_vector[0] === 1'b1));
-        inv_sel <= 1'b0;
+        flush_sel <= 1'b0;
 
         // ------------------------------------------------------------------
         // 5) 装填在途时给置无效: 置无效那拍在途装填的 TAG 写使能被门掉,
@@ -367,21 +367,21 @@ module tb_sdtlb_cam;
         fill_valid <= 1'b1;
         fill_item  <= '{tag_item: EXP_TAG, data_item: EXP_DATA};
         @(posedge clk);                     // T+1: 装填在途 (这拍本来要写 TAG), 给一拍置无效
-        fill_valid <= 1'b0;
-        inv_en     <= 1'b1;
-        inv_sel    <= 1'b1;
-        inv_sel_pa <= FILL_PA_BASE;
+        fill_valid   <= 1'b0;
+        flush_en     <= 1'b1;
+        flush_sel    <= 1'b1;
+        flush_sel_pa <= FILL_PA_BASE;
         @(negedge clk);                     // T+1
         chk("装填请求已经被收下",        (dut.fill_busy_cnt === 2'd1));
         @(posedge clk);                     // -> T+2
-        inv_en <= 1'b0;
+        flush_en <= 1'b0;
         @(negedge clk);                     // T+2: 没被丢掉的话该拍 valid 已经置起
         chk("被丢的装填没有把条目置有效", (dut.tag_valid_vector[1] === 1'b0));
         @(posedge clk);                     // -> T+3: 置无效生效
         @(negedge clk);
         chk("被丢的装填仍然无效",        (dut.tag_valid_vector[1] === 1'b0));
         chk("别的条目不受影响",          (dut.tag_valid_vector[0] === 1'b1));
-        inv_sel <= 1'b0;
+        flush_sel <= 1'b0;
 
         // ------------------------------------------------------------------
         // 6) 连续 2 拍置无效 (流水): 两笔各自生效; fill_ready 要低 N+1 = 3 拍
@@ -399,19 +399,19 @@ module tb_sdtlb_cam;
         @(negedge clk);
         chk("两条条目都有效", (dut.tag_valid_vector[0] === 1'b1) && (dut.tag_valid_vector[1] === 1'b1));
         @(posedge clk);                     // c: 第 1 拍置无效 (清条目 0 的 0x200 段)
-        inv_en     <= 1'b1;
-        inv_sel    <= 1'b1;
-        inv_sel_pa <= {OTHER_HI, 5'd4};
+        flush_en     <= 1'b1;
+        flush_sel    <= 1'b1;
+        flush_sel_pa <= {OTHER_HI, 5'd4};
         @(negedge clk);                     // c
         chk("连续置无效第 1 拍 fill_ready 拉低", (fill_ready === 1'b0));
         @(posedge clk);                     // c+1: 第 2 拍置无效 (清条目 1 的 0x070 段)
-        inv_sel_pa <= {12'h070, 5'd1};
+        flush_sel_pa <= {12'h070, 5'd1};
         @(negedge clk);                     // c+1
         chk("连续置无效第 2 拍 fill_ready 仍然低", (fill_ready === 1'b0));
         chk("第 1 笔还没生效",                     (dut.tag_valid_vector[0] === 1'b1));
-        @(posedge clk);                     // c+2: 撤掉 inv_en
-        inv_en  <= 1'b0;
-        inv_sel <= 1'b0;
+        @(posedge clk);                     // c+2: 撤掉 flush_en
+        flush_en  <= 1'b0;
+        flush_sel <= 1'b0;
         @(negedge clk);                     // c+2
         chk("第 1 笔生效, 条目 0 变无效",        (dut.tag_valid_vector[0] === 1'b0));
         chk("第 2 笔还没生效",                   (dut.tag_valid_vector[1] === 1'b1));
@@ -423,7 +423,7 @@ module tb_sdtlb_cam;
 
         // ------------------------------------------------------------------
         // 7) 满表淘汰 + 置无效: 被丢的装填不能写坏淘汰目标的 DATA
-        //    TAG 的写使能被 inv_busy 门掉后, 淘汰目标还是旧映射、tag_valid 也还是 1;
+        //    TAG 的写使能被 flush_busy 门掉后, 淘汰目标还是旧映射、tag_valid 也还是 1;
         //    这时 DATA 如果照写, 之后查表就会命中 "旧 TAG + 新 DATA"
         $display("");
         $display("--------------------------------------------------------------");
@@ -444,13 +444,13 @@ module tb_sdtlb_cam;
             data_item: '{eid: 11'h7aa, token_id: 11'h7bb, token_value: 10'h2aa, s_pfn: 23'h5aa5a}
         };
         @(posedge clk);                     // 上一拍接受了这笔; 这一拍给它一拍不匹配的置无效
-        fill_valid <= 1'b0;
-        inv_en     <= 1'b1;
-        inv_sel    <= 1'b1;
-        inv_sel_pa <= {13'h0ffe, 5'd0};
+        fill_valid   <= 1'b0;
+        flush_en     <= 1'b1;
+        flush_sel    <= 1'b1;
+        flush_sel_pa <= {13'h0ffe, 5'd0};
         @(posedge clk);
-        inv_en  <= 1'b0;
-        inv_sel <= 1'b0;
+        flush_en  <= 1'b0;
+        flush_sel <= 1'b0;
         repeat (5) @(posedge clk);          // 等装填 / 置无效流水排空
         @(posedge clk);                     // 查淘汰目标 entry 0 (PA = 0)
         cam0_req_valid <= 1'b1;

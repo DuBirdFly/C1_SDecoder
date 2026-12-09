@@ -8,8 +8,8 @@
 //            第 1 拍出未命中请求 (miss_item), 第 3 拍出响应 (hit_en + hit_item)
 //   装填   : 被接受后 3 拍才可见 (T+2 置 valid, T+3 写完 DATA); 在途期间用 occ[] 占住目标,
 //            选目标规则同 tlb_fill_pointer (空闲优先取最低位, 满表时用轮转指针并步进)
-//   置无效 : inv_en 是单拍脉冲, 当拍锁存参数, 下一拍清条目, 所以第 2 拍起模型里就查不到;
-//            同一笔 inv_en 还会丢弃"上一拍刚被接受、这一拍正要写 TAG Latch"的在途装填
+//   置无效 : flush_en 是单拍脉冲, 当拍锁存参数, 下一拍清条目, 所以第 2 拍起模型里就查不到;
+//            同一笔 flush_en 还会丢弃"上一拍刚被接受、这一拍正要写 TAG Latch"的在途装填
 //
 // 每拍的处理顺序: 先让到期的事件落到模型上, 再比对到期的响应, 最后接受这一拍的新事件
 class SdtlbScb extends uvm_scoreboard;
@@ -49,7 +49,7 @@ class SdtlbScb extends uvm_scoreboard;
         bit                             all;
         bit                             sel;
         logic [PA_BASE_WIDTH-1:0]       pa;
-    } inv_t;
+    } flush_t;
 
     entry_t  mdl[SDTLB_ENTRIES];
     bit      occ[SDTLB_ENTRIES];        // 在途装填占住的目标 (还没写进 mdl)
@@ -60,15 +60,15 @@ class SdtlbScb extends uvm_scoreboard;
     exp_t    missq0[$];
     exp_t    missq1[$];
     fill_t   fillq[$];
-    inv_t    invq[$];
+    flush_t  flushq[$];
 
-    int cycle = 0;
-    int req_cnt      = 0;
-    int hit_cnt      = 0;
-    int miss_cnt     = 0;
-    int fill_cnt     = 0;
-    int inv_cnt      = 0;
-    int err_cnt      = 0;
+    int cycle     = 0;
+    int req_cnt   = 0;
+    int hit_cnt   = 0;
+    int miss_cnt  = 0;
+    int fill_cnt  = 0;
+    int flush_cnt = 0;
+    int err_cnt   = 0;
 
     function new(string name = "SdtlbScb", uvm_component parent = null);
         super.new(name, parent);
@@ -99,7 +99,7 @@ class SdtlbScb extends uvm_scoreboard;
                (up <= e.pa_up);
     endfunction
 
-    // inv_sel_pa 是 PA[47:30], 直接拿 18 位比
+    // flush_sel_pa 是 PA[47:30], 直接拿 18 位比
     function automatic bit in_range_base(input logic [PA_BASE_WIDTH-1:0] base, input entry_t e);
         logic [PA_BASE_WIDTH-PA_UP_WIDTH-1:0] high;
         logic [PA_UP_WIDTH-1:0]               up;
@@ -152,34 +152,34 @@ class SdtlbScb extends uvm_scoreboard;
         end
     endfunction
 
-    function void apply_due_invs();
-        inv_t keep[$];
-        foreach (invq[i]) begin
-            if (invq[i].due == cycle) begin
-                inv_cnt++;
-                if (invq[i].all) begin
+    function void apply_due_flushes();
+        flush_t keep[$];
+        foreach (flushq[i]) begin
+            if (flushq[i].due == cycle) begin
+                flush_cnt++;
+                if (flushq[i].all) begin
                     foreach (mdl[j]) begin
                         mdl[j].valid = 1'b0;
                     end
                 end
-                else if (invq[i].sel) begin
+                else if (flushq[i].sel) begin
                     foreach (mdl[j]) begin
                         // 同 RTL: 匹配不看 valid, 无效条目也会被"清"一次
-                        if (in_range_base(invq[i].pa, mdl[j])) begin
+                        if (in_range_base(flushq[i].pa, mdl[j])) begin
                             mdl[j].valid = 1'b0;
                         end
                     end
                 end
                 else begin
                     err_cnt++;
-                    `uvm_error("SCB_INV", "置无效被接受但 inv_all / inv_sel 都是 0")
+                    `uvm_error("SCB_FLUSH", "置无效被接受但 flush_all / flush_sel 都是 0")
                 end
             end
             else begin
-                keep.push_back(invq[i]);
+                keep.push_back(flushq[i]);
             end
         end
-        invq = keep;
+        flushq = keep;
     endfunction
 
     // ---------------------------------------------------------------
@@ -371,15 +371,15 @@ class SdtlbScb extends uvm_scoreboard;
         fillq.push_back(f);
     endfunction
 
-    function void accept_inv(SdtlbItem tr);
-        inv_t v;
+    function void accept_flush(SdtlbItem tr);
+        flush_t v;
         fill_t keep[$];
 
-        if (!tr.inv_en) begin
+        if (!tr.flush_en) begin
             return;
         end
 
-        // 置无效期间所有在途装填都不写 TAG Latch. fill_ready 在 inv_en 当拍就拉低, 所以
+        // 置无效期间所有在途装填都不写 TAG Latch. fill_ready 在 flush_en 当拍就拉低, 所以
         // 能被丢的只有"上一拍刚被接受、这一拍正要写 TAG"的那一笔 (它的 due 是 cycle+2).
         foreach (fillq[i]) begin
             if (fillq[i].due == (cycle + 2)) begin
@@ -394,16 +394,16 @@ class SdtlbScb extends uvm_scoreboard;
 
         // T0 锁存参数, T1 用锁存值清条目 -> 第 T+2 拍起模型里就看不到这条了
         v.due = cycle + 2;
-        v.all = tr.inv_all;
-        v.sel = tr.inv_sel;
-        v.pa  = tr.inv_sel_pa;
-        invq.push_back(v);
+        v.all = tr.flush_all;
+        v.sel = tr.flush_sel;
+        v.pa  = tr.flush_sel_pa;
+        flushq.push_back(v);
     endfunction
 
     // ---------------------------------------------------------------
     function void write(SdtlbItem tr);
         apply_due_fills();
-        apply_due_invs();
+        apply_due_flushes();
 
         check_hits(tr);
         check_miss(tr);
@@ -411,7 +411,7 @@ class SdtlbScb extends uvm_scoreboard;
         accept_cam_port("cam0", tr.cam0_req_valid, tr.cam0_req_ready, tr.cam0_req_item);
         accept_cam_port("cam1", tr.cam1_req_valid, tr.cam1_req_ready, tr.cam1_req_item);
         accept_fill(tr);
-        accept_inv(tr);
+        accept_flush(tr);
 
         cycle++;
     endfunction
@@ -421,13 +421,13 @@ class SdtlbScb extends uvm_scoreboard;
 
         `uvm_info(
             "SCB",
-            $sformatf("cycle=%0d req=%0d hit_rsp=%0d miss=%0d fill=%0d inv=%0d err=%0d",
-                      cycle, req_cnt, hit_cnt, miss_cnt, fill_cnt, inv_cnt, err_cnt),
+            $sformatf("cycle=%0d req=%0d hit_rsp=%0d miss=%0d fill=%0d flush=%0d err=%0d",
+                      cycle, req_cnt, hit_cnt, miss_cnt, fill_cnt, flush_cnt, err_cnt),
             UVM_LOW
         )
 
         if (hitq0.size() || hitq1.size() || missq0.size() || missq1.size() ||
-            fillq.size() || invq.size()) begin
+            fillq.size() || flushq.size()) begin
             `uvm_warning("SCB", "仿真结束时还有没到期的期望, 可能有响应没被检查到")
         end
 

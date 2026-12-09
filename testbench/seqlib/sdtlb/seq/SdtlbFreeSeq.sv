@@ -31,7 +31,7 @@ class SdtlbFreeSeq extends SdtlbBaseSeq;
 
     task body();
         // 清空后把表填满: 前 SDTLB_ENTRIES 条都落在空闲条目上 (0 号开始按序)
-        inv_all();
+        flush_all();
         wait_cycles(.n(4));
         for (int unsigned i = 0; i < SDTLB_ENTRIES; i++) begin
             fill(
@@ -48,7 +48,7 @@ class SdtlbFreeSeq extends SdtlbBaseSeq;
 
         // 清掉 5 号条目的映射: 满表里出现唯一一条空闲条目.
         // 紧接着下一拍就装填, 压一压 "刷新的下一拍就复用空闲条目" 这条路
-        inv_sel(.pa(gen_base(.i(5))));
+        flush_sel(.pa(gen_base(.i(5))));
 
         // 再装填一条新地址 (高位取在测试地址段之外, 保证不与已填条目重复):
         // 应复用 5 号这条空闲条目

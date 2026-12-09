@@ -64,7 +64,7 @@
 //   - 原因: 装填判定要现场读 `flushed`. 判定成立之后、握手之前如果来了 flush, valid 必须落下,
 //     否则会把 flush 之前的旧 PTE 写进 SDTLB; 这里的 "撤销" 就是 "这一拍不发"
 //   - 撤销只可能落在 `fill_sdtlb_ready` 为 0 的拍: 让 `flushed` 变 1 的那次 flush 同时抬高 SDTLB 的
-//     `inv_busy` (`fill_sdtlb_ready = ~inv_busy`), 而 `flushed` 是 FF, 比 flush 命令晚一拍
+//     `flush_busy` (`fill_sdtlb_ready = ~flush_busy`), 而 `flushed` 是 FF, 比 flush 命令晚一拍
 //     -> 撤销拍 ready 必为 0, 即绝不会撤销一个当拍本来能成功的握手
 //   - 单调: `flushed` 只由 apply 清 0, 发起条目在途期间不会被 apply, 所以一次 PTE 最多撤一次,
 //     valid 不会反复拉高拉低; 撤销之后本次 PTE 不再拉高

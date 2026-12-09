@@ -32,10 +32,10 @@ import sdecoder_pkg::*;
     input  logic                    fill_ready,
     input  SDTLB_FILL_ITEM_t        fill_item,
 
-    input  logic                    inv_en,
-    input  logic                    inv_all,
-    input  logic                    inv_sel,
-    input  logic [PA_BASE_WIDTH-1:0] inv_sel_pa
+    input  logic                    flush_en,
+    input  logic                    flush_all,
+    input  logic                    flush_sel,
+    input  logic [PA_BASE_WIDTH-1:0] flush_sel_pa
 );
 
     timeunit      1ps;
@@ -65,10 +65,10 @@ import sdecoder_pkg::*;
         input fill_ready;
         input fill_item;
 
-        input inv_en;
-        input inv_all;
-        input inv_sel;
-        input inv_sel_pa;
+        input flush_en;
+        input flush_all;
+        input flush_sel;
+        input flush_sel_pa;
     endclocking
 
 endinterface

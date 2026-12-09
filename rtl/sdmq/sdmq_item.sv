@@ -26,16 +26,16 @@ import sdecoder_pkg::*;
     input  SDPWU_FINISH_t                   pw_finish_mark_item,
 
     // 置无效 (刷新)
-    input  logic                            inv_en,
-    input  logic                            inv_all,
-    input  logic                            inv_sel,
-    input  logic [PA_BASE_WIDTH-1:0]        inv_sel_pa,
+    input  logic                            flush_en,
+    input  logic                            flush_all,
+    input  logic                            flush_sel,
+    input  logic [PA_BASE_WIDTH-1:0]        flush_sel_pa,
 
     // 条目的内容
     output SDMQ_ITEM_t                      item
 );
 
-    logic inv_sel_match;
+    logic flush_sel_match;
     logic pw_finish_match;
     logic pw_finish_range_match;
 
@@ -46,13 +46,13 @@ import sdecoder_pkg::*;
     wire page_walk_done =  item.pw_start &  item.pw_finish;
 
     // 无论是段式还是页式, 都按段式 (32GB) 进行刷新
-    assign inv_sel_match = (
+    assign flush_sel_match = (
         item.req_pa [PA_HIGH_LSB +: PA_HIGH_WIDTH] ==
-        inv_sel_pa  [PA_UP_WIDTH +: PA_HIGH_WIDTH]
+        flush_sel_pa  [PA_UP_WIDTH +: PA_HIGH_WIDTH]
     );
 
     // 置无效只对有效条目生效: 对无效条目进行 flushed 没有意义, apply 时也会被清 0
-    wire inv_hit_en = inv_en & (inv_all | (inv_sel & inv_sel_match)) & item.valid;
+    wire flush_hit_en = flush_en & (flush_all | (flush_sel & flush_sel_match)) & item.valid;
 
     pa_in_range_match u_pte_range_match (
         .pa_base        (pw_finish_mark_item.pa_base),
@@ -86,7 +86,7 @@ import sdecoder_pkg::*;
         else if (apply_en) begin
             item.flushed <= 1'b0;
         end
-        else if (inv_hit_en) begin
+        else if (flush_hit_en) begin
             item.flushed <= 1'b1;
         end
     end

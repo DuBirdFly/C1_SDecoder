@@ -27,10 +27,10 @@ import sdecoder_pkg::*;
     input  SDPWU_FINISH_t               pw_finish_mark_item,
 
     // 置无效
-    input  logic                        inv_en,
-    input  logic                        inv_all,
-    input  logic                        inv_sel,
-    input  logic [PA_BASE_WIDTH-1:0]    inv_sel_pa,
+    input  logic                        flush_en,
+    input  logic                        flush_all,
+    input  logic                        flush_sel,
+    input  logic [PA_BASE_WIDTH-1:0]    flush_sel_pa,
 
     // 条目的内容
     output SDMQ_ITEM_t                  items [SDMQ_DEPTH],
@@ -132,10 +132,10 @@ import sdecoder_pkg::*;
                 .pw_finish_mark_self  (pw_finish_mark_self_vector[genvar_i]),
                 .pw_finish_mark_item  (pw_finish_mark_item                 ),
 
-                .inv_en               (inv_en                              ),
-                .inv_all              (inv_all                             ),
-                .inv_sel              (inv_sel                             ),
-                .inv_sel_pa           (inv_sel_pa                          ),
+                .flush_en             (flush_en                            ),
+                .flush_all            (flush_all                           ),
+                .flush_sel            (flush_sel                           ),
+                .flush_sel_pa         (flush_sel_pa                        ),
 
                 .item                 (items[genvar_i]                     )
             );

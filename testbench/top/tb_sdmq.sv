@@ -9,7 +9,7 @@
 // 场景 2: 单笔申请 -> 发起 Page Walk -> 合法 PTE 返回 -> 弹出
 // 场景 3: 同段两笔申请 -> 一次 Page Walk 的 PTE 同时命中两条 -> 依次弹出
 // 场景 4: 非法的 Page Walk 结果 -> 不置 hit, 弹出时带回错误位
-// 场景 5: 置无效 (inv_all) -> 条目 flushed -> 照常弹出
+// 场景 5: 置无效 (flush_all) -> 条目 flushed -> 照常弹出
 // 场景 6: almost_full 门限 (14 / 15 个已用条目) 与弹出后恢复
 // 场景 7: 16 条同段占满, 2 个 PW 先后发起但后发起的先返回, pop_ready 恒 1 时按年龄弹出
 // 场景 8: 装填握手: SDTLB 忙时等待, 握手成功后装填内容正确
@@ -61,10 +61,10 @@ module tb_sdmq;
     logic                       pw_finish_ready;
     SDPWU_FINISH_t              pw_finish_item;
 
-    logic                       inv_en;
-    logic                       inv_all;
-    logic                       inv_sel;
-    logic [PA_BASE_WIDTH-1:0]   inv_sel_pa;
+    logic                       flush_en;
+    logic                       flush_all;
+    logic                       flush_sel;
+    logic [PA_BASE_WIDTH-1:0]   flush_sel_pa;
 
     int unsigned checks = 0;
     int unsigned errors = 0;
@@ -110,10 +110,10 @@ module tb_sdmq;
         .pw_finish_ready  (pw_finish_ready  ),
         .pw_finish_item   (pw_finish_item   ),
 
-        .inv_en           (inv_en           ),
-        .inv_all          (inv_all          ),
-        .inv_sel          (inv_sel          ),
-        .inv_sel_pa       (inv_sel_pa       )
+        .flush_en         (flush_en         ),
+        .flush_all        (flush_all        ),
+        .flush_sel        (flush_sel        ),
+        .flush_sel_pa     (flush_sel_pa     )
     );
 
     // 监视 SDTLB 装填握手: 记握手次数和最近一次的装填内容
@@ -287,25 +287,25 @@ module tb_sdmq;
     endtask
 
     // 按段置无效 (拉高一拍), pa_base 是 PA[47:30]
-    task automatic do_inv_sel(input logic [PA_BASE_WIDTH-1:0] pa_base);
+    task automatic do_flush_sel(input logic [PA_BASE_WIDTH-1:0] pa_base);
         wait_cycle();
-        inv_en     <= 1'b1;
-        inv_sel    <= 1'b1;
-        inv_sel_pa <= pa_base;
+        flush_en     <= 1'b1;
+        flush_sel    <= 1'b1;
+        flush_sel_pa <= pa_base;
         wait_cycle();                   // 这一沿置 flushed
-        inv_en     <= 1'b0;
-        inv_sel    <= 1'b0;
-        inv_sel_pa <= '0;
+        flush_en     <= 1'b0;
+        flush_sel    <= 1'b0;
+        flush_sel_pa <= '0;
     endtask
 
     // 置无效全部条目 (拉高一拍)
-    task automatic do_inv_all();
+    task automatic do_flush_all();
         wait_cycle();
-        inv_en  <= 1'b1;
-        inv_all <= 1'b1;
+        flush_en  <= 1'b1;
+        flush_all <= 1'b1;
         wait_cycle();                   // 这一沿置 flushed
-        inv_en  <= 1'b0;
-        inv_all <= 1'b0;
+        flush_en  <= 1'b0;
+        flush_all <= 1'b0;
     endtask
 
     SDMQ_ITEM_t     got;
@@ -320,20 +320,20 @@ module tb_sdmq;
     int unsigned    n_hit;
 
     initial begin
-        cam0_miss_en      = 1'b0;
-        cam0_miss_item    = '0;
-        cam1_miss_en      = 1'b0;
-        cam1_miss_item    = '0;
-        sdmq_pop_ready    = 1'b0;
+        cam0_miss_en     = 1'b0;
+        cam0_miss_item   = '0;
+        cam1_miss_en     = 1'b0;
+        cam1_miss_item   = '0;
+        sdmq_pop_ready   = 1'b0;
         pw_start_valid   = 1'b0;
         pw_finish_valid  = 1'b0;
         pw_finish_item   = '0;
         fill_sdtlb_ready = 1'b1;        // 默认 SDTLB 总能接收装填
         n_fill           = 0;
-        inv_en            = 1'b0;
-        inv_all           = 1'b0;
-        inv_sel           = 1'b0;
-        inv_sel_pa        = '0;
+        flush_en         = 1'b0;
+        flush_all        = 1'b0;
+        flush_sel        = 1'b0;
+        flush_sel_pa     = '0;
 
         wait (rst_n === 1'b1);
         repeat (5) wait_cycle();
@@ -354,7 +354,7 @@ module tb_sdmq;
         chk("场景1: 未完成 Page Walk 不能弹出",   sdmq_pop_valid === 1'b0);
 
         // 置无效后按年龄依次弹出 (先写入的更老)
-        do_inv_all();
+        do_flush_all();
         wait_cycle();                   // pop_ctrl 寄存一拍
         chk("场景1: flushed 后可弹出",            sdmq_pop_valid === 1'b1);
 
@@ -442,13 +442,13 @@ module tb_sdmq;
         next_scenario(5);
 
         // ====================================================================
-        // 场景 5: 按段置无效 (inv_sel) 只刷命中的段, inv_all 刷全部
+        // 场景 5: 按段置无效 (flush_sel) 只刷命中的段, flush_all 刷全部
         // ====================================================================
         do_miss_both(PA_A, ID_A, PA_C, ID_C);
         idx_a = find_item(ID_A);
         idx   = find_item(ID_C);
 
-        do_inv_sel(PA_A[PA_WIDTH-1:PA_BASE_LSB]);
+        do_flush_sel(PA_A[PA_WIDTH-1:PA_BASE_LSB]);
         chk("场景5: 命中段的条目被标记 flushed",  dut.items[idx_a].flushed === 1'b1);
         chk("场景5: 不同段的条目不受影响",        dut.items[idx].flushed === 1'b0);
         wait_cycle();                   // pop_ctrl 寄存一拍
@@ -458,9 +458,9 @@ module tb_sdmq;
         chk("场景5: 弹出的是被刷的条目",          got.req_id === ID_A);
         chk("场景5: 弹出的条目带 flushed",        got.flushed === 1'b1);
 
-        do_inv_all();
+        do_flush_all();
         do_pop(got);
-        chk("场景5: inv_all 后另一条也可弹出",    got.req_id === ID_C);
+        chk("场景5: flush_all 后另一条也可弹出",    got.req_id === ID_C);
 
         next_scenario(6);
 
@@ -476,7 +476,7 @@ module tb_sdmq;
         do_miss0(PA_A, 8'h4e);
         chk("场景6: 15 个已用时 almost_full = 1", almost_full === 1'b1);
 
-        do_inv_all();
+        do_flush_all();
         do_pop(got);
         chk("场景6: 弹出 1 个后 almost_full = 0", almost_full === 1'b0);
 
@@ -649,7 +649,7 @@ module tb_sdmq;
         wait_cycle();                       // ctrl 进 FILL, 装填 valid 已拉高
         chk("场景9: 装填等待时 fill_sdtlb_valid = 1", fill_sdtlb_valid === 1'b1);
 
-        do_inv_sel(PA_A[PA_WIDTH-1:PA_BASE_LSB]);   // 等待期间刷新这个段
+        do_flush_sel(PA_A[PA_WIDTH-1:PA_BASE_LSB]);   // 等待期间刷新这个段
         chk("场景9: flush 后撤销装填",                fill_sdtlb_valid === 1'b0);
         chk("场景9: 条目被标记 flushed",              dut.items[idx].flushed === 1'b1);
 

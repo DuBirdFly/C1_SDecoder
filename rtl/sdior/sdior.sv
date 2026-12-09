@@ -7,14 +7,14 @@
 //   以后交付标准形态时在外面包一层 APB wrapper 即可, 寄存器语义不变.
 //   本模块实现 SDecoder 需要的 3 个寄存器, 地址是寄存器序号 (见 sdecoder_pkg 的 ADDR_*),
 //   寄存器字宽 64 (见 sdecoder_pkg 的 SDIOR_DATA_WIDTH):
-//     0: SDecoder_IA   volatile: 写该地址 (与写入值无关) 当拍发出 1 拍 inv_all (置无效全部条目), 读回 0
-//     1: SDecoder_IS   写即触发 + 存储: 写该地址当拍发出 1 拍 inv_sel (置无效指定条目),
+//     0: SDecoder_IA   volatile: 写该地址 (与写入值无关) 当拍发出 1 拍 flush_all (置无效全部条目), 读回 0
+//     1: SDecoder_IS   写即触发 + 存储: 写该地址当拍发出 1 拍 flush_sel (置无效指定条目),
 //                      字段 INV_SEL_PA[47:30] 在寄存器字的 [17:0], 存下来并可读回原值
 //     2: SDecoder_PTBR RW : Page Table Base Register, 字段 SDT_L1_BASE[47:4] 在寄存器字的 [47:4],
 //                      即一级表基地址 PA[47:0] (低 4 位恒 0, 16B 对界), 复位值 0
 //   时序: 写是同步的 (ior_en & ior_write 的那一拍在 clk 上升沿生效);
 //         读是组合的, ior_en & !ior_write 的那一拍由 ior_raddr 给出 ior_rdata.
-//   IA / IS 不留存值: 写的那一拍直接产生 inv_* 脉冲, 所以天然只有 1 拍, 读回 0.
+//   IA / IS 不留存值: 写的那一拍直接产生 flush_* 脉冲, 所以天然只有 1 拍, 读回 0.
 //   注: SDecoder_ES (异常统计) 暂不实现, 后续补的时候按设计方案 "异常统计接口" 加 W1C 寄存器.
 module sdior
 import sdecoder_pkg::*;
@@ -34,11 +34,11 @@ import sdecoder_pkg::*;
     // SDecoder_PTBR: 一级表基地址, 给 sdptw
     output logic [PA_WIDTH-1:0]             sdecoder_ptbr,
 
-    // 置无效 (刷新): 给 sdtlb / sdmq, inv_en 是总使能, inv_all / inv_sel 各只有 1 拍
-    output logic                            inv_en,
-    output logic                            inv_all,
-    output logic                            inv_sel,
-    output logic [PA_BASE_WIDTH-1:0]        inv_sel_pa
+    // 置无效 (刷新): 给 sdtlb / sdmq, flush_en 是总使能, flush_all / flush_sel 各只有 1 拍
+    output logic                            flush_en,
+    output logic                            flush_all,
+    output logic                            flush_sel,
+    output logic [PA_BASE_WIDTH-1:0]        flush_sel_pa
 );
 
     wire wr_ia   = ior_en && ior_write && (ior_waddr == ADDR_SDECODER_IA);
@@ -46,24 +46,24 @@ import sdecoder_pkg::*;
     wire wr_ptbr = ior_en && ior_write && (ior_waddr == ADDR_SDECODER_PTBR);
 
     // SDecoder_IA 是 volatile 寄存器: 写即触发, 不留存值
-    assign inv_en  = wr_ia | wr_is;
-    assign inv_all = wr_ia;
+    assign flush_en  = wr_ia | wr_is;
+    assign flush_all = wr_ia;
 
     // SDecoder_IS: 写即触发置无效, 同时把 INV_SEL_PA[47:30] 存下来 (可读回)
-    logic [PA_BASE_WIDTH-1:0] inv_sel_pa_q;
+    logic [PA_BASE_WIDTH-1:0] flush_sel_pa_q;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            inv_sel_pa_q <= '0;
+            flush_sel_pa_q <= '0;
         end
         else if (wr_is) begin
-            inv_sel_pa_q <= ior_wdata[SDIOR_IS_PA_LSB +: PA_BASE_WIDTH];
+            flush_sel_pa_q <= ior_wdata[SDIOR_IS_PA_LSB +: PA_BASE_WIDTH];
         end
     end
 
     // 脉冲当拍把本次写入的 PA[47:30] 送给 sdtlb (寄存器在下一拍才更新)
-    assign inv_sel    = wr_is;
-    assign inv_sel_pa = ior_wdata[PA_BASE_WIDTH-1:0];
+    assign flush_sel    = wr_is;
+    assign flush_sel_pa = ior_wdata[PA_BASE_WIDTH-1:0];
 
     // SDecoder_PTBR (RW): 字段 SDT_L1_BASE[47:4] 在寄存器字的 [47:4], 低 4 位恒 0
     always_ff @(posedge clk or negedge rst_n) begin
@@ -83,7 +83,7 @@ import sdecoder_pkg::*;
             ADDR_SDECODER_PTBR:
                 ior_rdata = {{(SDIOR_DATA_WIDTH-PA_WIDTH){1'b0}}, sdecoder_ptbr};
             ADDR_SDECODER_IS:
-                ior_rdata = {{(SDIOR_DATA_WIDTH-PA_BASE_WIDTH){1'b0}}, inv_sel_pa_q};
+                ior_rdata = {{(SDIOR_DATA_WIDTH-PA_BASE_WIDTH){1'b0}}, flush_sel_pa_q};
             default:
                 ior_rdata = '0;
         endcase

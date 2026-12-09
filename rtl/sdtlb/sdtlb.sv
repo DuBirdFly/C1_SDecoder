@@ -42,10 +42,10 @@ import sdecoder_pkg::*;
 
     // =====================================================================
     // 置无效 (刷新) 接口
-    input  logic                                inv_en,
-    input  logic                                inv_all,
-    input  logic                                inv_sel,
-    input  logic [PA_BASE_WIDTH-1:0]            inv_sel_pa
+    input  logic                                flush_en,
+    input  logic                                flush_all,
+    input  logic                                flush_sel,
+    input  logic [PA_BASE_WIDTH-1:0]            flush_sel_pa
 );
 
     // =====================================================================
@@ -56,9 +56,9 @@ import sdecoder_pkg::*;
     localparam FILL_BUSY_CNT_MAX = 3;
     localparam FILL_BUSY_CNT_WIDTH = $clog2(FILL_BUSY_CNT_MAX + 1);
 
-    // inv_busy 时, 可以继续 inv, 可以 cam 查表, 但不能继续 fill (且放弃在途 fill)
-    localparam INV_BUSY_CNT_MAX = 1;
-    localparam INV_BUSY_CNT_WIDTH = $clog2(INV_BUSY_CNT_MAX + 1);
+    // flush_busy 时, 可以继续 flush, 可以 cam 查表, 但不能继续 fill (且放弃在途 fill)
+    localparam FLUSH_BUSY_CNT_MAX = 1;
+    localparam FLUSH_BUSY_CNT_WIDTH = $clog2(FLUSH_BUSY_CNT_MAX + 1);
 
     // =====================================================================
     // TLB 状态
@@ -144,13 +144,13 @@ import sdecoder_pkg::*;
     // 置无效 (刷新) 相关
     // =====================================================================
 
-    logic [INV_BUSY_CNT_WIDTH-1:0]  inv_busy_cnt;
-    logic                           inv_busy;
+    logic [FLUSH_BUSY_CNT_WIDTH-1:0]  flush_busy_cnt;
+    logic                           flush_busy;
 
-    logic                           inv_en_st1;
-    logic                           inv_all_st1;
-    logic                           inv_sel_st1;
-    logic [PA_BASE_WIDTH-1:0]       inv_sel_pa_st1;
+    logic                           flush_en_st1;
+    logic                           flush_all_st1;
+    logic                           flush_sel_st1;
+    logic [PA_BASE_WIDTH-1:0]       flush_sel_pa_st1;
 
     // =====================================================================
     // 查表相关
@@ -261,11 +261,11 @@ import sdecoder_pkg::*;
     // 装填相关
     // =====================================================================
 
-    assign fill_en      = fill_valid & fill_ready;
-    assign fill_busy    = fill_en | (fill_busy_cnt != '0);
-    assign fill_ready   = ~inv_busy;
+    assign fill_en    = fill_valid & fill_ready;
+    assign fill_busy  = fill_en | (fill_busy_cnt != '0);
+    assign fill_ready = ~flush_busy;
 
-    assign fill_en_vector_st1 = inv_busy ? '0 : fill_en_vector_st0_r1;
+    assign fill_en_vector_st1 = flush_busy ? '0 : fill_en_vector_st0_r1;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -302,42 +302,42 @@ import sdecoder_pkg::*;
     // 置无效 (刷新) 相关
     // =====================================================================
 
-    assign inv_busy  = inv_en | (inv_busy_cnt != '0);
+    assign flush_busy = flush_en | (flush_busy_cnt != '0);
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            inv_en_st1      <= 1'b0;
+            flush_en_st1 <= 1'b0;
         end
         else begin
-            inv_en_st1      <= inv_en;
+            flush_en_st1 <= flush_en;
         end
     end
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            inv_all_st1    <= 1'b0;
-            inv_sel_st1    <= 1'b0;
-            inv_sel_pa_st1 <= '0;
+            flush_all_st1    <= 1'b0;
+            flush_sel_st1    <= 1'b0;
+            flush_sel_pa_st1 <= '0;
         end
         else begin
-            inv_all_st1    <= inv_all;
-            inv_sel_st1    <= inv_sel;
-            inv_sel_pa_st1 <= inv_sel_pa;
+            flush_all_st1    <= flush_all;
+            flush_sel_st1    <= flush_sel;
+            flush_sel_pa_st1 <= flush_sel_pa;
         end
     end
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            inv_busy_cnt <= '0;
+            flush_busy_cnt <= '0;
         end
-        else if (inv_en) begin
-            inv_busy_cnt <= 1'b1;
+        else if (flush_en) begin
+            flush_busy_cnt <= 1'b1;
         end
-        else if (inv_busy_cnt == INV_BUSY_CNT_MAX) begin
-            inv_busy_cnt <= '0;
+        else if (flush_busy_cnt == FLUSH_BUSY_CNT_MAX) begin
+            flush_busy_cnt <= '0;
         end
-        else if (inv_busy_cnt != '0) begin
-            inv_busy_cnt <= inv_busy_cnt + 1'b1;
+        else if (flush_busy_cnt != '0) begin
+            flush_busy_cnt <= flush_busy_cnt + 1'b1;
         end
     end
 
@@ -371,10 +371,10 @@ import sdecoder_pkg::*;
         .fill_pa_base       (fill_item_st1.tag_item.pa_base     ),
         .fill_pa_up         (fill_item_st1.tag_item.pa_up       ),
 
-        .inv_en             (inv_en_st1         ),
-        .inv_all            (inv_all_st1        ),
-        .inv_sel            (inv_sel_st1        ),
-        .inv_sel_pa         (inv_sel_pa_st1     ),
+        .flush_en           (flush_en_st1       ),
+        .flush_all          (flush_all_st1      ),
+        .flush_sel          (flush_sel_st1      ),
+        .flush_sel_pa       (flush_sel_pa_st1   ),
 
         .tag_item           (tag_item           ),
         .tag_valid_vector   (tag_valid_vector   )
@@ -457,10 +457,10 @@ import sdecoder_pkg::*;
     // 口径: 看被接受的那笔装填 (fill_en) 的原始 item; Tag 里的 fill_pa_*_r 比 fill_en 晚一拍,
     //       fill_en 当拍它还是上一笔的值, 不能拿它来查"这笔请求是否合法"
     `assert_clk(a_fill_pa_range_valid, (fill_en |-> (fill_item.tag_item.pa_up >= fill_item.tag_item.pa_base[PA_UP_WIDTH-1:0])))
-    `assert_clk(a_inv_sel_pa47_zero,  ((inv_en && inv_sel) |-> !inv_sel_pa[PA_BASE_WIDTH-1]))
+    `assert_clk(a_flush_sel_pa47_zero,  ((flush_en && flush_sel) |-> !flush_sel_pa[PA_BASE_WIDTH-1]))
 
-    // 同一次软件刷新只允许一种方式: inv_en 当拍 inv_all 与 inv_sel 不能同时为 1
-    `assert_clk(a_inv_exclusive, (inv_en |-> !(inv_all && inv_sel)))
+    // 同一次软件刷新只允许一种方式: flush_en 当拍 flush_all 与 flush_sel 不能同时为 1
+    `assert_clk(a_flush_exclusive, (flush_en |-> !(flush_all && flush_sel)))
 `endif
 
 endmodule

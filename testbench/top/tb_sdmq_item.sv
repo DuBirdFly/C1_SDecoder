@@ -45,10 +45,10 @@ module tb_sdmq_item;
     logic                       pw_finish_mark_self;
     SDPWU_FINISH_t              pw_finish_mark_item;
 
-    logic                       inv_en;
-    logic                       inv_all;
-    logic                       inv_sel;
-    logic [PA_BASE_WIDTH-1:0]   inv_sel_pa;
+    logic                       flush_en;
+    logic                       flush_all;
+    logic                       flush_sel;
+    logic [PA_BASE_WIDTH-1:0]   flush_sel_pa;
 
     SDMQ_ITEM_t                 item;
 
@@ -79,10 +79,10 @@ module tb_sdmq_item;
         .pw_finish_mark_self  (pw_finish_mark_self  ),
         .pw_finish_mark_item  (pw_finish_mark_item  ),
 
-        .inv_en          (inv_en          ),
-        .inv_all         (inv_all         ),
-        .inv_sel         (inv_sel         ),
-        .inv_sel_pa      (inv_sel_pa      ),
+        .flush_en        (flush_en        ),
+        .flush_all       (flush_all       ),
+        .flush_sel       (flush_sel       ),
+        .flush_sel_pa    (flush_sel_pa    ),
 
         .item            (item            )
     );
@@ -195,17 +195,17 @@ module tb_sdmq_item;
     endtask
 
     initial begin
-        apply_en       = 1'b0;
-        apply_item     = '0;
-        pop_ready      = 1'b0;
-        pw_start_valid = 1'b0;
+        apply_en            = 1'b0;
+        apply_item          = '0;
+        pop_ready           = 1'b0;
+        pw_start_valid      = 1'b0;
         pw_finish_mark_en   = 1'b0;
         pw_finish_mark_self = 1'b0;
         pw_finish_mark_item = '0;
-        inv_en         = 1'b0;
-        inv_all        = 1'b0;
-        inv_sel        = 1'b0;
-        inv_sel_pa     = '0;
+        flush_en            = 1'b0;
+        flush_all           = 1'b0;
+        flush_sel           = 1'b0;
+        flush_sel_pa        = '0;
 
         wait (rst_n === 1'b1);
         repeat (5) wait_cycle();

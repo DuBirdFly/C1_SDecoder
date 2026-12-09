@@ -28,10 +28,10 @@ import sdecoder_pkg::*;
 
     // sdior 输出
     logic [PA_WIDTH-1:0]            sdecoder_ptbr;
-    logic                           inv_en;
-    logic                           inv_all;
-    logic                           inv_sel;
-    logic [PA_BASE_WIDTH-1:0]       inv_sel_pa;
+    logic                           flush_en;
+    logic                           flush_all;
+    logic                           flush_sel;
+    logic [PA_BASE_WIDTH-1:0]       flush_sel_pa;
 
     // 驱动用
     clocking drv @(posedge clk);
@@ -59,10 +59,10 @@ import sdecoder_pkg::*;
         input  ior_rdata;
         input  rst_n;
         input  sdecoder_ptbr;
-        input  inv_en;
-        input  inv_all;
-        input  inv_sel;
-        input  inv_sel_pa;
+        input  flush_en;
+        input  flush_all;
+        input  flush_sel;
+        input  flush_sel_pa;
     endclocking
 
 endinterface

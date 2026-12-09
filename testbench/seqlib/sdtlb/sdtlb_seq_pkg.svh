@@ -10,7 +10,7 @@ package sdtlb_seq_pkg;
     `include "seq/SdtlbBaseSeq.sv"
     `include "seq/SdtlbSmokeSeq.sv"
     `include "seq/SdtlbSegSeq.sv"
-    `include "seq/SdtlbInvSeq.sv"
+    `include "seq/SdtlbFlushSeq.sv"
     `include "seq/SdtlbDualSeq.sv"
     `include "seq/SdtlbRotateSeq.sv"
     `include "seq/SdtlbFreeSeq.sv"

@@ -41,13 +41,13 @@ class SdiorMon extends uvm_monitor;
                     tr.rdata = vif.mon.ior_rdata;
                     ap.write(tr);
                 end
-                if ((vif.mon.inv_all === 1'b1) || (vif.mon.inv_sel === 1'b1)) begin
-                    tr = SdiorItem::type_id::create("tr");
-                    tr.kind    = SDIOR_INV;
-                    tr.inv_en  = (vif.mon.inv_en  === 1'b1);
-                    tr.inv_all = (vif.mon.inv_all === 1'b1);
-                    tr.inv_sel  = (vif.mon.inv_sel  === 1'b1);
-                    tr.inv_sel_pa  = vif.mon.inv_sel_pa;
+                if ((vif.mon.flush_all === 1'b1) || (vif.mon.flush_sel === 1'b1)) begin
+                    tr              = SdiorItem::type_id::create("tr");
+                    tr.kind         = SDIOR_FLUSH;
+                    tr.flush_en     = (vif.mon.flush_en  === 1'b1);
+                    tr.flush_all    = (vif.mon.flush_all === 1'b1);
+                    tr.flush_sel    = (vif.mon.flush_sel  === 1'b1);
+                    tr.flush_sel_pa = vif.mon.flush_sel_pa;
                     ap.write(tr);
                 end
             end

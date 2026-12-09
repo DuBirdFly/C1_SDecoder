@@ -56,7 +56,7 @@ class SdiorSmokeSeq extends uvm_sequence#(SdiorItem);
         // IA: 写任意值即触发
         wr(IA, 64'h0);
 
-        // IS: 写 INV_SEL_PA = 18'h10, 触发 inv_sel 且存储下来
+        // IS: 写 INV_SEL_PA = 18'h10, 触发 flush_sel 且存储下来
         wr(IS, 18'h10);
 
         // IS 读回 INV_SEL_PA 原值; IA 读回 0 (volatile)
