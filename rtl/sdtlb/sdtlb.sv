@@ -53,7 +53,7 @@ import sdecoder_pkg::*;
     // =====================================================================
 
     // fill_busy 时, 可以继续 fill, 但不能进行 cam 查表
-    localparam FILL_BUSY_CNT_MAX = 3;
+    localparam FILL_BUSY_CNT_MAX = 2;
     localparam FILL_BUSY_CNT_WIDTH = $clog2(FILL_BUSY_CNT_MAX + 1);
 
     // flush_busy 时, 可以继续 flush, 可以 cam 查表, 但不能继续 fill (且放弃在途 fill)

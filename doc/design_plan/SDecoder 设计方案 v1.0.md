@@ -41,7 +41,7 @@ flowchart LR
 4. 未命中通路乱序处理
 5. 未命中通路支持预取 (暂未实现)
 
-## 术语
+# 术语
 
 表: 术语表
 
@@ -77,34 +77,9 @@ flowchart LR
 | HandleKey | Handle Key |
 | W1C | Write 1 to Clear |
 
-## 参数
+# 微结构设计
 
-表: 参数表
-
-| 参数 | 默认值 |
-| --- | --- |
-| `PA_WIDTH` | 48 |
-| `PA_MEM_WIDTH` | 47 |
-| `SLA_WIDTH` | 53 |
-| `GUID_WIDTH` | 11 |
-| `HANDLE_ID_WIDTH` | 11 |
-| `HANDLE_KEY_WIDTH` | 10 |
-| `REQ_ID_WIDTH` | 8 |
-| `SDTLB_ENTRIES` | 128 |
-| `SDMQ_DEPTH` | 16 |
-| `SDIOR_DATA_WIDTH` | 64 |
-| `SDIOR_ADDR_WIDTH` | 4 |
-| `SDPWU_NUM` | 4 |
-| `PW_ID_WIDTH` | `$clog2(SDPWU_NUM)` |
-| `PW_RDATA_WIDTH` | 128 |
-| `PW_RDATA_ERR_WIDTH` | 3 |
-| `SDMQ_RSP_ERR_WIDTH` | 4 |
-
-注: PA_MEM_WIDTH = PA_WIDTH - 1 = 47, 表示 Mem 空间实际使用的 PA 位数 (PA[47] 恒为 0)
-
-# SDecoder 微结构
-
-## 内部结构
+## 总体结构简介
 
 2 路独立的输入请求进入同一个 SDTLB 做 CAM 查表, 并根据 SDTLB 的命中结果决定接下来走 "命中通路" 或是 "未命中通路"
 
@@ -122,7 +97,7 @@ flowchart LR
     SDMQ <--> SDPWU
     SDPWU@{ shape: dbl-circ, label: "SDPWU_TOP<br/>(含 SDPWU_CTRL 与 N 个 SDPWU)" }
     SDPWU <-->|"读表项"| TW(["Page Walk 访存接口"])
-    SDMQ -->|"回填"| TLB
+    SDMQ -->|"装填"| TLB
     SDMQ -->|"PA, id, 附带信息"| CALC2["SLMD_CALC_SDMQ"]
     CALC0 -->|"SLMD"| RSP0(["cam0 响应接口"])
     CALC1 -->|"SLMD"| RSP1(["cam1 响应接口"])
@@ -133,6 +108,8 @@ flowchart LR
 ```
 
 图: SDecoder 内部结构图
+
+## 模块划分
 
 各模块的职责如下:
 
@@ -148,7 +125,7 @@ flowchart LR
 
 注: SDecoder 内部结构图上只画了 SDIOR 的配置接口, SDIOR 输出的刷新命令同时作用于 SDTLB 与 SDMQ, SDIOR 统计的异常信息从 SDecoder 顶层输出, 详细内容见后续章节
 
-## 接口分组
+## 对外接口信号分组
 
 表: 接口分组表
 
@@ -158,7 +135,7 @@ flowchart LR
 | `cam0_rsp_*` | Slave | 输出 | cam0 命中时返回 SLMD |
 | `cam1_req_*` | Slave | 输入 | 上游 master 发起的请求 |
 | `cam1_rsp_*` | Slave | 输出 | cam1 命中时返回 SLMD |
-| `sdmq_rsp_*` | Slave | 输出 | 未命中队列的响应, 条目从 SDMQ 弹出后返回的 SLMD 或可能的异常信息 |
+| `sdmq_rsp_*` | Slave | 输出 | 未命中队列的响应, 条目从 SDMQ 弹出后返回的 SLMD,  或 Page Walk 异常信息 |
 | `pw_mem_raddr*` | Master | 输出 | Page Walk 访存请求, 读地址通道, N 个 SDPWU 共用 |
 | `pw_mem_rdata*` | Master | 输入 | Page Walk 访存响应, 读数据通道, N 个 SDPWU 共用 |
 | `ior_*` | Slave | 输入 / 输出 | 配置内部的寄存器 |
@@ -173,7 +150,9 @@ flowchart LR
 
 注: 要求 valid 不得组合依赖 ready, 尽量满足 valid 拉高后不进行撤销, 尽量满足 valid 拉高到握手完成前荷载都保持不变
 
-## 命中通路
+## SDTLB 命中通路
+
+SDTLB 命中通路的基本处理流程如下
 
 1. 接收: cam0 和 cam1 两组接口独立握手, 两路可以同拍并行接收请求
 2. 命中: 两路 cam 请求对 SDTLB 进行条目查询, 先查 TAG 字段, 再查询 DATA 字段, 最后将查表结果输出
@@ -190,7 +169,9 @@ CAM 命中到响应输出的通路设置了浅 FIFO, 用于缓存在途的 SDTLB
 3. SDTLB 正在进行装填 (Latch 不允许同时读写)
 4. 正在执行刷新操作
 
-## 未命中通路
+## SDTLB 未命中通路
+
+SDTLB 未命中通路的基本处理流程如下
 
 1. 接收: cam0 和 cam1 两组接口独立握手, 两路可以同拍并行接收请求
 2. 未命中: 两路 cam 请求对 SDTLB 进行条目查询, 在查完 TAG 字段后即可输出 "未命中请求", cam0 和 cam1 的未命中都向同一个 SDMQ 申请条目, 支持同拍申请 2 个请求
@@ -278,28 +259,28 @@ SDecoder 只处理 Mem 空间, 因此断言 PA[47] 恒为 0, 实际有用的是 
 注: 优先查段式映射, 不命中再去查二级表
 注: 因为段式映射命中时不再访问二级表, 因此 SLMD 的 GUID / HandleID / HandleKey 直接取一级表条目自身的字段
 
-- 一级表条目地址
-  - 按条目大小对界 (16B), 因此断言 IOR.SDecoder_PTBR.sdt_l1_base[3:0] 为 4'h0, 硬件取 {IOR.SDecoder_PTBR.sdt_l1_base[47:4], 4'h0}, 低 4 位忽略
-  - 一级表条目地址 = {IOR.SDecoder_PTBR.sdt_l1_base[47:4], 4'h0} + PA[46:35] * 16
+#### 一级表条目地址
 
-<br>
+- 按条目大小对界 (16B), 因此断言 IOR.SDecoder_PTBR.sdt_l1_base[3:0] 为 4'h0, 硬件取 {IOR.SDecoder_PTBR.sdt_l1_base[47:4], 4'h0}, 低 4 位忽略
+- 一级表条目地址 = {IOR.SDecoder_PTBR.sdt_l1_base[47:4], 4'h0} + PA[46:35] * 16
 
-- 一级表命中条件
-  - 一级表条目 Valid 位为 1
-  - 一级表条目 Type 位为 1
-  - SEG_BASE[34:30] <= PA[34:30] <= SEG_BASE[34:30] + SEG_LEN[34:30]
+#### 一级表命中条件
 
-<br>
+- 一级表条目 Valid 位为 1
+- 一级表条目 Type 位为 1
+- SEG_BASE[34:30] <= PA[34:30] <= SEG_BASE[34:30] + SEG_LEN[34:30]
 
-- 一级表命中计算 SLA
-  - SLA[52:30] = S_PFN[52:30] + (PA[34:30] - SEG_BASE[34:30])
-  - SLA[29:0] = PA[29:0]
+#### 一级表命中计算 SLA
 
-<br>
+- SLA[52:30] = S_PFN[52:30] + (PA[34:30] - SEG_BASE[34:30])
+- SLA[29:0] = PA[29:0]
 
-- 软件约束, 不能写非法的一级表条目
-  - SEG_BASE + SEG_LEN > 31
-  - S_PFN[52:30] + (PA[34:30] - SEG_BASE[34:30]) 溢出
+#### 软件约束
+
+不能写非法的一级表条目
+
+- SEG_BASE + SEG_LEN > 31
+- S_PFN[52:30] + (PA[34:30] - SEG_BASE[34:30]) 溢出
 
 ### 二级表条目
 
@@ -316,22 +297,24 @@ SDecoder 只处理 Mem 空间, 因此断言 PA[47] 恒为 0, 实际有用的是 
 
 注: 二级表条目宽度 8B (64 bit)
 
-- 二级表条目地址
-  - 按条目大小对界 (8B), 因此断言 PTE.SDT_L2_BASE[2:0] 为 3'h0, 硬件取 {PTE.SDT_L2_BASE[47:3], 3'h0}, 低 3 位忽略
-  - L2 条目地址 = {PTE.SDT_L2_BASE[47:3], 3'h0} + PA[34:30] * 8
+#### 二级表条目地址
 
-<br>
+- 按条目大小对界 (8B), 因此断言 PTE.SDT_L2_BASE[2:0] 为 3'h0, 硬件取 {PTE.SDT_L2_BASE[47:3], 3'h0}, 低 3 位忽略
+- L2 条目地址 = {PTE.SDT_L2_BASE[47:3], 3'h0} + PA[34:30] * 8
 
-- 二级表命中条件 (三条须同时满足)
-  - 一级表条目 Valid = 1 (否则认为是缺页异常, 可能是因为软件忘记布表)
-  - 一级表未命中段式映射 (Type = 0, 或 PA 不在 `SEG_BASE` ~ `SEG_BASE + SEG_LEN` 表示的段范围内)
-  - 二级表条目 Valid = 1 (否则认为是缺页异常, 可能是因为软件忘记布表)
+#### 二级表命中条件
 
-<br>
+- 二级表条目 Valid = 1 (否则认为是缺页异常, 可能是因为软件忘记布表)
 
-- 二级表命中计算 SLA
-  - SLA[52:30] = S_PFN[52:30]
-  - SLA[29:0] = PA[29:0]
+注: 断言查二级表的前提是:
+
+- 一级表条目 Valid = 1
+- 一级表未命中段式映射 (Type = 0，或PA不在SEG_BASE ~ SEG_BASE + SEG_LEN表示的段范围内)
+
+#### 二级表命中计算 SLA
+
+- SLA[52:30] = S_PFN[52:30]
+- SLA[29:0] = PA[29:0]
 
 ### SDPWU_CTRL
 
@@ -395,28 +378,21 @@ flowchart LR
 ```mermaid
 flowchart LR
     subgraph SUB["SDPWU"]
-        IDLE["IDLE"] --> WALK["Page Walk"] --> FINISH["FINISH"]
+        direction LR
+        IDLE["IDLE"] --> WALK(("Page Walk"))
+        WALK --> FINISH["FINISH"]
         FINISH --> IDLE
     end
-    subgraph HS_START["start 握手"]
-        direction TB
-        S_VALID("pw_start_valid")
-        S_READY("pw_start_ready")
-    end
-    subgraph HS_FINISH["finish 握手"]
-        direction TB
-        F_VALID("pw_finish_valid")
-        F_READY("pw_finish_ready")
-    end
-    HS_START <--> IDLE
-    FINISH <--> HS_FINISH
+    pw_start_ready(["pw_start_ready"]) --> IDLE
+    IDLE --> pw_start_valid(["pw_start_valid"])
+    FINISH --> pw_finish_valid(["pw_finish_valid"])
+    pw_finish_ready(["pw_finish_ready"]) --> FINISH
     WALK <--> TW(["访存接口"])
-    classDef iface fill:#ffffff,stroke:#0288d1,color:#01579b
+    classDef iface fill:#e1f5fe,stroke:#0288d1,color:#01579b
     classDef state fill:#ede9fe,stroke:#7c3aed,color:#3b0764
-    class S_VALID,S_READY,F_VALID,F_READY,TW iface
+    class pw_start_ready,pw_start_valid,pw_finish_valid,pw_finish_ready,TW iface
     class IDLE,WALK,FINISH state
     style SUB fill:#faf5ff,stroke:#a78bfa
-    style HS_START,HS_FINISH fill:#e1f5fe,stroke:#0288d1,rx:12px
 ```
 
 图: SDPWU 的接口
@@ -466,7 +442,7 @@ flowchart TD
 | pw_oob_access | page walk out-of-bounds access, 页表地址越界 |
 | pw_pte_invalid | page walk 返回的 PTE 结果无效 |
 
-注: `pw_pte_invalid` 包含了以下情况
+`pw_pte_invalid` 包含了以下情况
 
 - PTE 未建立 (Valid = 0), 此时属于缺页异常
 - PTE 已建立 (Valid = 1), 但是字段取值非法, 比如 `SEG_BASE + SEG_LEN > 31` 的情况
@@ -500,31 +476,37 @@ flowchart TD
 flowchart LR
     SDIOR["SDIOR"]
     SDTLB["SDTLB"]
-    AGE["Age Matrix"]
-    SEL_POP["Age Selector"]
-    SEL_PW["Age Selector"]
-    CALC["SLMD_CALC_SDMQ"]
     RSP(["sdmq_rsp_valid<br/>sdmq_rsp_ready"])
+    CALC["SLMD_CALC_SDMQ"]
+    POP["sdmq_pop_ctrl"]
+    START["sdmq_pw_start_ctrl"]
+    FIN["sdmq_pw_finish_ctrl"]
     CTRL["SDPWU_CTRL"]
-    SDPWUN(("SDPWU[N]"))
+    PWUN(("SDPWU[N]"))
+    subgraph SDMQ["SDMQ"]
+        direction TB
+        AGE["items_age_matrix"]
+        ITEMS["sdmq_items"]
+    end
+    SDIOR -->|"软件刷新"| SDMQ
+    SDTLB -->|"cam0 未命中"| SDMQ
+    SDTLB -->|"cam1 未命中"| SDMQ
+    SDMQ --> POP
+    POP -->|"pop_valid & ready"| CALC
     CALC <--> RSP
-    AGE --> SEL_POP
-    SEL_POP -->|"sdmq_pop_valid"| CALC
-    CALC -->|"sdmq_pop_ready"| AGE
-    SDIOR -->|"软件刷新"| AGE
-    SDTLB -->|"cam0 未命中"| AGE
-    SDTLB -->|"cam1 未命中"| AGE
-    AGE -->|"装填 SDTLB"| SDTLB
-    AGE --> SEL_PW
-    CTRL -->|"pw_start_valid"| SEL_PW
-    SEL_PW -->|"pw_start_ready"| CTRL
-    SDPWUN -->|"pw_finish_valid"| AGE
+    SDMQ --> START
+    START -->|"pw_start_valid & ready"| CTRL
+    CTRL --> PWUN
+    PWUN -->|"pw_finish_valid & ready"| FIN
+    FIN -->|"pw_finish_mark_en"| SDMQ
+    FIN -->|"fill_sdtlb_valid & ready"| SDTLB
     classDef gray fill:#d9d9d9,stroke:#666666,color:#000000
     classDef orange fill:#fcd5b4,stroke:#c55a11,color:#000000
     classDef iface fill:#e1f5fe,stroke:#0288d1,color:#01579b
-    class SDIOR,SDTLB,CALC,CTRL gray
-    class AGE,SEL_POP,SEL_PW orange
+    class SDIOR,SDTLB,CALC,CTRL,PWUN gray
+    class POP,START,FIN,AGE,ITEMS orange
     class RSP iface
+    style SDMQ fill:#fafafa,stroke:#000000
 ```
 
 图: SDMQ 的内部结构
@@ -532,7 +514,7 @@ flowchart LR
 注: SDMQ 使用年龄矩阵进行管理
 注: 两路 CAM 未命中的请求可以同拍装填 SDMQ 条目, 年龄矩阵随之更新年龄关系
 注: 按年龄挑出最老的需要 Page Walk 的条目, 送给 SDPWU_TOP 做 Page Walk
-注: 按年龄挑出最老的可以响应输出的条目, 送给 SLMD_CALC_MQ 做 SLMD 拼装或返回异常响应
+注: 按年龄挑出最老的可以响应输出的条目, 送给 SLMD_CALC_SDMQ 做 SLMD 拼装或返回异常响应
 
 ### 条目内容
 
@@ -677,8 +659,8 @@ flowchart TD
 
 - **装填判定**: 用锁存结果里带回的发起向量 (one-hot) 选出**发起条目** (它此时必然已申请、已开始 Page Walk、且还没标记完成), 每拍现场重算 "需要装填 = 本次结果合法 & 发起条目未被其它 Page Walk 命中过 & 发起条目未被刷新"; 后两个标志都取条目当前值、不缓存结论 (装填排在标记之前, 所以读到的是标记前的旧值)
 - **撤销**: 装填请求允许在装填握手之前撤销 (判定成立之后才来刷新时, 请求必须跟着落下, 否则会把旧 PTE 写进 SDTLB); 撤销只会发生在装填未被允许的拍 (刷新会让 SDTLB 同时拒绝装填), 一次 Page Walk 最多撤一次
-- **时序**: 以装填握手当拍为 T (不需要装填时 T 为判出 "不需要装填" 的拍), T+0 可能还有最后一笔在途申请 (来自 T-1 的查表), T+1 该申请已落进条目并发出 1 拍标记使能, T+1 ~ T+3 SDTLB 处于装填窗口, 不会再有新申请 (这条是对 SDTLB 的假设, 破了只是少标一次命中)
-- **标记**: 标记使能那 1 拍, 条目层按锁存结果, 置起发起条目的 "Page Walk 已结束" 标志; 结果合法则把被覆盖的条目标记 "已命中" 并写入拼装 SLMD 需要的字段 (段/页基址、GUID、HandleID、HandleKey、S_PFN), 结果非法则只把错误位写进发起条目的 Page Walk 错误字段
+- **时序**: 以装填握手当拍为 T (不需要装填时 T 为判出 "不需要装填" 的拍), T+0 可能还有最后一笔在途申请 (来自 T-1 的查表), T+1 该申请已落进条目并发出 1 拍标记使能, T+1 ~ T+2 SDTLB 处于装填窗口, 不会再有新申请 (这条是对 SDTLB 的假设, 破了只是少标一次命中)
+- **标记完成**: 标记使能那 1 拍, 条目层按锁存结果, 置起发起条目的 "Page Walk 已结束" 标志; 结果合法则把被覆盖的条目标记 "已命中" 并写入拼装 SLMD 需要的字段 (段/页基址、GUID、HandleID、HandleKey、S_PFN), 结果非法则只把错误位写进发起条目的 Page Walk 错误字段
 
 [WARN] 一般是不允许 valid 进行撤销的, 这里后续还需要再考虑
 
@@ -711,7 +693,7 @@ flowchart LR
     TAG --> HIT["hit_vector<br/>(onehot0)"]
     HIT --> DATA["SDTLB_DATA"]
     DATA --> OUT["命中条目的 Data"]
-    FILL(["SDMQ 回填"]) --> TAG
+    FILL(["SDMQ 装填"]) --> TAG
     FILL --> DATA
     FLUSH(["软件刷新"]) --> TAG
     classDef iface fill:#e1f5fe,stroke:#0288d1,color:#01579b
@@ -760,7 +742,7 @@ flowchart LR
 2. `PA[47:35] == PA_Base[47:35]`
 3. `PA_Base[34:30] <= PA[34:30] <= PA_Up`
 
-128 个 Tag 并行比较, 得到 onehot0 的 `hit_vector`; 正常情况下最多命中一个 SDTLB 条目, 多命中时数据未定义 
+128 个 Tag 并行比较, 得到 onehot0 的 `hit_vector`; 断言正常情况下最多命中一个 SDTLB 条目, 多命中时数据未定义 (可能数据正常, 也可能数据异常)
 
 表: 查表流水
 
@@ -769,7 +751,7 @@ flowchart LR
 | T+0 | 请求拍 | 128 个 Tag 并行比较 (组合逻辑) |
 | T+1 | 查 TAG | 用打拍后的 `hit_vector` 选出 **Tag 字段** (组合逻辑) |
 | T+2 | 读 DATA | 用打拍后的 `hit_vector` 组合选出 **Data 字段** (组合逻辑) |
-| T+3 | 输出 | 最后再打一拍, 作为响应输出 (时序逻辑, reg-out 输出) |
+| T+3 | 输出 | 最后再打一拍, 作为响应输出 (时序逻辑, **reg-out** 输出) |
 
 图: 查表流水时序图 ([sdtlb_cam.json5](wavedrom_render/sdtlb/sdtlb_cam.json5))
 
@@ -782,18 +764,18 @@ SLA[29:0]  = PA[29:0]
 
 ### 装填条目
 
-SDTLB 只允许硬件回填, 软件不可写入
+SDTLB 只允许硬件装填, 软件不可写入
 
-- 如果 Page Walk 命中段式映射 (一级表条目有效且落在段内), 则回填到 SDTLB 条目的 Tag 字段为
+- 如果 Page Walk 命中段式映射 (一级表条目有效且落在段内), 则装填到 SDTLB 条目的 Tag 字段为
   - `PA_Base = {PA[47:35], SEG_BASE[34:30]}`
   - `PA_Up = SEG_BASE + SEG_LEN`
-- 如果 Page Walk 命中页式映射 (二级表条目有效), 则回填到 SDTLB 条目的 Tag 字段为
+- 如果 Page Walk 命中页式映射 (二级表条目有效), 则装填到 SDTLB 条目的 Tag 字段为
   - `PA_Base = PA[47:30]`
   - `PA_Up = PA[34:30]`
 - 装填 SDTLB 条目时, SDTLB 条目的其他字段直接取 PTE 的对应字段
   - `GUID / HandleID / HandleKey / S_PFN`
 
-注: 只有无异常的 PTE 才会回填 SDTLB
+注: 只有无异常的 PTE 才会装填 SDTLB
 
 注: 支持拍拍背靠背装填 SDTLB
 
@@ -836,9 +818,7 @@ SDTLB 只允许硬件回填, 软件不可写入
 
 ### 装填 & 查表
 
-正在装填的当拍是一定不允许查表的, 根源于 Latch 的器件特性 (端口冲突).
-
-"在途装填" 与 "查表" 冲突有多种处理方法
+正在装填的当拍是一定不允许查表的, 根源于 Latch 的器件特性 (端口冲突). "在途装填" 与 "查表" 冲突有多种处理方法
 
 1. 查表的时候 CAM 所有在途装填, 如果发现 "查表" 请求命中 "在途装填", 则取消这次查表, 当拍指令打回进行指令重试 (CPU Core 内做法)
 2. 查表的时候 CAM 所有在途装填, 如果有 N 个在途装填, 则与 SDTLB 的 CAM 结果拼成 "SDTLB_ENTRIES + N" 个 CAM 结果 (即把待装填的条目视为已装填的条目)
@@ -853,7 +833,7 @@ SDTLB 只允许硬件回填, 软件不可写入
 | T+0 | 禁止 (~~允许~~) | 避免查表命中在途装填 |
 | T+1 | 禁止 (~~允许~~) | 避免查表命中在途装填 |
 | T+2 | 禁止 | 正在装填 SDTLB TAG (Latch), 当拍查表结果不可信 |
-| T+3 | 禁止 (~~允许?~~) | 正在装填 SDTLB DATA (Latch) |
+| T+3 | 允许 | 正在装填 SDTLB DATA (Latch) |
 
 注: T+0 拍和 T+1 拍虽然也不会导致 Latch 的读写端口冲突, 但是为了避免方案 2 那样额外的设计复杂度, 也禁止查表
 
@@ -873,7 +853,7 @@ SDTLB 只允许硬件回填, 软件不可写入
 
 但是确实 "查表" 和 "刷新" 同拍有效时, 很难说清如果确实 "查表" 命中了被 "刷新" 的条目, 这个结果究竟是否算作命中, 所以为了简化冲突关系, 在执行 "刷新" 操作的期间, 禁止 "查表" 的握手生效, 即拉低 "查表" 的 `ready` 信号
 
-图: 查表和刷新的冲突图 ([sdtlb_cam_flush.json5](wavedrom_render/sdtlb/sdtlb_cam_flush.json5))
+图: 刷新和查表的冲突图 ([sdtlb_cam_flush.json5](wavedrom_render/sdtlb/sdtlb_cam_flush.json5))
 
 ### "刷新" 与 "装填"
 
@@ -906,7 +886,7 @@ SDTLB 只允许硬件回填, 软件不可写入
    1. 无论是那种类型的刷新, 刷新期间, 所有在途装填都不装填 (为了避免 "装填" 和 "刷新" 同拍读写 Latch 的冲突)
    2. 经分析, 事实上只有 `T-1` 拍的在途装填被丢弃
 
-图: 刷新和装填的冲突图 ([sdtlb_fill_flush.json5](wavedrom_render/sdtlb/sdtlb_fill_flush.json5))
+图: 刷新和装填的冲突图 ([sdtlb_fill_flush_0.json5](wavedrom_render/sdtlb/sdtlb_fill_flush_0.json5))
 
 ## 刷新 SDMQ
 
@@ -1119,20 +1099,41 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 
 <!-- 其他寄存器的描述之后写 -->
 
+# 附录 A 参数
+
+## A.1 参数表
+
+表: 参数表
+
+| 参数 | 默认值 |
+| --- | --- |
+| `PA_WIDTH` | 48 |
+| `PA_MEM_WIDTH` | 47 |
+| `SLA_WIDTH` | 53 |
+| `GUID_WIDTH` | 11 |
+| `HANDLE_ID_WIDTH` | 11 |
+| `HANDLE_KEY_WIDTH` | 10 |
+| `REQ_ID_WIDTH` | 8 |
+| `SDTLB_ENTRIES` | 128 |
+| `SDMQ_DEPTH` | 16 |
+| `SDIOR_DATA_WIDTH` | 64 |
+| `SDIOR_ADDR_WIDTH` | 4 |
+| `SDPWU_NUM` | 4 |
+| `PW_ID_WIDTH` | `$clog2(SDPWU_NUM)` |
+| `PW_RDATA_WIDTH` | 128 |
+| `PW_RDATA_ERR_WIDTH` | 3 |
+| `SDMQ_RSP_ERR_WIDTH` | 4 |
+
+注: PA_MEM_WIDTH = PA_WIDTH - 1 = 47, 表示 Mem 空间实际使用的 PA 位数 (PA[47] 恒为 0)
+
 # 未完成项
 
-1. 缺接口信号典型时序图 (待 RTL 定稿后回填): 用 wavedrom_render 生成, 不贴在 markdown 正文里, 生成 svg 转 visio-vsdx 后粘贴到 word 里
-2. 缺校验位章节: "ECC 校验" 或 "奇偶校验", 待讨论
-3. 缺预取机制: 待讨论
-4. 寄存器描述不完备, 目前只描述了关键功能寄存器, 其他的寄存器可能变动, 先不写在详细设计方案
-5. SDTLB 的装填时序需要随代码的完善而补充
-6. [WONT-DO] S_PFN[52:30] 修改为 S_PFN[52:13]
-7. [TODO] SDTLB_ENTRIES 需要重命名为 SDTLB_ITEM_NUM
-8. [FINISH] "置无效" 和 "刷新" 只使用 1 种术语, 建议使用 "刷新" 术语, 只在 "刷新" 类寄存器的描述里, 使用 "置无效" 去描述 "刷新" 的行为
-9. [TODO] IOR 基址需要再考虑一下, 现在的基址是随便填的
-10. [TODO] `REQ_ID_WIDTH` 可能改成 4 比较好, 一般不会有那么多在途请求
-11. [FINISH] 代码和参数里不再使用 "inv_*" 全使用 "flush_*"
-12. [TODO] Markdown 版本的图滞后于 Word 版的图
-13. [TODO] 补模块内接口信号
-14. [TODO] 放开 SDTLB 的 T+3 拍的查表限制
-
+1. [ ] 缺校验位章节: "ECC 校验" 或 "奇偶校验", 待讨论
+2. [ ] 缺预取机制: 待讨论
+3. [ ] IOR 描述不完备, 只有关键功能寄存器, 其他的 IOR 可能变动, 先不写
+4. [ ] SDTLB_ENTRIES 需要重命名为 SDTLB_ITEM_NUM
+5. [ ] IOR 基址需要再考虑一下, 现在的基址是随便填的
+6. [ ] `REQ_ID_WIDTH` 可能改成 4 比较好, 一般不会有那么多在途请求
+7. [ ] Markdown 版本的图滞后于 Word 版的图
+8. [ ] 补模块内接口信号
+9. [x] 放开 SDTLB 的 T+3 拍的查表限制 ("T+0 ~ T+3" 改为 "T+0 ~ T + 2")

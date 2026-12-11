@@ -1,0 +1,58 @@
+{
+    "head": {
+        "text": "sdtlb_fill_flush (fill 与 flush 数据冲突, flush 命中了 fill)",
+        "tock": 0,
+        "every": 1
+    },
+    "signal": [
+        {
+            "name": "clk",
+            "wave": "p...................",
+            "period": 1
+        },
+        [
+            "flush",
+            {
+                "name": "flush_en_st0",
+                "wave": "010...10..|.1....0.."
+            },
+            {
+                "name": "flush_en_st1",
+                "wave": "0.10...10.|..1....0."
+            },
+            {
+                "name": "flush_busy",
+                "wave": "01.0..1.0.|.1.....0."
+            }
+        ],
+        {},
+        [
+            "fill",
+            {
+                "name": "fill_data",
+                "wave": "x3..x..4.x|.6......x",
+                "over": "03..0..3.0..3......0",
+                "under":"02.30..230..2.....30"
+            },
+            {
+                "name": "(comb) fill_flushed_st0",
+                "wave": "010.......|..1.010.."
+            },
+            {
+                "name": "(comb) fill_flushed_st1",
+                "wave": "0.10...10.|...1.010."
+            },
+            {
+                "name": "(ff) fill_flushed_flag",
+                "wave": "0.1.0...10|....1...0"
+            }
+        ]
+    ],
+    "gaps": "",
+    "edge": [
+    ],
+    "config": {
+        "hscale": 1,
+        "skin": "default"
+    }
+}
