@@ -48,7 +48,7 @@
                 "wave": "0.10...10.|...1.010."
             },
             {
-                "name": "(ff) fill_flushed_flag",
+                "name": "(ff) fill_drop",
                 "wave": "0.1.0...10|....1...0"
             }
         ]

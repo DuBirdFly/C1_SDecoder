@@ -140,6 +140,8 @@ import sdecoder_pkg::*;
     logic [FILL_BUSY_CNT_WIDTH-1:0] fill_busy_cnt;
     logic                           fill_busy;
 
+    logic                           fill_drop;              // ff
+
     // =====================================================================
     // 置无效 (刷新) 相关
     // =====================================================================
@@ -161,8 +163,8 @@ import sdecoder_pkg::*;
     assign cam1_hit_en_st0 = |cam1_hit_vector_st0;
 
     // 查表握手
-    assign cam0_req_ready = ~fill_busy;
-    assign cam1_req_ready = ~fill_busy;
+    assign cam0_req_ready = ~(fill_busy | flush_busy);
+    assign cam1_req_ready = ~(fill_busy | flush_busy);
     assign cam0_req_en    = cam0_req_valid & cam0_req_ready;
     assign cam1_req_en    = cam1_req_valid & cam1_req_ready;
 
@@ -261,7 +263,7 @@ import sdecoder_pkg::*;
     // 装填相关
     // =====================================================================
 
-    assign fill_en    = fill_valid & fill_ready;
+    assign fill_en    = fill_valid & fill_ready & ~fill_drop;
     assign fill_busy  = fill_en | (fill_busy_cnt != '0);
     assign fill_ready = ~flush_busy;
 
@@ -296,6 +298,15 @@ import sdecoder_pkg::*;
     always_ff @(posedge clk) begin
         fill_item_st1 <= fill_item;
         fill_item_st2 <= fill_item_st1;
+    end
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            fill_drop <= 1'b0;
+        end
+        else begin
+            fill_drop <= fill_valid & flush_busy;
+        end
     end
 
     // =====================================================================
@@ -437,8 +448,13 @@ import sdecoder_pkg::*;
     `assert_clk(a_fill_tag_en_onehot0,  ((|fill_en_vector_st1) |-> $onehot(fill_en_vector_st1)))
     `assert_clk(a_fill_data_en_onehot0, ((|fill_en_vector_st2) |-> $onehot(fill_en_vector_st2)))
 
-    // "装填在途那 3 拍不能查表" 由 camN_req_ready 握手挡住 (见上面的 fill_busy),
-    // 这里不再重复断言
+    // 断言真实装填 (握手成立且没有被丢弃) 之后 T+1 ~ T+3 拍内不会出现 `camN_miss_en`
+    // (T+1 ~ T+2 拍禁止查表, T+3 拍的查表要到 T+4 才出 miss)
+    // 注: T+0 当拍允许出 miss (那是 T-1 拍查表的结果)
+    `assert_clk(a_fill_window_no_miss,
+        (fill_en |=> ((cam0_miss_en | cam1_miss_en) == 1'b0) ##1
+                     ((cam0_miss_en | cam1_miss_en) == 1'b0) ##1
+                     ((cam0_miss_en | cam1_miss_en) == 1'b0)))
 
     // 两条有效条目覆盖同一个 PA 时响应数据未定义 (设计方案要求上报 tlb_multi_hit, 暂未实现)
     // 这里先把它当错误抓出来; 实现多命中上报后应改成告警口径

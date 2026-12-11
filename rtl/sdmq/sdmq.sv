@@ -174,17 +174,14 @@ import sdecoder_pkg::*;
     // 同一条目不可能既 "可弹出" 又 "可发起 Page Walk"
     `assert_clk(a_pop_pw_exclusive, ((pop_valid_vector & pw_start_ready_vector) == '0))
 
-    // 装填窗口: SDTLB 在装填的 T+0/T+1/T+2 禁止查表, 而查表的 miss 要 1 拍才到 SDMQ,
-    // 所以装填握手之后的 T+1/T+2/T+3 拍不会再出现新的 miss 申请
-    //   - T+0 允许: T-1 拍的查表结果正好这一拍到
-    //   - T+4 起可能又有: T+3 拍恢复查表, 下一拍出 miss
-    // 注: 这是对上游 (SDTLB 的装填窗口 + 顶层反压) 的接口假设, 破了只会少标一次
-    //     pw_finish_hit, 多走一次 Page Walk, 是性能问题不是功能问题
-    `assert_clk(a_fill_no_apply_after,
-        ((fill_sdtlb_valid & fill_sdtlb_ready) |=>
-            ((cam0_miss_en | cam1_miss_en) == 1'b0) ##1
-            ((cam0_miss_en | cam1_miss_en) == 1'b0) ##1
-            ((cam0_miss_en | cam1_miss_en) == 1'b0)))
+    // 装填等待期间不会有未命中申请: 装填 valid 拉高后, 只要 SDTLB 当拍没给 ready (只可能是刷新
+    // 把 ready 挡住), 下一拍就不会出 `camN_miss_en`. 这个检查逐拍接力, 一直覆盖到握手前一拍,
+    // 等价于 "从 `valid & !ready` 的下一拍起, 直到装填握手完成之前都没有 `camN_miss_en`"
+    //   - 刷新期间 SDTLB 拉低 `camN_req_ready`, 查表握手不生效, miss 自然来不了
+    //   - 握手当拍不再触发检查 (那一拍 ready 已经是 1)
+    `assert_clk(a_fill_wait_no_miss,
+        ((fill_sdtlb_valid & !fill_sdtlb_ready) |=> ((cam0_miss_en | cam1_miss_en) == 1'b0)))
+
 `endif
 
 endmodule

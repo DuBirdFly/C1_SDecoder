@@ -10,6 +10,10 @@
 //            选目标规则同 tlb_fill_pointer (空闲优先取最低位, 满表时用轮转指针并步进)
 //   置无效 : flush_en 是单拍脉冲, 当拍锁存参数, 下一拍清条目, 所以第 2 拍起模型里就查不到;
 //            同一笔 flush_en 还会丢弃"上一拍刚被接受、这一拍正要写 TAG Latch"的在途装填
+//   丢弃   : 刷新期间 (flush_busy) 有一笔装填的 valid 挂着, 刷新结束后它的握手会成立,
+//            但 DUT 只丢不写 (valid 不能撤销, 见 sdtlb 的 fill_drop); 模型里同样不灌这条
+//   刷新&查表: 刷新窗口内两路查表的 ready 必须为 0 (设计方案 "刷新" 与 "查表"), 由定向检查
+//            `check_flush_cam` 逐拍盯; 激励来自 SdtlbFlushSeq 里 "同拍 查表 + 置无效" 那几笔
 //
 // 每拍的处理顺序: 先让到期的事件落到模型上, 再比对到期的响应, 最后接受这一拍的新事件
 class SdtlbScb extends uvm_scoreboard;
@@ -55,6 +59,12 @@ class SdtlbScb extends uvm_scoreboard;
     bit      occ[SDTLB_ENTRIES];        // 在途装填占住的目标 (还没写进 mdl)
     int unsigned victim;                // 满表时的轮转指针
 
+    // 与 DUT 同构的刷新窗口: flush_en 当拍 + 后 FLUSH_BUSY_CNT_MAX 拍 (sdtlb 里的 localparam)
+    localparam int unsigned FLUSH_BUSY_CNT_MAX = 1;
+
+    int unsigned flush_busy_cnt = 0;    // 下一拍的刷新窗口计数
+    bit          fill_drop_q    = 1'b0; // 上一拍是 "fill_valid & flush_busy" -> 这一拍握手就丢
+
     exp_t    hitq0[$];
     exp_t    hitq1[$];
     exp_t    missq0[$];
@@ -67,6 +77,8 @@ class SdtlbScb extends uvm_scoreboard;
     int hit_cnt   = 0;
     int miss_cnt  = 0;
     int fill_cnt  = 0;
+    int drop_cnt  = 0;
+    int flush_cam_chk_cnt = 0;          // 刷新窗口里检查过多少拍 (防止检查变成空的)
     int flush_cnt = 0;
     int err_cnt   = 0;
 
@@ -340,6 +352,20 @@ class SdtlbScb extends uvm_scoreboard;
             return;
         end
 
+        // 刷新期间挂起的装填: 握手成立, 但 DUT 在握手这一拍丢弃它 (不写 TAG / DATA, 不占目标)
+        //   - DUT 的丢弃标志是 FF: 上一拍 `fill_valid & flush_busy` -> 这一拍握手就丢
+        //   - 所以这里不能按握手往模型里灌, 否则刷新和装填一撞就误报
+        if (fill_drop_q) begin
+            drop_cnt++;
+            `uvm_info(
+                "SCB_FILL",
+                $sformatf("cycle=%0d: 丢弃刷新期间挂起的装填 (pa_base=0x%0h)",
+                          cycle, tr.fill_item.tag_item.pa_base),
+                UVM_HIGH
+            )
+            return;
+        end
+
         free_idx = -1;
         for (int unsigned i = 0; i < SDTLB_ENTRIES; i++) begin
             occ_all[i] = mdl[i].valid | occ[i];
@@ -401,17 +427,56 @@ class SdtlbScb extends uvm_scoreboard;
     endfunction
 
     // ---------------------------------------------------------------
+    // 刷新 & 查表的定向检查: 刷新窗口内两路查表 ready 必须都是 0
+    //   - 口径来自设计方案 "刷新" 与 "查表": 刷新期间禁止查表握手, 否则 "查表命中被刷新条目"
+    //     算不算命中就说不清
+    //   - 窗口用本文件里与 DUT 同构的 flush_busy 复刻, 不引用 DUT 内部信号
+    // ---------------------------------------------------------------
+    function void check_flush_cam(SdtlbItem tr, input bit flush_busy_now);
+        if (!flush_busy_now) begin
+            return;
+        end
+        flush_cam_chk_cnt++;
+        if ((tr.cam0_req_ready !== 1'b0) || (tr.cam1_req_ready !== 1'b0)) begin
+            err_cnt++;
+            `uvm_error(
+                "SCB_FLUSH_CAM",
+                $sformatf("cycle=%0d: 刷新期间 camN_req_ready 没有拉低 (cam0=%0b cam1=%0b)",
+                          cycle, tr.cam0_req_ready, tr.cam1_req_ready)
+            )
+        end
+    endfunction
+
+    // ---------------------------------------------------------------
     function void write(SdtlbItem tr);
+        // 与 DUT 同构的刷新窗口: flush_en 当拍起, 之后 flush_busy_cnt 拍内继续有效
+        bit flush_busy_now;
+
+        flush_busy_now = tr.flush_en | (flush_busy_cnt != 0);
+
         apply_due_fills();
         apply_due_flushes();
 
         check_hits(tr);
         check_miss(tr);
+        check_flush_cam(tr, flush_busy_now);
 
         accept_cam_port("cam0", tr.cam0_req_valid, tr.cam0_req_ready, tr.cam0_req_item);
         accept_cam_port("cam1", tr.cam1_req_valid, tr.cam1_req_ready, tr.cam1_req_item);
         accept_fill(tr);
         accept_flush(tr);
+
+        // 状态推进 (对齐 DUT 的 FF): 刷新窗口计数 + "刷新期间挂起的装填" 标记
+        if (tr.flush_en) begin
+            flush_busy_cnt = 1;
+        end
+        else if (flush_busy_cnt == FLUSH_BUSY_CNT_MAX) begin
+            flush_busy_cnt = 0;
+        end
+        else if (flush_busy_cnt != 0) begin
+            flush_busy_cnt++;
+        end
+        fill_drop_q = tr.fill_valid & flush_busy_now;
 
         cycle++;
     endfunction
@@ -421,14 +486,19 @@ class SdtlbScb extends uvm_scoreboard;
 
         `uvm_info(
             "SCB",
-            $sformatf("cycle=%0d req=%0d hit_rsp=%0d miss=%0d fill=%0d flush=%0d err=%0d",
-                      cycle, req_cnt, hit_cnt, miss_cnt, fill_cnt, flush_cnt, err_cnt),
+            $sformatf("cycle=%0d req=%0d hit_rsp=%0d miss=%0d fill=%0d drop=%0d flush=%0d flush_cam_chk=%0d err=%0d",
+                      cycle, req_cnt, hit_cnt, miss_cnt, fill_cnt, drop_cnt, flush_cnt,
+                      flush_cam_chk_cnt, err_cnt),
             UVM_LOW
         )
 
         if (hitq0.size() || hitq1.size() || missq0.size() || missq1.size() ||
             fillq.size() || flushq.size()) begin
             `uvm_warning("SCB", "仿真结束时还有没到期的期望, 可能有响应没被检查到")
+        end
+
+        if (flush_cam_chk_cnt == 0) begin
+            `uvm_warning("SCB", "刷新窗口一拍的检查都没跑到, 定向场景 (SdtlbFlushSeq) 可能丢了")
         end
 
         if (err_cnt != 0) begin

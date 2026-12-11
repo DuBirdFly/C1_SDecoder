@@ -30,18 +30,22 @@
 //   - T+0: 装填握手. 同拍可能还有最后一笔 apply 申请 (来自 T-1 的查表: SDTLB 的 `camN_miss_en`
 //         是 st1 寄存器的组合输出, 查表到 apply 之间只有 1 拍)
 //   - T+1: 该申请已写进 SDMQ 条目 (`item.valid` 为 1), 此时发 `pw_finish_mark_en`, 它才有资格被标记
-//   - T+1 / T+2: SDTLB 处于装填窗口 (装填的 T+0/T+1/T+2 禁止查表), 不会再有新的 miss / apply
+//   - T+1 / T+2: 真实装填时 SDTLB 处于装填窗口 (装填的 T+0/T+1/T+2 禁止查表), 不会再有新的
+//                miss / apply; 被 SDTLB 丢弃的装填没有窗口, 见下面 "在途申请"
 //   - 不装填的分支没有装填窗口的约束, 但仍然固定等 1 拍, 两条分支时序一致
 //
 // 在途申请
 //   - 指 "SDTLB 已经接收、但还没在 SDMQ 条目里落地的查表请求", 目前只有 1 拍 (st0 -> st1 -> apply)
 //   - 注意它在 sdmq 内部是看不见的, 所以 "T+1/T+2/T+3 不会再有新申请" 是对 SDTLB 的假设,
-//     不是本模块能自证的; 断言写在 sdmq 顶层 (`a_fill_no_apply_after`)
+//     不是本模块能自证的; 而且 SDTLB 会丢弃 "刷新期间挂起" 的装填 (握手成立但不写 Latch,
+//     不开装填窗口), 所以在 SDMQ 侧按握手断言一定会误报. 断言写在 sdtlb 内部
+//     (`a_fill_window_no_miss`, 主语是真实装填 `fill_en`)
 //   - 假设破了也只是少标一次 `pw_finish_hit`, 多走一次 Page Walk, 是性能问题不是功能问题
 //
 // 不变量 (都写成断言)
 //   - `pw_finish_ready` 只有 IDLE 为 1, 出 IDLE 就为 0, 直到这次 PTE 处理完
 //   - 每次 `pw_finish_valid & pw_finish_ready` 握手, 有且只有 1 拍 `pw_finish_mark_en`
+//   - 装填等待期间不会有 `camN_miss_en` (`a_fill_wait_no_miss`, 刷新期间 SDTLB 挡住查表)
 //   - `pw_finish_mark_item.sdmq_start_vector` 恒为 one-hot, 且选中的条目必然 `valid & page_walk_busy`
 //   - `pw_finish_item` 只在握手完成前由 SDPWU 保持不变, 之后随时可能换成另一笔 PTE;
 //     而装填和 `pw_finish_mark_en` 都在握手之后, 所以必须在本模块的握手拍锁存一份,

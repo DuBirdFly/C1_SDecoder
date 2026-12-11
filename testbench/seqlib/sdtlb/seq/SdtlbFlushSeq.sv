@@ -75,7 +75,8 @@ class SdtlbFlushSeq extends SdtlbBaseSeq;
         cam_req(.cam0_en(1'b1), .cam0_pa(gen_pa(.high(12'h010), .idx(5'd20))));
         wait_cycles(.n(4));
 
-        // 同拍 查表 + flush_sel: 请求按置无效之前的状态算 (命中), 之后同一地址不再命中
+        // 同拍 查表 + flush_sel: 刷新期间查表的 ready 被拉低, 这笔请求要等刷新结束才被接受,
+        //   那时条目已经被清 -> 不命中 (不会再出现 "命中被刷新条目算不算命中" 这种说不清的情况)
         item = new_item();
         set_cam0(item, gen_pa(.high(12'h020), .idx(5'd6)));
         set_flush_sel(item, gen_pa_base(.high(12'h020), .idx(5'd6)));
@@ -84,7 +85,7 @@ class SdtlbFlushSeq extends SdtlbBaseSeq;
         cam_req(.cam0_en(1'b1), .cam0_pa(gen_pa(.high(12'h020), .idx(5'd6))));
         wait_cycles(.n(4));
 
-        // 同拍 查表 + flush_all: 请求同样看到置无效之前的状态
+        // 同拍 查表 + flush_all: 同上, 请求被挡到刷新结束才被接受 -> 不命中
         item = new_item();
         set_cam0(item, gen_pa(.high(12'h010), .idx(5'd20)));
         set_flush_all(item);
@@ -93,9 +94,9 @@ class SdtlbFlushSeq extends SdtlbBaseSeq;
         cam_req(.cam0_en(1'b1), .cam0_pa(gen_pa(.high(12'h010), .idx(5'd20))));
         wait_cycles(.n(4));
 
-        // 同拍 fill + flush_sel: 置无效当拍 fill_ready 就是 0, 装填被挡在门口,
-        //   等置无效占用结束才被收下; 这里 flush_sel 清的是已有的 0x050,
-        //   0x051 的装填落地后照常命中 (旧口径 "置无效优先丢弃同拍装填" 已经没有了)
+        // 同拍 fill + flush_sel: 置无效当拍 fill_ready 就是 0, 这笔装填被挡到刷新结束才握手;
+        //   但它在刷新期间一直挂着 (fill_drop), 握手只算数、不写 Latch:
+        //   0x051 的装填不会落地 (后面的查表不命中), flush_sel 清掉的 0x050 也不命中
         fill(
             .base   (gen_pa_base(.high(12'h050), .idx(5'd4))),
             .up     (5'd4),
@@ -116,8 +117,7 @@ class SdtlbFlushSeq extends SdtlbBaseSeq;
         cam_req(.cam0_en(1'b1), .cam0_pa(gen_pa(.high(12'h050), .idx(5'd4))));
         wait_cycles(.n(4));
 
-        // 同拍 fill + flush_all: 装填同样被挡到占用结束之后才落地;
-        //   flush_all 先把已有条目清空, 装填落地后这笔 (0x040) 仍然能命中
+        // 同拍 fill + flush_all: 同上, 这笔装填在刷新期间挂着, 握手时被丢弃 -> 0x040 不命中
         item = new_item();
         set_fill(item, gen_pa_base(.high(12'h040), .idx(5'd7)), 5'd7,
                  11'h0d0, 11'h0d1, 10'h0d2, 18'h0d0d0);
