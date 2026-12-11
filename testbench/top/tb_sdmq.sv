@@ -13,7 +13,7 @@
 // 场景 6: almost_full 门限 (14 / 15 个已用条目) 与弹出后恢复
 // 场景 7: 16 条同段占满, 2 个 PW 先后发起但后发起的先返回, pop_ready 恒 1 时按年龄弹出
 // 场景 8: 装填握手: SDTLB 忙时等待, 握手成功后装填内容正确
-// 场景 9: 装填等待期间来 flush -> 撤销装填 (一次都不装填), 条目按 flushed 弹出
+// 场景 9: 装填等待期间来 flush -> valid 不撤销, 刷新结束后照常握手 (由 SDTLB 丢弃), 条目按 flushed 弹出
 module tb_sdmq;
 
     import sdecoder_pkg::*;
@@ -628,7 +628,8 @@ module tb_sdmq;
         next_scenario(9);
 
         // ====================================================================
-        // 场景 9: 装填等待期间来 flush -> 撤销装填 (一次都不装填), 按 flushed 弹出
+        // 场景 9: 装填等待期间来 flush -> valid 不撤销, 刷新结束后照常握手
+        //   (真正的丢弃在 SDTLB 里做, 这里只看 SDMQ 的接口行为), 按 flushed 弹出
         // ====================================================================
         fill_sdtlb_ready = 1'b0;            // 让 ctrl 停在 FILL 等装填
         do_miss0(PA_A, ID_A);
@@ -650,13 +651,18 @@ module tb_sdmq;
         chk("场景9: 装填等待时 fill_sdtlb_valid = 1", fill_sdtlb_valid === 1'b1);
 
         do_flush_sel(PA_A[PA_WIDTH-1:PA_BASE_LSB]);   // 等待期间刷新这个段
-        chk("场景9: flush 后撤销装填",                fill_sdtlb_valid === 1'b0);
+        chk("场景9: flush 后 valid 不撤销",           fill_sdtlb_valid === 1'b1);
         chk("场景9: 条目被标记 flushed",              dut.items[idx].flushed === 1'b1);
 
-        fill_sdtlb_ready = 1'b1;            // 装填口放开也不能再装填
+        fill_sdtlb_ready = 1'b1;            // 刷新结束, 这一拍握手 (SDTLB 那边会丢弃, 这里只看握手)
+        wait_cycle();                       // 这一沿装填握手
+        chk("场景9: 握手成立, 装填一次",              n_fill == 1);
+        chk("场景9: 装填内容取锁存的 PTE",            (fill_got.data_item.eid === 11'h555) &&
+                                                      (fill_got.data_item.s_pfn === 23'h05000));
+        chk("场景9: 握手后 valid 落下",               fill_sdtlb_valid === 1'b0);
+
         wait (dut.pw_finish_mark_en === 1'b1);
         wait_cycle();                       // 这一沿标记落进条目
-        chk("场景9: 一次装填都没有",                  n_fill == 0);
         chk("场景9: 仍然标记 pw_finish",              dut.items[idx].pw_finish === 1'b1);
 
         wait_cycle();                       // pop_ctrl 寄存一拍

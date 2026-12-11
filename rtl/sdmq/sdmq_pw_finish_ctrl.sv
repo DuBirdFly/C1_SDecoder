@@ -14,19 +14,20 @@
 //   - 发完 `pw_finish_mark_en` 回空闲, 重新拉高 `pw_finish_ready`
 //
 // 装填判定
-//   - 判定对象: 用锁存边带 `pw_finish_mark_item.sdmq_start_vector` 选出发起本次 Page Walk 的那个
-//     条目 (one-hot, 直接用 `sdmq_items_mux` 选出)
-//   - 判定时点: 每拍组合重算 (`fill_sdtlb_needed`), 也就是发 `fill_sdtlb_valid` 的那一拍现场判
-//       - `flushed` 必须现场读: 握手拍之后到发装填之间可能来 flush, 存结论就会把旧映射写进 SDTLB
+//   - 判定对象: 用 PTE 边带 `sdmq_start_vector` 选出发起本次 Page Walk 的那个条目
+//     (one-hot, 直接用 `sdmq_items_mux` 选出)
+//   - 判定时点: PTE 握手当拍判一次, 结果锁存 (`fill_sdtlb_need`)
+//       - 只判一次: valid 拉高后要保持到握手完成, 不能中途因为来 flush 就撤销
+//       - `flushed` 取握手当拍的值; 握手之后才来的 flush 由 SDTLB 丢弃这次装填 (见文件头)
 //   - 三个条件同时满足才装填:
-//       - `pw_finish_mark_item.err == '0`
+//       - PTE 的 `err == '0'
 //       - 该条目 `pw_finish_hit == 0`
 //       - 该条目 `flushed == 0`
-//     三者合起来记作 `fill_sdtlb_needed`
+//     三者合起来就是 `fill_sdtlb_need` (握手当拍锁存)
 //   - 因为本模块把 `pw_finish_mark_en` 排在装填之后, 判 `pw_finish_hit` 时它天然还是旧值
 //   - 不装填的分支也照样要发 `pw_finish_mark_en`: 否则发起条目的 `pw_finish` 置不起来, 条目永远弹不出
 //
-// 时序 (T = `fill_sdtlb_valid & fill_sdtlb_ready` 握手当拍; 不装填时 T = FILL 状态判出 `!fill_sdtlb_needed` 的拍)
+// 时序 (T = `fill_sdtlb_valid & fill_sdtlb_ready` 握手当拍; 不装填时 T = 握手当拍判出 `!fill_sdtlb_need` 的拍)
 //   - T+0: 装填握手. 同拍可能还有最后一笔 apply 申请 (来自 T-1 的查表: SDTLB 的 `camN_miss_en`
 //         是 st1 寄存器的组合输出, 查表到 apply 之间只有 1 拍)
 //   - T+1: 该申请已写进 SDMQ 条目 (`item.valid` 为 1), 此时发 `pw_finish_mark_en`, 它才有资格被标记
@@ -45,6 +46,7 @@
 // 不变量 (都写成断言)
 //   - `pw_finish_ready` 只有 IDLE 为 1, 出 IDLE 就为 0, 直到这次 PTE 处理完
 //   - 每次 `pw_finish_valid & pw_finish_ready` 握手, 有且只有 1 拍 `pw_finish_mark_en`
+//   - `fill_sdtlb_valid` 拉高后不撤销 (没握手就一直是 1), 一次 PTE 最多装填一次
 //   - 装填等待期间不会有 `camN_miss_en` (`a_fill_wait_no_miss`, 刷新期间 SDTLB 挡住查表)
 //   - `pw_finish_mark_item.sdmq_start_vector` 恒为 one-hot, 且选中的条目必然 `valid & page_walk_busy`
 //   - `pw_finish_item` 只在握手完成前由 SDPWU 保持不变, 之后随时可能换成另一笔 PTE;
@@ -60,22 +62,17 @@
 //
 // [IMPORTANT] Page Walk 是极小概率事件, 用状态机把整条路径串行化, 不追求吞吐
 //   - IDLE       : `pw_finish_ready = 1`, 等 PTE 握手; 握手当拍锁存 `pw_finish_mark_item`
-//   - FILL       : 每拍现场判 `fill_sdtlb_needed`, 成立就拉高 `fill_sdtlb_valid` 等 `fill_sdtlb_ready`;
-//                  等待期间 flush 到来 (`fill_sdtlb_needed` 落下) 就撤下 valid 并直接转 ISSUE_MARK
+//                  和装填判定 `fill_sdtlb_need`
+//   - FILL       : 判定成立就拉高 `fill_sdtlb_valid` 等 `fill_sdtlb_ready`; 拉高后一直保持到握手
 //   - ISSUE_MARK : 发 1 拍 `pw_finish_mark_en`, 下一拍回 IDLE
 //
-// [IMPORTANT] 本接口允许在握手之前撤销 `fill_sdtlb_valid` (与常规 valid/ready 规则不同)
-//   - 原因: 装填判定要现场读 `flushed`. 判定成立之后、握手之前如果来了 flush, valid 必须落下,
-//     否则会把 flush 之前的旧 PTE 写进 SDTLB; 这里的 "撤销" 就是 "这一拍不发"
-//   - 撤销只可能落在 `fill_sdtlb_ready` 为 0 的拍: 让 `flushed` 变 1 的那次 flush 同时抬高 SDTLB 的
-//     `flush_busy` (`fill_sdtlb_ready = ~flush_busy`), 而 `flushed` 是 FF, 比 flush 命令晚一拍
-//     -> 撤销拍 ready 必为 0, 即绝不会撤销一个当拍本来能成功的握手
-//   - 单调: `flushed` 只由 apply 清 0, 发起条目在途期间不会被 apply, 所以一次 PTE 最多撤一次,
-//     valid 不会反复拉高拉低; 撤销之后本次 PTE 不再拉高
-//   - 接收端无副作用: SDTLB 只在 `fill_en = fill_sdtlb_valid & fill_sdtlb_ready` 时推进装填指针并
-//     写 TAG/DATA, `fill_sdtlb_item` 也只在握手之后才被用到, 撤掉 valid 不留痕迹
-//   - 断言: `fill_sdtlb_valid |-> fill_sdtlb_needed`; 未握手的 1->0 必须发生在 `fill_sdtlb_ready` 为 0 的拍;
-//     一次 PTE 里 `fill_sdtlb_valid & fill_sdtlb_ready` 最多 1 次
+// [IMPORTANT] `fill_sdtlb_valid` 拉高后不撤销 (常规 valid/ready 规则)
+//   - 判定在握手当拍就锁死了; 等待期间 (`fill_sdtlb_ready = ~flush_busy` 为 0) 只可能是 SDTLB 在刷新,
+//     那笔 PTE 可能已经被刷新改掉, 但这时也不撤 valid
+//   - 改成让 SDTLB 丢弃这次装填 (见 sdtlb 的 `fill_drop` 与设计方案 "刷新" 与 "装填" 的冲突类型 1):
+//     握手成立, 但不写 TAG/DATA, 也不占装填窗口
+//   - 代价: 这条映射没进 SDTLB, 下次还要再走一次 Page Walk, 是性能问题不是功能问题
+//   - 断言: `a_fill_valid_hold` (没握手就下一拍仍为 1), `a_fill_en_once` (一次 PTE 最多装填一次)
 //
 
 module sdmq_pw_finish_ctrl
@@ -111,29 +108,37 @@ import sdecoder_pkg::*;
     State_e         state;
 
     SDMQ_ITEM_t     pw_finish_self_item;
-    logic           fill_sdtlb_needed;
+    logic           fill_sdtlb_need;
 
     wire pw_finish_en  = pw_finish_valid & pw_finish_ready;
     wire fill_sdtlb_en = fill_sdtlb_valid & fill_sdtlb_ready;
 
     // =====================================================================
-    // 发起条目: 用锁存的 start 向量选出本次 Page Walk 的 self 条目 (one-hot, 无效时为全 0)
+    // 发起条目: 用进来的 PTE 的 start 向量选出本次 Page Walk 的 self 条目 (one-hot, 无效时为全 0)
+    //   只在 PTE 握手当拍被采样 (那一拍 `pw_finish_item` 一定有效), 其余拍的输出不用
     // =====================================================================
     sdmq_items_mux u_self_item_mux (
-        .sel        (pw_finish_mark_item.sdmq_start_vector),
+        .sel        (pw_finish_item.sdmq_start_vector     ),
         .items      (items                                ),
         .item       (pw_finish_self_item                  )
     );
 
     // =====================================================================
-    // 装填判定: 每拍组合重算, 判据里的 flushed / pw_finish_hit 都取当前值
+    // 装填判定: 握手当拍判一次, 判据里的 flushed / pw_finish_hit 取当前值
     // =====================================================================
-    assign fill_sdtlb_needed = (pw_finish_mark_item.err == '0)    &
+    // 握手后 valid 要一直保持到握手完成, 所以判定不能每拍重算 (等待期间来 flush 也不撤销)
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            fill_sdtlb_need <= 1'b0;
+        end
+        else if (pw_finish_en) begin
+            fill_sdtlb_need <= (pw_finish_item.err == '0)         &
                                !pw_finish_self_item.pw_finish_hit &
                                !pw_finish_self_item.flushed;
+        end
+    end
 
-    // 允许在握手前撤销: 条件消失 (flush) 就落下, 见文件头的 [IMPORTANT]
-    assign fill_sdtlb_valid = (state == S_FILL) & fill_sdtlb_needed;
+    assign fill_sdtlb_valid = (state == S_FILL) & fill_sdtlb_need;
 
     always_comb begin
         fill_sdtlb_item.tag_item.pa_base      = pw_finish_mark_item.pa_base;
@@ -175,7 +180,7 @@ import sdecoder_pkg::*;
                 end
 
                 S_FILL: begin
-                    if (fill_sdtlb_en || !fill_sdtlb_needed) begin
+                    if (fill_sdtlb_en || !fill_sdtlb_need) begin
                         state <= S_ISSUE_MARK;
                     end
                 end
@@ -195,12 +200,8 @@ import sdecoder_pkg::*;
     // =====================================================================
     // 装填
     // =====================================================================
-    // valid 只在装填条件成立时给出
-    `assert_clk(a_fill_valid_needs_cond, (fill_sdtlb_valid |-> fill_sdtlb_needed))
-
-    // 撤销只发生在没握手过、且上一拍 ready 为 0 的拍 (flush 与多拍等待叠加)
-    `assert_clk(a_fill_withdraw_only_when_busy, (($fell(fill_sdtlb_valid) &
-                  !$past(fill_sdtlb_valid & fill_sdtlb_ready)) |-> !$past(fill_sdtlb_ready)))
+    // valid 拉高后不撤销: 没握手就下一拍仍然是 1 (等待期间来 flush 也不撤)
+    `assert_clk(a_fill_valid_hold, ((fill_sdtlb_valid & !fill_sdtlb_ready) |=> fill_sdtlb_valid))
 
     // 一次 PTE 只装填一次: 握手成功当拍就离开 FILL
     `assert_clk(a_fill_en_once, ((fill_sdtlb_valid & fill_sdtlb_ready) |=> (state == S_ISSUE_MARK)))
