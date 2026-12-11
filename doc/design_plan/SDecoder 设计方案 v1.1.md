@@ -855,7 +855,7 @@ SDTLB 只允许硬件装填, 软件不可写入
 
 图: 刷新和查表的冲突图 ([sdtlb_cam_flush.json5](wavedrom_render/sdtlb/sdtlb_cam_flush.json5))
 
-### "刷新" 与 "装填"
+### "刷新" 与 "装填" 冲突类型 0
 
 如果是 `SDecoder_IS` 类型的刷新, 因为也要对 SDTLB 中的 Latch 单元做组合逻辑 match, 此时如果进行 Latch 的装填, 则会导致 match 的结果不可信, 所以实际对 `sdtlb_tag_item` 进行刷新的当拍, 禁止正在进行装填
 
@@ -887,6 +887,24 @@ SDTLB 只允许硬件装填, 软件不可写入
    2. 经分析, 事实上只有 `T-1` 拍的在途装填被丢弃
 
 图: 刷新和装填的冲突图 ([sdtlb_fill_flush_0.json5](wavedrom_render/sdtlb/sdtlb_fill_flush_0.json5))
+
+### "刷新" 与 "装填" 冲突类型 1
+
+因为 SDMQ 装填 SDTLB 时, `valid` 信号拉高后在握手前不能撤销, 如果确实 "装填" 发生在 "刷新" 期间, 且这次 "装填" 的条目恰好被刷新命中, 则虽然最终装填的 `valid & ready` 握手成立, 但此次装填实际被 SDTLB 主动丢弃
+
+又因为目前 SDTLB 是 "2 拍流水刷新", 为保险起见, 2 拍流水刷新的任意一拍只要命中了装填的条目, 则都不实际装填 SDTLB.
+
+下图介绍了 3 种情况的冲突示意 (均不实际装填):
+
+- "fill_data 为 D0": 刷新流水的 T+0 拍, 恰好发生了命中此次装填的条目
+- "fill_data 为 D1": 刷新流水的 T+1 拍, 恰好发生了命中此次装填的条目
+- "fill_data 为 D2": 长期连续背靠背连续刷新, 期间任意次刷新命中了此次装填的条目
+
+图: 刷新和装填的冲突图 ([sdtlb_fill_flush_1.json5](wavedrom_render/sdtlb/sdtlb_fill_flush_1.json5))
+
+为简化设计, 目前**不判断刷新是否真的命中了装填**, 只要是刷新期间发起的装填 `valid`, 在刷新完成后, 这一笔装填均不实际执行
+
+图: 刷新和装填的冲突图 ([sdtlb_fill_flush_2.json5](wavedrom_render/sdtlb/sdtlb_fill_flush_2.json5))
 
 ## 刷新 SDMQ
 
@@ -1137,3 +1155,4 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 7. [ ] Markdown 版本的图滞后于 Word 版的图
 8. [ ] 补模块内接口信号
 9. [x] 放开 SDTLB 的 T+3 拍的查表限制 ("T+0 ~ T+3" 改为 "T+0 ~ T + 2")
+10. [ ] 禁止 SDMQ 在装填 SDTLB 时撤销 valid 信号
