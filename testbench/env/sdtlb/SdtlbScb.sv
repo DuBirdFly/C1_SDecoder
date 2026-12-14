@@ -55,8 +55,8 @@ class SdtlbScb extends uvm_scoreboard;
         logic [PA_BASE_WIDTH-1:0]       pa;
     } flush_t;
 
-    entry_t  mdl[SDTLB_ENTRIES];
-    bit      occ[SDTLB_ENTRIES];        // 在途装填占住的目标 (还没写进 mdl)
+    entry_t  mdl[SDTLB_ITEM_NUM];
+    bit      occ[SDTLB_ITEM_NUM];       // 在途装填占住的目标 (还没写进 mdl)
     int unsigned victim;                // 满表时的轮转指针
 
     // 与 DUT 同构的刷新窗口: flush_en 当拍 + 后 FLUSH_BUSY_CNT_MAX 拍 (sdtlb 里的 localparam)
@@ -130,7 +130,7 @@ class SdtlbScb extends uvm_scoreboard;
         hit  = 1'b0;
         tag  = '0;
         data = '0;
-        for (int unsigned i = 0; i < SDTLB_ENTRIES; i++) begin
+        for (int unsigned i = 0; i < SDTLB_ITEM_NUM; i++) begin
             if (mdl[i].valid && in_range(pa, mdl[i])) begin
                 hit  = 1'b1;
                 tag  = '{pa_base: mdl[i].pa_base, pa_up: mdl[i].pa_up};
@@ -344,7 +344,7 @@ class SdtlbScb extends uvm_scoreboard;
     endfunction
 
     function void accept_fill(SdtlbItem tr);
-        bit occ_all[SDTLB_ENTRIES];
+        bit occ_all[SDTLB_ITEM_NUM];
         int free_idx;
         fill_t f;
 
@@ -367,10 +367,10 @@ class SdtlbScb extends uvm_scoreboard;
         end
 
         free_idx = -1;
-        for (int unsigned i = 0; i < SDTLB_ENTRIES; i++) begin
+        for (int unsigned i = 0; i < SDTLB_ITEM_NUM; i++) begin
             occ_all[i] = mdl[i].valid | occ[i];
         end
-        for (int unsigned i = 0; i < SDTLB_ENTRIES; i++) begin
+        for (int unsigned i = 0; i < SDTLB_ITEM_NUM; i++) begin
             if (!occ_all[i]) begin
                 free_idx = int'(i);
                 break;
@@ -390,7 +390,7 @@ class SdtlbScb extends uvm_scoreboard;
         end
         else begin
             f.target = int'(victim);
-            victim   = (victim + 1) % SDTLB_ENTRIES;
+            victim   = (victim + 1) % SDTLB_ITEM_NUM;
         end
         occ[f.target] = 1'b1;
         f.due = cycle + 3;

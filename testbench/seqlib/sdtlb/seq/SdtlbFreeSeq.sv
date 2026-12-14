@@ -30,10 +30,10 @@ class SdtlbFreeSeq extends SdtlbBaseSeq;
     endfunction
 
     task body();
-        // 清空后把表填满: 前 SDTLB_ENTRIES 条都落在空闲条目上 (0 号开始按序)
+        // 清空后把表填满: 前 SDTLB_ITEM_NUM 条都落在空闲条目上 (0 号开始按序)
         flush_all();
         wait_cycles(.n(4));
-        for (int unsigned i = 0; i < SDTLB_ENTRIES; i++) begin
+        for (int unsigned i = 0; i < SDTLB_ITEM_NUM; i++) begin
             fill(
                 .base   (gen_base(.i(i))),
                 .up     (5'(i % 32)),

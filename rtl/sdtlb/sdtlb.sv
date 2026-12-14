@@ -64,9 +64,9 @@ import sdecoder_pkg::*;
     // TLB 状态
     // =====================================================================
 
-    logic [SDTLB_ENTRIES-1:0]     tag_valid_vector;
-    SDTLB_TAG_ITEM_t              tag_item  [SDTLB_ENTRIES];
-    SDTLB_DATA_ITEM_t             data_item [SDTLB_ENTRIES];
+    logic [SDTLB_ITEM_NUM-1:0]    tag_valid_vector;
+    SDTLB_TAG_ITEM_t              tag_item  [SDTLB_ITEM_NUM];
+    SDTLB_DATA_ITEM_t             data_item [SDTLB_ITEM_NUM];
 
     // =====================================================================
     // 查表相关
@@ -77,37 +77,37 @@ import sdecoder_pkg::*;
     logic                         cam1_req_en;
 
     // 查表 (ST0)
-    logic [SDTLB_ENTRIES-1:0]     cam0_hit_vector_st0;      // comb
+    logic [SDTLB_ITEM_NUM-1:0]    cam0_hit_vector_st0;      // comb
     logic                         cam0_hit_en_st0;          // comb
 
-    logic [SDTLB_ENTRIES-1:0]     cam1_hit_vector_st0;      // comb
+    logic [SDTLB_ITEM_NUM-1:0]    cam1_hit_vector_st0;      // comb
     logic                         cam1_hit_en_st0;          // comb
 
     // 查表 (ST1)
     logic                         cam0_req_en_st1;          // ff
     SDTLB_REQ_ITEM_t              cam0_req_item_st1;        // ff
     logic                         cam0_hit_en_st1;          // ff
-    logic [SDTLB_ENTRIES-1:0]     cam0_hit_vector_st1;      // ff
+    logic [SDTLB_ITEM_NUM-1:0]    cam0_hit_vector_st1;      // ff
     SDTLB_TAG_ITEM_t              cam0_hit_tag_item_st1;    // comb
 
     logic                         cam1_req_en_st1;          // ff
     SDTLB_REQ_ITEM_t              cam1_req_item_st1;        // ff
     logic                         cam1_hit_en_st1;          // ff
-    logic [SDTLB_ENTRIES-1:0]     cam1_hit_vector_st1;      // ff
+    logic [SDTLB_ITEM_NUM-1:0]    cam1_hit_vector_st1;      // ff
     SDTLB_TAG_ITEM_t              cam1_hit_tag_item_st1;    // comb
 
     // 查表 (ST2)
     logic                         cam0_req_en_st2;          // ff
     SDTLB_REQ_ITEM_t              cam0_req_item_st2;        // ff
     logic                         cam0_hit_en_st2;          // ff
-    logic [SDTLB_ENTRIES-1:0]     cam0_hit_vector_st2;      // ff
+    logic [SDTLB_ITEM_NUM-1:0]    cam0_hit_vector_st2;      // ff
     SDTLB_TAG_ITEM_t              cam0_hit_tag_item_st2;    // ff
     SDTLB_DATA_ITEM_t             cam0_hit_data_item_st2;   // comb
 
     logic                         cam1_req_en_st2;          // ff
     SDTLB_REQ_ITEM_t              cam1_req_item_st2;        // ff
     logic                         cam1_hit_en_st2;          // ff
-    logic [SDTLB_ENTRIES-1:0]     cam1_hit_vector_st2;      // ff
+    logic [SDTLB_ITEM_NUM-1:0]    cam1_hit_vector_st2;      // ff
     SDTLB_TAG_ITEM_t              cam1_hit_tag_item_st2;    // ff
     SDTLB_DATA_ITEM_t             cam1_hit_data_item_st2;   // comb
 
@@ -129,10 +129,10 @@ import sdecoder_pkg::*;
     // =====================================================================
 
     logic                           fill_en;
-    logic [SDTLB_ENTRIES-1:0]       fill_en_vector_st0;     // comb
-    logic [SDTLB_ENTRIES-1:0]       fill_en_vector_st0_r1;  // ff
-    logic [SDTLB_ENTRIES-1:0]       fill_en_vector_st1;     // comb
-    logic [SDTLB_ENTRIES-1:0]       fill_en_vector_st2;     // ff
+    logic [SDTLB_ITEM_NUM-1:0]      fill_en_vector_st0;     // comb
+    logic [SDTLB_ITEM_NUM-1:0]      fill_en_vector_st0_r1;  // ff
+    logic [SDTLB_ITEM_NUM-1:0]      fill_en_vector_st1;     // comb
+    logic [SDTLB_ITEM_NUM-1:0]      fill_en_vector_st2;     // ff
 
     SDTLB_FILL_ITEM_t               fill_item_st1;          // ff
     SDTLB_FILL_ITEM_t               fill_item_st2;          // ff
@@ -357,7 +357,7 @@ import sdecoder_pkg::*;
     // =====================================================================
 
     tlb_fill_pointer #(
-        .TLB_ENTRY_NUMBER   (SDTLB_ENTRIES      )
+        .TLB_ENTRY_NUMBER   (SDTLB_ITEM_NUM     )
     ) u_tlb_fill_pointer (
         .clk                (clk                ),
         .rst_n              (rst_n              ),
@@ -405,7 +405,7 @@ import sdecoder_pkg::*;
     );
 
     onehot0_mux #(
-        .N      (SDTLB_ENTRIES),
+        .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_TAG_ITEM_WIDTH)
     ) u_onehot0_mux_tag0 (
         .sel    (cam0_hit_vector_st1),
@@ -414,7 +414,7 @@ import sdecoder_pkg::*;
     );
 
     onehot0_mux #(
-        .N      (SDTLB_ENTRIES),
+        .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_TAG_ITEM_WIDTH)
     ) u_onehot0_mux_tag1 (
         .sel    (cam1_hit_vector_st1),
@@ -423,7 +423,7 @@ import sdecoder_pkg::*;
     );
 
     onehot0_mux #(
-        .N      (SDTLB_ENTRIES),
+        .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_DATA_ITEM_WIDTH)
     ) u_onehot0_mux_data0 (
         .sel    (cam0_hit_vector_st2),
@@ -432,7 +432,7 @@ import sdecoder_pkg::*;
     );
 
     onehot0_mux #(
-        .N      (SDTLB_ENTRIES),
+        .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_DATA_ITEM_WIDTH)
     ) u_onehot0_mux_data1 (
         .sel    (cam1_hit_vector_st2),

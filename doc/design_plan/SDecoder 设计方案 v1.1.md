@@ -113,7 +113,7 @@ flowchart LR
 
 各模块的职责如下:
 
-- **SDTLB**: 快表存储模块, 全相联 CAM, 共 SDTLB_ENTRIES 个条目, 对外暴露 2 组查表接口 (CAM0/CAM1), 两组查表接口可以并行进行; 如果查表请求命中 SDTLB, 则后续走命中通路, 否则后续走未命中通路
+- **SDTLB**: 快表存储模块, 全相联 CAM, 共 SDTLB_ITEM_NUM 个条目, 对外暴露 2 组查表接口 (CAM0/CAM1), 两组查表接口可以并行进行; 如果查表请求命中 SDTLB, 则后续走命中通路, 否则后续走未命中通路
 
 - **SDMQ**: 共 SDMQ_DEPTH 个条目的未命中缓冲队列, 条目里存放 SDTLB 未命中时的 PA 和 ID, 以及相关标识位. SDMQ 最多可以同拍接收 2 个未命中请求; SDMQ 由年龄矩阵管理, 按年龄关系和标识位信息, 进行 Page Walk 的开始与条目的弹出; SDMQ 也承担 SDTLB 的装填功能
 
@@ -708,7 +708,7 @@ flowchart LR
 
 | 功能 | 说明 |
 | --- | --- |
-| 条目数 | `SDTLB_ENTRIES` |
+| 条目数 | `SDTLB_ITEM_NUM` |
 | 映射覆盖范围 | 1GB 到 32GB |
 | 组织结构 | 全相联 (CAM + FF + Latch) |
 | 查表 | 2 个 CAM 并行读端口 |
@@ -823,7 +823,7 @@ SDTLB 只允许硬件装填, 软件不可写入
 正在装填的当拍是一定不允许查表的, 根源于 Latch 的器件特性 (端口冲突). "在途装填" 与 "查表" 冲突有多种处理方法
 
 1. 查表的时候 CAM 所有在途装填, 如果发现 "查表" 请求命中 "在途装填", 则取消这次查表, 当拍指令打回进行指令重试 (CPU Core 内做法)
-2. 查表的时候 CAM 所有在途装填, 如果有 N 个在途装填, 则与 SDTLB 的 CAM 结果拼成 "SDTLB_ENTRIES + N" 个 CAM 结果 (即把待装填的条目视为已装填的条目)
+2. 查表的时候 CAM 所有在途装填, 如果有 N 个在途装填, 则与 SDTLB 的 CAM 结果拼成 "SDTLB_ITEM_NUM + N" 个 CAM 结果 (即把待装填的条目视为已装填的条目)
 3. 装填请求的当拍, 以及后 N 拍在途装填期间, 都禁止查表 (实现最简单)
 
 最终选择了方案 3 (为简化设计): 允许上游拍拍背靠背发起装填请求, 但每一个装填请求的当拍 (T+0), 以及装填请求的后 2 拍 (T+1, T+2), 都禁止继续查表
@@ -1136,7 +1136,7 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 | `HANDLE_ID_WIDTH` | 11 |
 | `HANDLE_KEY_WIDTH` | 10 |
 | `REQ_ID_WIDTH` | 8 |
-| `SDTLB_ENTRIES` | 128 |
+| `SDTLB_ITEM_NUM` | 128 |
 | `SDMQ_DEPTH` | 16 |
 | `SDIOR_DATA_WIDTH` | 64 |
 | `SDIOR_ADDR_WIDTH` | 4 |
@@ -1163,7 +1163,7 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 - [x] 放开 SDTLB 的 T+3 拍的查表限制 ("T+0 ~ T+3" 改为 "T+0 ~ T + 2")
 - [ ] IOR 描述不完备, 只有关键功能寄存器, 其他的 IOR 可能变动, 先不写
 - [ ] 补模块内接口信号
-- [ ] SDTLB_ENTRIES 需要重命名为 SDTLB_ITEM_NUM
+- [x] SDTLB_ENTRIES 需要重命名为 SDTLB_ITEM_NUM
 - [x] 禁止 SDMQ 在装填 SDTLB 时撤销 valid 信号
 - [x] 刷新期间, 禁止查表生效
 - [ ] `sdior` 里不要用 `_q` 后缀表示 ff

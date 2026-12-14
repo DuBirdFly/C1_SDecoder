@@ -8,16 +8,16 @@ import sdecoder_pkg::*;
     input  logic                                clk,
     input  logic                                rst_n,
 
-    input  logic [SDTLB_ENTRIES-1:0]            fill_en_vector,
+    input  logic [SDTLB_ITEM_NUM-1:0]           fill_en_vector,
     input  logic [EID_WIDTH-1:0]                fill_eid,
     input  logic [TOKEN_ID_WIDTH-1:0]           fill_token_id,
     input  logic [TOKEN_VALUE_WIDTH-1:0]        fill_token_value,
     input  logic [S_PFN_WIDTH-1:0]              fill_s_pfn,
 
-    output SDTLB_DATA_ITEM_t                    data_item [SDTLB_ENTRIES]
+    output SDTLB_DATA_ITEM_t                    data_item [SDTLB_ITEM_NUM]
 );
 
-    logic [SDTLB_ENTRIES-1:0]       fill_en_vector_icg;
+    logic [SDTLB_ITEM_NUM-1:0]      fill_en_vector_icg;
 
     logic [EID_WIDTH-1:0]           fill_eid_r;
     logic [TOKEN_ID_WIDTH-1:0]      fill_token_id_r;
@@ -41,7 +41,7 @@ import sdecoder_pkg::*;
 
     genvar genvar_i;
     generate
-        for (genvar_i = 0; genvar_i < SDTLB_ENTRIES; genvar_i++) begin : gen_data_item
+        for (genvar_i = 0; genvar_i < SDTLB_ITEM_NUM; genvar_i++) begin : gen_data_item
             icg u_icg (
                 .CP                 (clk),
                 .E                  (fill_en_vector[genvar_i]),

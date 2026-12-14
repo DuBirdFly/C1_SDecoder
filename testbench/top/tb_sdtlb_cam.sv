@@ -18,7 +18,8 @@
 //   4. 背靠背 (hit / hit / miss / hit) 时响应不串拍;
 //   5. cam1 独立跑一遍, 确认两路互不影响;
 //   6. 置无效: flush_en 单拍脉冲, 当拍 fill_ready 拉低 (共 2 拍), 下一拍清条目;
-//      置无效期间 (在途装填正要写 TAG Latch 那拍) 的在途装填整个丢弃.
+//      刷新期间挂起的装填在刷新结束后握手成立, 但只丢不写 (不写 Latch, 也不开装填窗口);
+//      刷新期间正要写 TAG Latch 的在途装填同样整个丢弃.
 //   7. 连续 N 拍置无效可以流水: 每一笔各自生效, fill_ready 低 N+1 拍.
 //   8. 满表淘汰 + 置无效: 被丢的装填不能写坏淘汰目标的 DATA (TAG 没写, DATA 也不能写).
 module tb_sdtlb_cam;
@@ -273,7 +274,7 @@ module tb_sdtlb_cam;
         repeat (2) @(posedge clk);
 
         // ------------------------------------------------------------------
-        // 1) 装填一个段: 请求拍 T+0, T+1 写 TAG Latch, T+2 置 valid, T+3 写 DATA, T+4 起才能查表
+        // 1) 装填一个段: 请求拍 T+0, T+1 写 TAG Latch, T+2 置 valid, T+3 写 DATA, T+3 起就能查表
         $display("");
         $display("--------------------------------------------------------------");
         $display("装填一个段: PA[47:35]=0x100, PA[34:30]=%0d..%0d", SEG_BASE, SEG_END);
@@ -291,10 +292,10 @@ module tb_sdtlb_cam;
         chk("装填在途 T+2 拍 camN_req_ready 必须为 0", (cam0_req_ready === 1'b0));
         @(posedge clk);
         @(negedge clk);
-        chk("装填在途 T+3 拍 camN_req_ready 必须为 0", (cam0_req_ready === 1'b0));
+        // T+3 拍写 DATA Latch 不影响当拍查表, 所以这一拍就放开 ready
+        chk("装填后 T+3 拍 camN_req_ready 放开",      (cam0_req_ready === 1'b1));
         @(posedge clk);
         @(negedge clk);
-        chk("装填在途结束后 camN_req_ready 放开",    (cam0_req_ready === 1'b1));
         chk("装填后条目变成有效", (dut.tag_valid_vector[0] === 1'b1));
 
         // ------------------------------------------------------------------
@@ -325,7 +326,7 @@ module tb_sdtlb_cam;
 
         // ------------------------------------------------------------------
         // 4) 置无效: 空闲时给一拍 flush_en; 当拍参数被锁存、fill_ready 当拍就拉低 (共 2 拍),
-        //    下一拍才把命中条目清掉; 被挡住的装填等占用结束才被收下
+        //    下一拍才把命中条目清掉; 刷新期间挂起的装填等刷新结束才握手, 但只丢不写
         $display("");
         $display("--------------------------------------------------------------");
         $display("置无效: 空闲时给一拍 flush_en, 命中条目的 Valid 被拉低");
@@ -348,14 +349,25 @@ module tb_sdtlb_cam;
         @(negedge clk);                     // c+2
         chk("置无效第 2 拍生效, 条目变无效",    (dut.tag_valid_vector[0] === 1'b0));
         chk("占用结束后 fill_ready 放开",       (fill_ready === 1'b1));
-        @(posedge clk);                     // -> c+3: 装填进流水
+        @(posedge clk);                     // -> c+3: 这笔装填被丢弃, 没进流水
         fill_valid <= 1'b0;
         @(negedge clk);                     // c+3
-        chk("装填在占用结束后被收下",           (dut.fill_busy_cnt === 2'd1));
-        @(posedge clk);                     // -> c+4: 条目的 valid 置起
-        @(negedge clk);                     // c+4
-        chk("等下来的装填重新占用了刚清掉的条目", (dut.tag_valid_vector[0] === 1'b1));
+        chk("刷新期间挂起的装填没进流水",        (dut.fill_busy_cnt === 2'd0));
+        chk("被丢弃的装填没有落地",              (dut.tag_valid_vector[0] === 1'b0));
         flush_sel <= 1'b0;
+
+        // 这笔装填被丢弃后条目 0 空着, 而后面的场景都以 "条目 0 有效" 为前提
+        // (场景 6 按 0x200 段清条目 0), 所以这里补一笔正常装填把它填回去
+        @(posedge clk);
+        fill_valid <= 1'b1;
+        fill_item  <= '{tag_item: EXP_TAG2, data_item: EXP_DATA};
+        @(negedge clk);
+        chk("补的装填: fill_ready 有效",         (fill_ready === 1'b1));
+        @(posedge clk);                     // 握手
+        fill_valid <= 1'b0;
+        repeat (4) @(posedge clk);          // 等装填流水走完
+        @(negedge clk);
+        chk("补的装填让条目 0 重新有效",         (dut.tag_valid_vector[0] === 1'b1));
 
         // ------------------------------------------------------------------
         // 5) 装填在途时给置无效: 置无效那拍在途装填的 TAG 写使能被门掉,
@@ -430,7 +442,7 @@ module tb_sdtlb_cam;
         $display("满表淘汰 + 置无效: 被丢的装填不能写坏淘汰目标的 DATA");
         @(posedge clk);                     // 连续装填 128 条, 第 i 笔落在 entry i (空闲优先取最低位)
         fill_valid <= 1'b1;
-        for (int i = 0; i < SDTLB_ENTRIES; i++) begin
+        for (int i = 0; i < SDTLB_ITEM_NUM; i++) begin
             fill_item <= '{
                 tag_item : '{pa_base: {13'(i), 5'd0}, pa_up: 5'd0},
                 data_item: '{eid: 11'(i + 1), token_id: 11'(i + 1),

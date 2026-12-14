@@ -48,7 +48,7 @@ package sdecoder_pkg;
         SDTLB_DATA_ITEM_t               data_item;
     } SDTLB_FILL_ITEM_t;
 
-    localparam SDTLB_ENTRIES = 128;
+    localparam SDTLB_ITEM_NUM = 128;
 
     localparam SDMQ_DEPTH = 16;
     localparam SDMQ_RSP_ERR_WIDTH = 5;

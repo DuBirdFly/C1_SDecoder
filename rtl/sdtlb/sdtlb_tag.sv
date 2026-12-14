@@ -11,14 +11,14 @@ import sdecoder_pkg::*;
     // 查表端口 0 (CAM0): accept 有效时广播给全部条目做比较
     input  logic                                cam0_req_en,
     input  logic [PA_WIDTH-1:0]                 cam0_req_pa,
-    output logic [SDTLB_ENTRIES-1:0]            cam0_hit_vector,
+    output logic [SDTLB_ITEM_NUM-1:0]           cam0_hit_vector,
 
     // 查表端口 1 (CAM1)
     input  logic                                cam1_req_en,
     input  logic [PA_WIDTH-1:0]                 cam1_req_pa,
-    output logic [SDTLB_ENTRIES-1:0]            cam1_hit_vector,
+    output logic [SDTLB_ITEM_NUM-1:0]           cam1_hit_vector,
 
-    input  logic [SDTLB_ENTRIES-1:0]            fill_en_vector,
+    input  logic [SDTLB_ITEM_NUM-1:0]           fill_en_vector,
     input  logic [PA_BASE_WIDTH-1:0]            fill_pa_base,
     input  logic [PA_UP_WIDTH-1:0]              fill_pa_up,
 
@@ -28,13 +28,13 @@ import sdecoder_pkg::*;
     input  logic                                flush_sel,
     input  logic [PA_BASE_WIDTH-1:0]            flush_sel_pa,
 
-    output SDTLB_TAG_ITEM_t                     tag_item [SDTLB_ENTRIES],
+    output SDTLB_TAG_ITEM_t                     tag_item [SDTLB_ITEM_NUM],
 
     // 各条目的有效位: 给装填指针判断 "有没有空闲条目"
-    output logic [SDTLB_ENTRIES-1:0]            tag_valid_vector
+    output logic [SDTLB_ITEM_NUM-1:0]           tag_valid_vector
 );
 
-    logic [SDTLB_ENTRIES-1:0] fill_en_vector_icg;
+    logic [SDTLB_ITEM_NUM-1:0] fill_en_vector_icg;
 
     logic [PA_BASE_WIDTH-1:0] fill_pa_base_r;
     logic [PA_UP_WIDTH-1:0]   fill_pa_up_r;
@@ -52,7 +52,7 @@ import sdecoder_pkg::*;
 
     genvar genvar_i;
     generate
-        for (genvar_i = 0; genvar_i < SDTLB_ENTRIES; genvar_i++) begin : gen_tag_item
+        for (genvar_i = 0; genvar_i < SDTLB_ITEM_NUM; genvar_i++) begin : gen_tag_item
             icg u_icg (
                 .CP             (clk                             ),
                 .E              (fill_en_vector[genvar_i]        ),
@@ -88,9 +88,9 @@ import sdecoder_pkg::*;
     endgenerate
 
 `ifdef ASSERT_ON
-    logic [SDTLB_ENTRIES-1:0] flush_match_vector;
+    logic [SDTLB_ITEM_NUM-1:0] flush_match_vector;
 
-    for (genvar_i = 0; genvar_i < SDTLB_ENTRIES; genvar_i++) begin : gen_flush_match
+    for (genvar_i = 0; genvar_i < SDTLB_ITEM_NUM; genvar_i++) begin : gen_flush_match
         assign flush_match_vector[genvar_i] = gen_tag_item[genvar_i].u_tag_item.flush_match_for_assert;
     end
 
