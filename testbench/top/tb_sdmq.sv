@@ -669,6 +669,8 @@ module tb_sdmq;
         do_pop(got);
         chk("场景9: 弹出带 flushed",                  got.flushed === 1'b1);
 
+        repeat (2) wait_cycle();            // 排空流水, 免得断言在仿真结束前还挂着
+
         $display("\n%0d checks, %0d errors", checks, errors);
         if (errors == 0) begin
             $display("RESULT: PASS");
