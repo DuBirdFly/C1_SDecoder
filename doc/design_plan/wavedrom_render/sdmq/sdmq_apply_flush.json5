@@ -1,0 +1,56 @@
+{
+    "head": {
+        "text": "sdmq_apply_flush 申请和刷新冲突",
+        "tock": 0,
+        "every": 1
+    },
+    "signal": [
+        {
+            "name": "clk",
+            "wave": "p........"
+        },
+        {
+            "name": "(sdtlb) flush_en",
+            "wave": "0..10...."
+        },
+        {
+            "name": "(sdtlb) flush_busy",
+            "wave": "0..1.0...",
+            "node": "...e.f..."
+        },
+        {},
+        {
+            "name": "camN_req_item",
+            "wave": "x797..x..",
+            "over": "03....0..",
+            "under": "01.0.10..",
+            "node": ".a.g.hb.."
+        },
+        {},
+        {
+            "name": "(sdmq) flush_en",
+            "wave": "0..10...."
+        },
+        {
+            "name": "(sdmq) camN_miss_item",
+            "wave": "x.79xx7x.",
+            "over": "0.3.0.30.",
+            "node": "..c....d..",
+            "data": [
+                "",
+                "?",
+                ""
+            ]
+        }
+    ],
+    "edge": [
+        "a->c",
+        "b->d",
+        "e->g",
+        "f->h"
+    ],
+    "config": {
+        "hscale": 1,
+        "skin": "default"
+    }
+}
