@@ -34,6 +34,7 @@ module tb_sdmq_item;
 
     logic                       apply_en;
     logic                       apply_flushed;
+    logic                       apply_pw_finish_hit;
     SDTLB_REQ_ITEM_t            apply_item;
 
     logic                       pop_valid;
@@ -67,9 +68,10 @@ module tb_sdmq_item;
         .clk             (clk             ),
         .rst_n           (rst_n           ),
 
-        .apply_en        (apply_en        ),
-        .apply_flushed   (apply_flushed   ),
-        .apply_item      (apply_item      ),
+        .apply_en             (apply_en             ),
+        .apply_flushed        (apply_flushed        ),
+        .apply_pw_finish_hit  (apply_pw_finish_hit  ),
+        .apply_item           (apply_item           ),
 
         .pop_valid       (pop_valid       ),
         .pop_ready       (pop_ready       ),
@@ -158,13 +160,15 @@ module tb_sdmq_item;
         input logic                     flushed = 1'b0
     );
         wait_cycle();
-        apply_en      <= 1'b1;
-        apply_flushed <= flushed;
-        apply_item.pa <= pa;
-        apply_item.id <= id;
+        apply_en             <= 1'b1;
+        apply_flushed        <= flushed;
+        apply_pw_finish_hit  <= 1'b0;
+        apply_item.pa        <= pa;
+        apply_item.id        <= id;
         wait_cycle();                   // 这一沿写条目
-        apply_en      <= 1'b0;
-        apply_flushed <= 1'b0;
+        apply_en             <= 1'b0;
+        apply_flushed        <= 1'b0;
+        apply_pw_finish_hit  <= 1'b0;
     endtask
 
     // 发起 Page Walk: 等条目给出 pw_start_ready 后, 给单拍 pw_start_valid (模拟顶层握手成功)
@@ -202,6 +206,7 @@ module tb_sdmq_item;
     initial begin
         apply_en            = 1'b0;
         apply_flushed       = 1'b0;
+        apply_pw_finish_hit = 1'b0;
         apply_item          = '0;
         pop_ready           = 1'b0;
         pw_start_valid      = 1'b0;
@@ -352,6 +357,32 @@ module tb_sdmq_item;
 
         do_pop();
         chk("场景6: 弹出后 valid = 0",            item.valid === 1'b0);
+
+        // ====================================================================
+        // 场景 7: 申请当拍同时被当拍 PTE 命中 -> 新条目直接带 hit 和 PTE 数据
+        // ====================================================================
+        wait_cycle();
+        apply_en             <= 1'b1;
+        apply_flushed        <= 1'b0;
+        apply_pw_finish_hit  <= 1'b1;
+        apply_item.pa        <= PA_A;
+        apply_item.id        <= ID_A;
+        pw_finish_mark_en    <= 1'b1;
+        pw_finish_mark_self  <= 1'b0;
+        pw_finish_mark_item  <= make_pte(PTE_HIT_BASE, PTE_HIT_UP, '0, 11'h333, 23'h03000);
+        wait_cycle();                   // 这一沿申请与标记同时生效
+        apply_en             <= 1'b0;
+        apply_pw_finish_hit  <= 1'b0;
+        pw_finish_mark_en    <= 1'b0;
+        pw_finish_mark_item  <= make_pte('0, '0, '0, '0, '0);
+        chk("场景7: 申请后 valid = 1",            item.valid === 1'b1);
+        chk("场景7: 申请当拍被 PTE 命中",         item.pw_finish_hit === 1'b1);
+        chk("场景7: 写入 PTE 数据",               (item.pw_eid === 11'h333) && (item.pw_s_pfn === 23'h03000));
+        chk("场景7: 新条目没有发起过 Page Walk",  (item.pw_start === 1'b0) && (item.pw_finish === 1'b0));
+        chk("场景7: 命中后可直接弹出",            pop_valid === 1'b1);
+
+        do_pop();
+        chk("场景7: 弹出后 valid = 0",            item.valid === 1'b0);
 
         $display("\n%0d checks, %0d errors", checks, errors);
         if (errors == 0) begin

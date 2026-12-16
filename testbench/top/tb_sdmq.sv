@@ -710,6 +710,50 @@ module tb_sdmq;
         do_pop(got);
         chk("场景10: 另一条也按 flushed 弹出",    (got.req_id === 8'h31) && (got.flushed === 1'b1));
 
+        next_scenario(11);
+
+        // ====================================================================
+        // 场景 11: PTE 标记当拍恰好有新的 in-flight apply
+        //   新申请也参与本次 PTE 命中, 直接带 pw_finish_hit 和 PTE 数据, 不再发起 Page Walk
+        // ====================================================================
+        fill_sdtlb_ready = 1'b1;
+        do_miss0(PA_A, 8'h40);
+        do_pw_start(start);
+
+        pte = make_pte(PTE_AB_BASE, PTE_AB_UP, '0, 11'h666, 23'h06000);
+        pte.sdmq_start_vector = start.sdmq_start_vector;
+
+        wait (pw_finish_ready === 1'b1);
+        wait_cycle();
+        pw_finish_item  <= pte;
+        pw_finish_valid <= 1'b1;
+        wait_cycle();                       // PTE 握手 -> S_FILL
+        pw_finish_valid <= 1'b0;
+        pw_finish_item  <= '0;
+        wait_cycle();                       // 装填握手 -> S_ISSUE_MARK, 本拍 mark_en = 1
+
+        cam0_miss_en      <= 1'b1;
+        cam0_miss_item.pa <= PA_A;
+        cam0_miss_item.id <= 8'h41;
+        wait_cycle();                       // 这一沿 PTE 标记与新申请同时生效
+        cam0_miss_en   <= 1'b0;
+        cam0_miss_item <= '0;
+
+        idx = find_item(8'h41);
+        chk("场景11: 当拍申请装填成功",            idx >= 0);
+        chk("场景11: 新申请被当拍 PTE 命中",       dut.items[idx].pw_finish_hit === 1'b1);
+        chk("场景11: 新申请写入 PTE 数据",         dut.items[idx].pw_s_pfn === 23'h06000);
+        chk("场景11: 新申请不发起 Page Walk",      (dut.items[idx].pw_start === 1'b0) &&
+                                                  (dut.items[idx].pw_finish === 1'b0));
+
+        wait_cycle();                       // pop_ctrl 寄存一拍
+        do_pop(got);
+        chk("场景11: 先弹出更老的发起条目",        got.req_id === 8'h40);
+        do_pop(got);
+        chk("场景11: 再弹出被命中的新申请",        got.req_id === 8'h41);
+        chk("场景11: 新申请带 hit 与 PTE 数据",    (got.pw_finish_hit === 1'b1) &&
+                                                  (got.pw_s_pfn === 23'h06000));
+
         repeat (2) wait_cycle();            // 排空流水, 免得断言在仿真结束前还挂着
 
         $display("\n%0d checks, %0d errors", checks, errors);

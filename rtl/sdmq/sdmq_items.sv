@@ -53,14 +53,24 @@ import sdecoder_pkg::*;
     logic                  cam0_flush_match;
     logic                  cam1_flush_match;
 
+    logic                  cam0_pw_finish_match;
+    logic                  cam1_pw_finish_match;
+
     logic                  cam0_apply_flushed;
     logic                  cam1_apply_flushed;
+
+    logic                  cam0_apply_pw_finish_hit;
+    logic                  cam1_apply_pw_finish_hit;
 
     logic [SDMQ_DEPTH-1:0] cam0_apply_flushed_vector;
     logic [SDMQ_DEPTH-1:0] cam1_apply_flushed_vector;
 
+    logic [SDMQ_DEPTH-1:0] cam0_apply_pw_finish_hit_vector;
+    logic [SDMQ_DEPTH-1:0] cam1_apply_pw_finish_hit_vector;
+
     wire  [SDMQ_DEPTH-1:0] cam_apply_en_vector;
     wire  [SDMQ_DEPTH-1:0] cam_apply_flushed_vector;
+    wire  [SDMQ_DEPTH-1:0] cam_apply_pw_finish_hit_vector;
     logic [SDMQ_DEPTH-1:0] pw_finish_mark_self_vector;
 
     assign cam0_apply_en_vector = cam0_apply_en ? cam0_free_vector : '0;
@@ -69,15 +79,15 @@ import sdecoder_pkg::*;
     assign pw_finish_mark_self_vector = pw_finish_mark_item.sdmq_start_vector;
 
     // =====================================================================
-    // 刷新与申请同拍: 申请在先, 刷新在后, 新申请的条目直接标记为 flushed
+    // 判断当拍 flush_en 是否恰好可以刷新在途 apply
     // =====================================================================
-    sdmq_flush_match u_cam0_flush_match (
+    sdmq_flush_match u_cam0_flush_match_apply (
         .req_pa         (cam0_apply_item.pa     ),
         .flush_sel_pa   (flush_sel_pa           ),
         .match          (cam0_flush_match       )
     );
 
-    sdmq_flush_match u_cam1_flush_match (
+    sdmq_flush_match u_cam1_flush_match_apply (
         .req_pa         (cam1_apply_item.pa     ),
         .flush_sel_pa   (flush_sel_pa           ),
         .match          (cam1_flush_match       )
@@ -89,6 +99,37 @@ import sdecoder_pkg::*;
     assign cam0_apply_flushed_vector = cam0_apply_en_vector & {SDMQ_DEPTH{cam0_apply_flushed}};
     assign cam1_apply_flushed_vector = cam1_apply_en_vector & {SDMQ_DEPTH{cam1_apply_flushed}};
     assign cam_apply_flushed_vector  = cam0_apply_flushed_vector | cam1_apply_flushed_vector;
+
+    // =====================================================================
+    // 判断当拍 pw_finish_mark_en 是否恰好可以命中在途 apply
+    // =====================================================================
+    pa_in_range_match u_cam0_pw_finish_match_apply (
+        .pa_base        (pw_finish_mark_item.pa_base                    ),
+        .pa_up          (pw_finish_mark_item.pa_up                      ),
+        .pa             (cam0_apply_item.pa[PA_WIDTH-1:PA_BASE_LSB]     ),
+        .match          (cam0_pw_finish_match                           )
+    );
+
+    pa_in_range_match u_cam1_pw_finish_match_apply (
+        .pa_base        (pw_finish_mark_item.pa_base                    ),
+        .pa_up          (pw_finish_mark_item.pa_up                      ),
+        .pa             (cam1_apply_item.pa[PA_WIDTH-1:PA_BASE_LSB]     ),
+        .match          (cam1_pw_finish_match                           )
+    );
+
+    assign cam0_apply_pw_finish_hit = pw_finish_mark_en &
+                                      (pw_finish_mark_item.err == '0) &
+                                      cam0_pw_finish_match;
+    assign cam1_apply_pw_finish_hit = pw_finish_mark_en &
+                                      (pw_finish_mark_item.err == '0) &
+                                      cam1_pw_finish_match;
+
+    assign cam0_apply_pw_finish_hit_vector = cam0_apply_en_vector &
+                                             {SDMQ_DEPTH{cam0_apply_pw_finish_hit}};
+    assign cam1_apply_pw_finish_hit_vector = cam1_apply_en_vector &
+                                             {SDMQ_DEPTH{cam1_apply_pw_finish_hit}};
+    assign cam_apply_pw_finish_hit_vector  = cam0_apply_pw_finish_hit_vector |
+                                             cam1_apply_pw_finish_hit_vector;
 
     // =====================================================================
     // 找空闲条目: cam0 从低往高找, cam1 从高往低找
@@ -149,6 +190,7 @@ import sdecoder_pkg::*;
 
             wire SDTLB_REQ_ITEM_t apply_item = cam0_apply_en_vector[genvar_i] ?
                                                cam0_apply_item : cam1_apply_item;
+            wire apply_pw_finish_hit = cam_apply_pw_finish_hit_vector[genvar_i];
 
             sdmq_item u_item (
                 .clk                  (clk                                 ),
@@ -156,6 +198,7 @@ import sdecoder_pkg::*;
 
                 .apply_en             (cam_apply_en_vector[genvar_i]       ),
                 .apply_flushed        (cam_apply_flushed_vector[genvar_i]  ),
+                .apply_pw_finish_hit  (apply_pw_finish_hit                 ),
                 .apply_item           (apply_item                          ),
 
                 .pop_valid            (pop_valid_vector[genvar_i]          ),
@@ -210,6 +253,10 @@ import sdecoder_pkg::*;
     // 刷新命中的申请最多 1 笔 (与 camN_apply_en_vector 的 onehot0 一致)
     `assert_clk(a_cam0_apply_flushed_onehot0, $onehot0(cam0_apply_flushed_vector))
     `assert_clk(a_cam1_apply_flushed_onehot0, $onehot0(cam1_apply_flushed_vector))
+
+    // 当拍 PTE 命中在途申请的最多 1 笔 (与 camN_apply_en_vector 的 onehot0 一致)
+    `assert_clk(a_cam0_apply_pw_finish_hit_onehot0, $onehot0(cam0_apply_pw_finish_hit_vector))
+    `assert_clk(a_cam1_apply_pw_finish_hit_onehot0, $onehot0(cam1_apply_pw_finish_hit_vector))
 `endif
 
 endmodule

@@ -10,8 +10,10 @@ import sdecoder_pkg::*;
 
     // 申请
     // apply_flushed: 申请当拍恰好被软件刷新命中, 新条目直接带 flushed 标志
+    // apply_pw_finish_hit: 申请当拍恰好被当拍 PTE 命中, 新条目直接带 pw_finish_hit 和 PTE 数据
     input  logic                            apply_en,
     input  logic                            apply_flushed,
+    input  logic                            apply_pw_finish_hit,
     input  SDTLB_REQ_ITEM_t                 apply_item,
 
     // 弹出
@@ -54,9 +56,6 @@ import sdecoder_pkg::*;
         .match          (flush_sel_match)
     );
 
-    // 置无效只对有效条目生效: 对无效条目进行 flushed 没有意义, apply 时由 apply_flushed 给出初值
-    wire flush_hit_en = flush_en & (flush_all | (flush_sel & flush_sel_match)) & item.valid;
-
     pa_in_range_match u_pte_range_match (
         .pa_base        (pw_finish_mark_item.pa_base),
         .pa_up          (pw_finish_mark_item.pa_up),
@@ -66,6 +65,12 @@ import sdecoder_pkg::*;
 
     // 只有有效条目参与 PTE 的 CAM 比较: 已弹出条目的 req_pa 是残留值, 不能算命中
     assign pw_finish_match = pw_finish_range_match & item.valid;
+
+    // 当拍申请也参与本次 PTE 命中: sdmq_items 用 incoming PA 单独比出 apply_pw_finish_hit
+    wire apply_pw_finish_hit_en = apply_en & pw_finish_mark_en & apply_pw_finish_hit;
+    wire pw_finish_hit_en = (pw_finish_mark_en & (pw_finish_mark_item.err == '0) & pw_finish_match) |
+                            apply_pw_finish_hit_en;
+    wire pw_finish_data_en = (pw_finish_mark_en & pw_finish_mark_self) | pw_finish_hit_en;
 
     // =====================================================================
     // 控制类字段
@@ -89,7 +94,7 @@ import sdecoder_pkg::*;
         else if (apply_en) begin
             item.flushed <= apply_flushed;
         end
-        else if (flush_hit_en) begin
+        else if (flush_en & (flush_all | (flush_sel & flush_sel_match)) & item.valid) begin
             item.flushed <= 1'b1;
         end
     end
@@ -123,9 +128,9 @@ import sdecoder_pkg::*;
             item.pw_finish_hit <= 1'b0;
         end
         else if (apply_en) begin
-            item.pw_finish_hit <= 1'b0;
+            item.pw_finish_hit <= apply_pw_finish_hit_en;
         end
-        else if (pw_finish_mark_en & (pw_finish_mark_item.err == '0) & pw_finish_match) begin
+        else if (pw_finish_hit_en) begin
             item.pw_finish_hit <= 1'b1;
         end
     end
@@ -141,15 +146,13 @@ import sdecoder_pkg::*;
     end
 
     always_ff @(posedge clk) begin
-        if (pw_finish_mark_en) begin
-            if (pw_finish_mark_self | ((pw_finish_mark_item.err == '0) & pw_finish_match)) begin
-                item.pw_pa_base         <= pw_finish_mark_item.pa_base;
-                item.pw_eid             <= pw_finish_mark_item.eid;
-                item.pw_token_id        <= pw_finish_mark_item.token_id;
-                item.pw_token_value     <= pw_finish_mark_item.token_value;
-                item.pw_s_pfn           <= pw_finish_mark_item.s_pfn;
-                item.pw_err             <= pw_finish_mark_item.err;
-            end
+        if (pw_finish_data_en) begin
+            item.pw_pa_base         <= pw_finish_mark_item.pa_base;
+            item.pw_eid             <= pw_finish_mark_item.eid;
+            item.pw_token_id        <= pw_finish_mark_item.token_id;
+            item.pw_token_value     <= pw_finish_mark_item.token_value;
+            item.pw_s_pfn           <= pw_finish_mark_item.s_pfn;
+            item.pw_err             <= pw_finish_mark_item.err;
         end
     end
 
@@ -190,6 +193,8 @@ import sdecoder_pkg::*;
     // =====================================================================
     // 申请只能落在无效条目上; 其余事件只能落在有效条目上
     `assert_clk(a_apply_on_invalid, (apply_en |-> !item.valid))
+    `assert_clk(a_apply_pw_finish_hit_contract,
+                (apply_pw_finish_hit |-> (apply_en & pw_finish_mark_en & (pw_finish_mark_item.err == '0))))
     `assert_clk(a_pop_on_valid, (pop_en |-> item.valid))
     `assert_clk(a_pw_finish_mark_self_on_valid, ((pw_finish_mark_en & pw_finish_mark_self) |-> item.valid))
 
