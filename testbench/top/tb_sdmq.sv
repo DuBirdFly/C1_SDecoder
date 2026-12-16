@@ -29,9 +29,9 @@ module tb_sdmq;
     localparam logic [PA_BASE_WIDTH-1:0] PTE_AB_BASE = {13'h010, 5'd3};
     localparam logic [PA_UP_WIDTH-1:0]   PTE_AB_UP   = 5'd5;
 
-    localparam logic [REQ_ID_WIDTH-1:0] ID_A = 8'h10;
-    localparam logic [REQ_ID_WIDTH-1:0] ID_B = 8'h11;
-    localparam logic [REQ_ID_WIDTH-1:0] ID_C = 8'h12;
+    localparam logic [REQ_ID_WIDTH-1:0] ID_A = REQ_ID_WIDTH'(8'h10);
+    localparam logic [REQ_ID_WIDTH-1:0] ID_B = REQ_ID_WIDTH'(8'h11);
+    localparam logic [REQ_ID_WIDTH-1:0] ID_C = REQ_ID_WIDTH'(8'h12);
 
     localparam logic [SDMQ_RSP_ERR_WIDTH-1:0] ERR_PAGE_FAULT = 5'b0_0001;
 
@@ -468,12 +468,12 @@ module tb_sdmq;
         // 场景 6: almost_full 门限
         // ====================================================================
         for (int i = 0; i < 14; i++) begin
-            loop_id = 8'h40 + i[REQ_ID_WIDTH-1:0];
+            loop_id = REQ_ID_WIDTH'(8'h40) + i[REQ_ID_WIDTH-1:0];
             do_miss0(PA_A, loop_id);
         end
         chk("场景6: 14 个已用时 almost_full = 0", almost_full === 1'b0);
 
-        do_miss0(PA_A, 8'h4e);
+        do_miss0(PA_A, REQ_ID_WIDTH'(8'h4e));
         chk("场景6: 15 个已用时 almost_full = 1", almost_full === 1'b1);
 
         do_flush_all();
@@ -498,7 +498,7 @@ module tb_sdmq;
         for (int c = 0; c < SDMQ_DEPTH; c++) begin
             cam1_miss_en      <= 1'b1;
             cam1_miss_item.pa <= PA_A;
-            cam1_miss_item.id <= 8'h20 + c[7:0];
+            cam1_miss_item.id <= REQ_ID_WIDTH'(8'h20) + c[REQ_ID_WIDTH-1:0];
             wait_cycle();                   // 这一沿装填
         end
         cam1_miss_en   <= 1'b0;
@@ -512,8 +512,8 @@ module tb_sdmq;
         chk("场景7: 16 个条目都装填成功",      n_cnt == 16);
         chk("场景7: 占满后 almost_full = 1",   almost_full === 1'b1);
 
-        idx_a = find_item(8'h20);       // 最老: 第 1 拍写进去的
-        idx_b = find_item(8'h21);       // 次老: 第 2 拍写进去的
+        idx_a = find_item(REQ_ID_WIDTH'(8'h20));       // 最老: 第 1 拍写进去的
+        idx_b = find_item(REQ_ID_WIDTH'(8'h21));       // 次老: 第 2 拍写进去的
         chk("场景7: cam1 从高往低找空闲条目",  (idx_a === (SDMQ_DEPTH - 1)) && (idx_b === (SDMQ_DEPTH - 2)));
 
         // 连续 2 拍 pw_start_valid (2 个状态机), 依次取走最老 / 次老
@@ -550,7 +550,7 @@ module tb_sdmq;
         // 在途的最老条目不能被弹, 其余 15 条按年龄依次被取走 (idx1 .. idx15)
         for (int i = 0; i < 15; i++) begin
             do_pop_ready_high(got);
-            chk($sformatf("场景7: 第 %0d 个弹出的条目按年龄", i + 1), got.req_id === (8'h21 + i[7:0]));
+            chk($sformatf("场景7: 第 %0d 个弹出的条目按年龄", i + 1), got.req_id === (REQ_ID_WIDTH'(8'h21) + i[REQ_ID_WIDTH-1:0]));
         end
         sdmq_pop_ready = 1'b0;              // 15 条弹完后把 ready 拉低
         chk("场景7: 可弹的 15 条弹完后 pop_valid = 0", sdmq_pop_valid === 1'b0);
@@ -568,7 +568,7 @@ module tb_sdmq;
         repeat (8) wait_cycle();
         chk("场景7: ready 低 8 拍里 pop_item 不变",   sdmq_pop_item === got);
         chk("场景7: ready 低 8 拍里 pop_valid 保持 1", sdmq_pop_valid === 1'b1);
-        chk("场景7: 待弹出的是最老的 idx0",           got.req_id === 8'h20);
+        chk("场景7: 待弹出的是最老的 idx0",           got.req_id === REQ_ID_WIDTH'(8'h20));
 
         // ready 拉高一拍, 这一拍把它取走
         sdmq_pop_ready = 1'b1;
@@ -678,10 +678,10 @@ module tb_sdmq;
         wait_cycle();
         cam0_miss_en      <= 1'b1;
         cam0_miss_item.pa <= PA_A;
-        cam0_miss_item.id <= 8'h30;
+        cam0_miss_item.id <= REQ_ID_WIDTH'(8'h30);
         cam1_miss_en      <= 1'b1;
         cam1_miss_item.pa <= PA_C;
-        cam1_miss_item.id <= 8'h31;
+        cam1_miss_item.id <= REQ_ID_WIDTH'(8'h31);
         flush_en          <= 1'b1;
         flush_sel         <= 1'b1;
         flush_sel_pa      <= {PA_A[PA_WIDTH-1:PA_HIGH_LSB], 5'd0};
@@ -694,8 +694,8 @@ module tb_sdmq;
         flush_sel         <= 1'b0;
         flush_sel_pa      <= '0;
 
-        idx_a = find_item(8'h30);
-        idx   = find_item(8'h31);
+        idx_a = find_item(REQ_ID_WIDTH'(8'h30));
+        idx   = find_item(REQ_ID_WIDTH'(8'h31));
         chk("场景10: 两笔申请都装填成功",         (idx_a >= 0) && (idx >= 0));
         chk("场景10: 命中段的新申请直接 flushed", dut.items[idx_a].flushed === 1'b1);
         chk("场景10: 不同段的申请不受刷新影响",   dut.items[idx].flushed === 1'b0);
@@ -703,12 +703,12 @@ module tb_sdmq;
         wait_cycle();                       // pop_ctrl 寄存一拍
         chk("场景10: 刷新条目可弹出",             sdmq_pop_valid === 1'b1);
         do_pop(got);
-        chk("场景10: 先弹出被刷新的更老条目",     got.req_id === 8'h30);
+        chk("场景10: 先弹出被刷新的更老条目",     got.req_id === REQ_ID_WIDTH'(8'h30));
         chk("场景10: 弹出的条目带 flushed",       got.flushed === 1'b1);
 
         do_flush_all();
         do_pop(got);
-        chk("场景10: 另一条也按 flushed 弹出",    (got.req_id === 8'h31) && (got.flushed === 1'b1));
+        chk("场景10: 另一条也按 flushed 弹出",    (got.req_id === REQ_ID_WIDTH'(8'h31)) && (got.flushed === 1'b1));
 
         next_scenario(11);
 
@@ -717,7 +717,7 @@ module tb_sdmq;
         //   新申请也参与本次 PTE 命中, 直接带 pw_finish_hit 和 PTE 数据, 不再发起 Page Walk
         // ====================================================================
         fill_sdtlb_ready = 1'b1;
-        do_miss0(PA_A, 8'h40);
+        do_miss0(PA_A, REQ_ID_WIDTH'(8'h40));
         do_pw_start(start);
 
         pte = make_pte(PTE_AB_BASE, PTE_AB_UP, '0, 11'h666, 23'h06000);
@@ -734,12 +734,12 @@ module tb_sdmq;
 
         cam0_miss_en      <= 1'b1;
         cam0_miss_item.pa <= PA_A;
-        cam0_miss_item.id <= 8'h41;
+        cam0_miss_item.id <= REQ_ID_WIDTH'(8'h41);
         wait_cycle();                       // 这一沿 PTE 标记与新申请同时生效
         cam0_miss_en   <= 1'b0;
         cam0_miss_item <= '0;
 
-        idx = find_item(8'h41);
+        idx = find_item(REQ_ID_WIDTH'(8'h41));
         chk("场景11: 当拍申请装填成功",            idx >= 0);
         chk("场景11: 新申请被当拍 PTE 命中",       dut.items[idx].pw_finish_hit === 1'b1);
         chk("场景11: 新申请写入 PTE 数据",         dut.items[idx].pw_s_pfn === 23'h06000);
@@ -748,9 +748,9 @@ module tb_sdmq;
 
         wait_cycle();                       // pop_ctrl 寄存一拍
         do_pop(got);
-        chk("场景11: 先弹出更老的发起条目",        got.req_id === 8'h40);
+        chk("场景11: 先弹出更老的发起条目",        got.req_id === REQ_ID_WIDTH'(8'h40));
         do_pop(got);
-        chk("场景11: 再弹出被命中的新申请",        got.req_id === 8'h41);
+        chk("场景11: 再弹出被命中的新申请",        got.req_id === REQ_ID_WIDTH'(8'h41));
         chk("场景11: 新申请带 hit 与 PTE 数据",    (got.pw_finish_hit === 1'b1) &&
                                                   (got.pw_s_pfn === 23'h06000));
 

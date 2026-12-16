@@ -17,7 +17,7 @@ module tb_sdmq_item;
 
     // 测试地址: {PA[47:35], PA[34:30], PA[29:0]}
     localparam logic [PA_WIDTH-1:0]     PA_A = {13'h010, 5'd4, 30'h0};
-    localparam logic [REQ_ID_WIDTH-1:0] ID_A = 8'h10;
+    localparam logic [REQ_ID_WIDTH-1:0] ID_A = REQ_ID_WIDTH'(8'h10);
 
     // 命中 PA_A 的 PTE 范围: PA[47:35] 相同, PA[34:30] 落在 [3, 4]
     localparam logic [PA_BASE_WIDTH-1:0] PTE_HIT_BASE  = {13'h010, 5'd3};

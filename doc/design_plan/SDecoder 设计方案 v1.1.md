@@ -1147,7 +1147,7 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 | `GUID_WIDTH` | 11 |
 | `HANDLE_ID_WIDTH` | 11 |
 | `HANDLE_KEY_WIDTH` | 10 |
-| `REQ_ID_WIDTH` | 8 |
+| `REQ_ID_WIDTH` | 4 |
 | `SDTLB_ITEM_NUM` | 128 |
 | `SDMQ_DEPTH` | 16 |
 | `SDIOR_DATA_WIDTH` | 64 |
@@ -1167,7 +1167,7 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 - [ ] 缺校验位章节: "ECC 校验" 或 "奇偶校验", 待讨论
 - [ ] 缺预取机制: 待讨论
 - [ ] IOR 基址需要再考虑一下, 现在的基址是随便填的
-- [ ] `REQ_ID_WIDTH` 可能改成 4 比较好, 一般不会有那么多在途请求
+- [x] `REQ_ID_WIDTH` 可能改成 4 比较好, 一般不会有那么多在途请求
 
 **待做的未完成项**
 
@@ -1179,10 +1179,10 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 - [x] 禁止 SDMQ 在装填 SDTLB 时撤销 valid 信号
 - [x] 刷新期间, 禁止查表生效
 - [ ] `sdior` 里不要用 `_q` 后缀表示 ff
-- [ ] SDMQ 中, 若 "刷新" 恰好命中在途的 "申请", 则该 "申请" 需要被标记为 "flushed"
+- [x] SDMQ 中, 若 "刷新" 恰好命中在途的 "申请", 则该 "申请" 需要被标记为 "flushed"
 - [ ] 改为 2 拍 CAM 查表
 - [ ] 补充 SDTLB "装填 & 查表" 的时序图
-- [ ] `REQ_ID_WIDTH` 从 8 改为 4, 可能会有影响
-- [ ] `PW_RDATA_WIDTH` 从 128 改为 256, 可能会有影响
+- [x] `REQ_ID_WIDTH` 从 8 改为 4, 可能会有影响
+- [x] `PW_RDATA_WIDTH` 从 128 改为 256, 可能会有影响
 - [ ] 写一份用到的 sv 新语法, 需要评审一下, 以避免 EDA 工具支持度不够 (vcs, FPGA, emulator, dc/fc)
-- [ ] 先实际预期 X 的传播情况, 以后要试试悲观预期 (xmerge 仿真性能损耗很高)
+- [x] 先实际预期 X 的传播情况, 以后有机会试试悲观预期 (xmerge 仿真性能损耗很高)
