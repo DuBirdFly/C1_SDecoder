@@ -6,7 +6,7 @@
 -timescale=1ns/1ps  // 设置初始的默认仿真时间单位
 -Mupdate            // 增量编译
 
-
+-xprop=tmerge       // X 态传播模式 (vmerge:乐观, tmerge: 实际, xmerge: 悲观)
 // -top top            // 指定顶层模块
 // -notice             // 更详细的 log 信息
 // -diag timescale     // 打印 module timescale 以及其来源

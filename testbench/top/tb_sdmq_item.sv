@@ -165,10 +165,14 @@ module tb_sdmq_item;
         apply_pw_finish_hit  <= 1'b0;
         apply_item.pa        <= pa;
         apply_item.id        <= id;
+        flush_en             <= flushed;
+        flush_all            <= flushed;
         wait_cycle();                   // 这一沿写条目
         apply_en             <= 1'b0;
         apply_flushed        <= 1'b0;
         apply_pw_finish_hit  <= 1'b0;
+        flush_en             <= 1'b0;
+        flush_all            <= 1'b0;
     endtask
 
     // 发起 Page Walk: 等条目给出 pw_start_ready 后, 给单拍 pw_start_valid (模拟顶层握手成功)

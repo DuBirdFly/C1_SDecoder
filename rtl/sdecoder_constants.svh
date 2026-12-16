@@ -3,7 +3,7 @@
 
 `ifdef ASSERT_ON
 
-    `define ASSERT_MSG_LABELED(label) `"[ERROR] [ASSERT]: Assertion 'label' failed`"
+    `define ASSERT_MSG_LABELED(label) `"[SDECODER] [ERROR] [ASSERT]: Assertion 'label' failed`"
 
     `define assert_clk(label,when) \
         label : assert property (@(posedge clk) disable iff (!rst_n || (rst_n === 1'bx)) when) else \

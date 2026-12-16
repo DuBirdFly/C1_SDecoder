@@ -9,11 +9,9 @@ import sdecoder_pkg::*;
     input  logic                            rst_n,
 
     // 申请
-    // apply_flushed: 申请当拍恰好被软件刷新命中, 新条目直接带 flushed 标志
-    // apply_pw_finish_hit: 申请当拍恰好被当拍 PTE 命中, 新条目直接带 pw_finish_hit 和 PTE 数据
     input  logic                            apply_en,
-    input  logic                            apply_flushed,
-    input  logic                            apply_pw_finish_hit,
+    input  logic                            apply_flushed,       // 申请当拍恰好被软件刷新命中
+    input  logic                            apply_pw_finish_hit, // 申请当拍恰好被当拍 PTE 命中
     input  SDTLB_REQ_ITEM_t                 apply_item,
 
     // 弹出
@@ -40,7 +38,6 @@ import sdecoder_pkg::*;
 );
 
     logic flush_sel_match;
-    logic pw_finish_match;
     logic pw_finish_range_match;
 
     wire pop_en = pop_valid & pop_ready;
@@ -63,15 +60,6 @@ import sdecoder_pkg::*;
         .match          (pw_finish_range_match)
     );
 
-    // 只有有效条目参与 PTE 的 CAM 比较: 已弹出条目的 req_pa 是残留值, 不能算命中
-    assign pw_finish_match = pw_finish_range_match & item.valid;
-
-    // 当拍申请也参与本次 PTE 命中: sdmq_items 用 incoming PA 单独比出 apply_pw_finish_hit
-    wire apply_pw_finish_hit_en = apply_en & pw_finish_mark_en & apply_pw_finish_hit;
-    wire pw_finish_hit_en = (pw_finish_mark_en & (pw_finish_mark_item.err == '0) & pw_finish_match) |
-                            apply_pw_finish_hit_en;
-    wire pw_finish_data_en = (pw_finish_mark_en & pw_finish_mark_self) | pw_finish_hit_en;
-
     // =====================================================================
     // 控制类字段
     // =====================================================================
@@ -92,10 +80,17 @@ import sdecoder_pkg::*;
             item.flushed <= 1'b0;
         end
         else if (apply_en) begin
-            item.flushed <= apply_flushed;
+            if (apply_flushed) begin
+                item.flushed <= 1'b1;
+            end
+            else begin
+                item.flushed <= 1'b0;
+            end
         end
-        else if (flush_en & (flush_all | (flush_sel & flush_sel_match)) & item.valid) begin
-            item.flushed <= 1'b1;
+        else if (flush_en & item.valid) begin
+            if (flush_all | (flush_sel & flush_sel_match)) begin
+                item.flushed <= 1'b1;
+            end
         end
     end
 
@@ -128,10 +123,17 @@ import sdecoder_pkg::*;
             item.pw_finish_hit <= 1'b0;
         end
         else if (apply_en) begin
-            item.pw_finish_hit <= apply_pw_finish_hit_en;
+            if (apply_pw_finish_hit) begin
+                item.pw_finish_hit <= 1'b1;
+            end
+            else begin
+                item.pw_finish_hit <= 1'b0;
+            end
         end
-        else if (pw_finish_hit_en) begin
-            item.pw_finish_hit <= 1'b1;
+        else if (pw_finish_mark_en) begin
+            if (item.valid & (pw_finish_mark_item.err == '0) & pw_finish_range_match) begin
+                item.pw_finish_hit <= 1'b1;
+            end
         end
     end
 
@@ -146,13 +148,18 @@ import sdecoder_pkg::*;
     end
 
     always_ff @(posedge clk) begin
-        if (pw_finish_data_en) begin
-            item.pw_pa_base         <= pw_finish_mark_item.pa_base;
-            item.pw_eid             <= pw_finish_mark_item.eid;
-            item.pw_token_id        <= pw_finish_mark_item.token_id;
-            item.pw_token_value     <= pw_finish_mark_item.token_value;
-            item.pw_s_pfn           <= pw_finish_mark_item.s_pfn;
-            item.pw_err             <= pw_finish_mark_item.err;
+        if (pw_finish_mark_en) begin
+            if (pw_finish_mark_self |
+                apply_pw_finish_hit |
+                (item.valid & (pw_finish_mark_item.err == '0) & pw_finish_range_match)
+            ) begin
+                item.pw_pa_base         <= pw_finish_mark_item.pa_base;
+                item.pw_eid             <= pw_finish_mark_item.eid;
+                item.pw_token_id        <= pw_finish_mark_item.token_id;
+                item.pw_token_value     <= pw_finish_mark_item.token_value;
+                item.pw_s_pfn           <= pw_finish_mark_item.s_pfn;
+                item.pw_err             <= pw_finish_mark_item.err;
+            end
         end
     end
 
@@ -193,8 +200,6 @@ import sdecoder_pkg::*;
     // =====================================================================
     // 申请只能落在无效条目上; 其余事件只能落在有效条目上
     `assert_clk(a_apply_on_invalid, (apply_en |-> !item.valid))
-    `assert_clk(a_apply_pw_finish_hit_contract,
-                (apply_pw_finish_hit |-> (apply_en & pw_finish_mark_en & (pw_finish_mark_item.err == '0))))
     `assert_clk(a_pop_on_valid, (pop_en |-> item.valid))
     `assert_clk(a_pw_finish_mark_self_on_valid, ((pw_finish_mark_en & pw_finish_mark_self) |-> item.valid))
 
@@ -207,6 +212,19 @@ import sdecoder_pkg::*;
 
     // pw_finish 不可能先于 pw_start 出现 (pw_start 为 0 时 pw_finish 必须为 0)
     `assert_clk(a_pw_finish_needs_start, (item.pw_finish |-> item.pw_start))
+
+    // =====================================================================
+    // 断言: 同拍 flush_en / pw_finish_mark_en 命中在途 apply 时的接口约定
+    // =====================================================================
+
+    // apply_flushed 为 1 时, apply_en 和 flush_en 必然是 1
+    `assert_clk(a_apply_flushed_contract, (apply_flushed |-> (apply_en & flush_en)))
+
+    // apply_pw_finish_hit 为 1 时, apply_en / pw_finish_mark_en 为 1 且 PTE 结果无错
+    `assert_clk(
+        a_apply_pw_finish_hit_contract,
+        (apply_pw_finish_hit |-> (apply_en & pw_finish_mark_en & (pw_finish_mark_item.err == '0)))
+    )
 
 `endif
 

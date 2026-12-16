@@ -1185,3 +1185,4 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 - [ ] `REQ_ID_WIDTH` 从 8 改为 4, 可能会有影响
 - [ ] `PW_RDATA_WIDTH` 从 128 改为 256, 可能会有影响
 - [ ] 写一份用到的 sv 新语法, 需要评审一下, 以避免 EDA 工具支持度不够 (vcs, FPGA, emulator, dc/fc)
+- [ ] 先实际预期 X 的传播情况, 以后要试试悲观预期 (xmerge 仿真性能损耗很高)
