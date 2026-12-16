@@ -45,6 +45,15 @@ import sdecoder_pkg::*;
     );
 
 `ifdef ASSERT_ON
+    // =====================================================================
+    // valid / ready 握手协议
+    // =====================================================================
+    // pw_start_valid 由 SDPWU_CTRL 发起: valid 拉高后到握手前不能撤销
+    // 荷载 pw_start_item 由 SDMQ 在 ready 侧给出, 设计方案允许 ready 及其荷载中途变化,
+    // 因此这里不写标准的 data 保持断言
+    `assert_clk(a_pw_start_valid_hold, ((pw_start_valid & !pw_start_ready) |=> pw_start_valid))
+
+    // 选出来的最老条目必须严格 onehot0
     `assert_clk(a_pw_start_oldest_onehot, $onehot0(pw_start_oldest_vector))
 `endif
 

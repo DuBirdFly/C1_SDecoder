@@ -441,6 +441,21 @@ import sdecoder_pkg::*;
     );
 
 `ifdef ASSERT_ON
+    // =====================================================================
+    // valid / ready 握手协议
+    // =====================================================================
+    // cam0_req: valid 拉高后到握手前不能撤销, 荷载保持不变
+    `assert_clk(a_cam0_req_valid_hold,  ((cam0_req_valid & !cam0_req_ready) |=> cam0_req_valid))
+    `assert_clk(a_cam0_req_item_stable, ((cam0_req_valid & !cam0_req_ready) |=> $stable(cam0_req_item)))
+
+    // cam1_req
+    `assert_clk(a_cam1_req_valid_hold,  ((cam1_req_valid & !cam1_req_ready) |=> cam1_req_valid))
+    `assert_clk(a_cam1_req_item_stable, ((cam1_req_valid & !cam1_req_ready) |=> $stable(cam1_req_item)))
+
+    // fill
+    `assert_clk(a_fill_valid_hold, ((fill_valid & !fill_ready) |=> fill_valid))
+    `assert_clk(a_fill_item_stable, ((fill_valid & !fill_ready) |=> $stable(fill_item)))
+
     // 装填目标必须严格 one-hot (否则这次装填会漏填 / 多填条目)
     `assert_clk(a_fill_onehot0, (fill_en |-> $onehot(fill_en_vector_st0)))
 

@@ -168,6 +168,26 @@ import sdecoder_pkg::*;
     );
 
 `ifdef ASSERT_ON
+    // =====================================================================
+    // valid / ready 握手协议
+    // =====================================================================
+    // fill_sdtlb
+    `assert_clk(a_fill_sdtlb_valid_hold, ((fill_sdtlb_valid & !fill_sdtlb_ready) |=> fill_sdtlb_valid))
+    `assert_clk(a_fill_sdtlb_item_stable, ((fill_sdtlb_valid & !fill_sdtlb_ready) |=> $stable(fill_sdtlb_item)))
+
+    // sdmq_pop
+    `assert_clk(a_sdmq_pop_valid_hold, ((sdmq_pop_valid & !sdmq_pop_ready) |=> sdmq_pop_valid))
+    `assert_clk(a_sdmq_pop_item_stable, ((sdmq_pop_valid & !sdmq_pop_ready) |=> $stable(sdmq_pop_item)))
+
+    // pw_finish 从 SDPWU 进来: valid 拉高后到握手前不能撤销, 荷载保持不变
+    `assert_clk(a_pw_finish_valid_hold,  ((pw_finish_valid & !pw_finish_ready) |=> pw_finish_valid))
+    `assert_clk(a_pw_finish_item_stable, ((pw_finish_valid & !pw_finish_ready) |=> $stable(pw_finish_item)))
+
+    // pw_start 的 valid 由 SDPWU_CTRL 发起: valid 拉高后到握手前不能撤销
+    // 荷载 pw_start_item 由 SDMQ 在 ready 侧给出, 设计方案允许 ready 及其荷载中途变化,
+    // 因此这里不写标准的 data 保持断言
+    `assert_clk(a_pw_start_valid_hold, ((pw_start_valid & !pw_start_ready) |=> pw_start_valid))
+
     // 注: 申请方向 (找空闲条目 / 两路不重叠 / 计数) 的约束都在 sdmq_items 里兜,
     //     这里只留跨模块的性质
 

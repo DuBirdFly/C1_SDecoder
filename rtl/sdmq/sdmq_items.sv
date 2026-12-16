@@ -230,6 +230,13 @@ import sdecoder_pkg::*;
     endgenerate
 
 `ifdef ASSERT_ON
+    // =====================================================================
+    // valid / ready 握手协议
+    // =====================================================================
+    // 注: 本模块的 pop_valid_vector / pop_ready_vector 与
+    //     pw_start_valid_vector / pw_start_ready_vector 是条目级的候选/授权向量;
+    //     逐条目的 valid 保持断言在 sdmq_item, 带荷载的握手在外层模块
+
     // 申请向量的 one-hot0 与两路不重叠
     `assert_clk(a_cam0_apply_onehot0, $onehot0(cam0_apply_en_vector))
     `assert_clk(a_cam1_apply_onehot0, $onehot0(cam1_apply_en_vector))

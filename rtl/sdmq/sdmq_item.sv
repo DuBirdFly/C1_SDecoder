@@ -187,10 +187,13 @@ import sdecoder_pkg::*;
 
 `ifdef ASSERT_ON
     // =====================================================================
-    // 握手协议
+    // valid / ready 握手协议
     // =====================================================================
     // pop_valid 是握手的 valid: 拉起后不能撤销, 要么当拍握手, 要么一直保持到握手为止
     `assert_clk(a_pop_valid_hold, ((pop_valid & !pop_ready) |=> pop_valid))
+    // 注: 条目级 pop_valid 是 "可弹出候选" 标志, item 在等待期间仍可能被 PTE 标记更新;
+    //     对外弹出荷载的稳定性由 sdmq_pop_ctrl 寄存后保证 (见其 a_pop_item_stable)
+    //     [TODO] 也许让 sdmq_valid 本身来控制更好?
 
     // pw_start_valid 是握手当拍打来的, 只能打到已经 ready 的条目上
     `assert_clk(a_pw_start_valid_on_ready, (pw_start_valid |-> pw_start_ready))

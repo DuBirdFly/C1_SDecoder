@@ -200,11 +200,22 @@ import sdecoder_pkg::*;
 
 `ifdef ASSERT_ON
     // =====================================================================
+    // valid / ready 握手协议
+    // =====================================================================
+    // fill_sdtlb: valid 拉高后不撤销, 荷载稳定; 等待期间来 flush 也不撤
+    `assert_clk(a_fill_valid_hold, ((fill_sdtlb_valid & !fill_sdtlb_ready) |=> fill_sdtlb_valid))
+    `assert_clk(a_fill_item_stable, ((fill_sdtlb_valid & !fill_sdtlb_ready) |=> $stable(fill_sdtlb_item)))
+
+    // pw_finish 从 SDPWU 进来: valid 拉高后到握手前不能撤销, 荷载保持不变
+    `assert_clk(a_pw_finish_valid_hold,  ((pw_finish_valid & !pw_finish_ready) |=> pw_finish_valid))
+    `assert_clk(a_pw_finish_item_stable, ((pw_finish_valid & !pw_finish_ready) |=> $stable(pw_finish_item)))
+
+    // ready 只在 IDLE 为 1
+    `assert_clk(a_pw_finish_ready_only_idle, (pw_finish_ready |-> (state == S_IDLE)))
+
+    // =====================================================================
     // 装填
     // =====================================================================
-    // valid 拉高后不撤销: 没握手就下一拍仍然是 1 (等待期间来 flush 也不撤)
-    `assert_clk(a_fill_valid_hold, ((fill_sdtlb_valid & !fill_sdtlb_ready) |=> fill_sdtlb_valid))
-
     // 一次 PTE 只装填一次: 握手成功当拍就离开 FILL
     `assert_clk(a_fill_en_once, ((fill_sdtlb_valid & fill_sdtlb_ready) |=> (state == S_ISSUE_MARK)))
 
@@ -217,12 +228,6 @@ import sdecoder_pkg::*;
     // 锁存的 start 向量必然 one-hot
     `assert_clk(a_pw_finish_mark_start_onehot,
                 (pw_finish_mark_en |-> $onehot(pw_finish_mark_item.sdmq_start_vector)))
-
-    // =====================================================================
-    // 握手
-    // =====================================================================
-    // ready 只在 IDLE 为 1
-    `assert_clk(a_pw_finish_ready_only_idle, (pw_finish_ready |-> (state == S_IDLE)))
 `endif
 
 endmodule

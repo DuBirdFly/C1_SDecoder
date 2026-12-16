@@ -93,14 +93,9 @@ import sdecoder_pkg::*;
     end
 
 `ifdef ASSERT_ON
-    // 选出来的最老候选必须是严格 onehot0 (没有候选时全 0); 寄存的那份在 valid 期间必须恰好 one-hot
-    `assert_clk(a_pop_oldest_onehot, $onehot0(pop_oldest_vector))
-    `assert_clk(a_pop_reg_onehot,    (pop_valid |-> $onehot(pop_oldest_vector_r)))
-
-    // 状态转移用请求侧的 `pop_valid_vector` 判 "有没有候选", 这里把两条等价关系钉住:
-    // 有候选就一定能选出最老的一条 (年龄矩阵坏掉时这里会先报出来)
-    `assert_clk(a_pop_found_when_valid, ((|pop_valid_vector) |-> (|pop_oldest_vector)))
-
+    // =====================================================================
+    // valid / ready 握手协议
+    // =====================================================================
     // valid 拉高后不撤销; 握手当拍之后必空 1 拍 (吞吐 1 条 / 2 拍的来源)
     `assert_clk(a_pop_valid_hold,    ((pop_valid & !pop_ready) |=> pop_valid))
     `assert_clk(a_pop_clear_on_hs,   ((pop_valid & pop_ready) |=> !pop_valid))
@@ -111,6 +106,17 @@ import sdecoder_pkg::*;
     // 只有握手当拍才通知条目阵列弹哪一条
     `assert_clk(a_pop_ready_vector_gated,
                 ((|pop_ready_vector) |-> (pop_valid & pop_ready)))
+
+    // =====================================================================
+    // 候选选择
+    // =====================================================================
+    // 选出来的最老候选必须是严格 onehot0 (没有候选时全 0); 寄存的那份在 valid 期间必须恰好 one-hot
+    `assert_clk(a_pop_oldest_onehot, $onehot0(pop_oldest_vector))
+    `assert_clk(a_pop_reg_onehot,    (pop_valid |-> $onehot(pop_oldest_vector_r)))
+
+    // 状态转移用请求侧的 `pop_valid_vector` 判 "有没有候选", 这里把两条等价关系钉住:
+    // 有候选就一定能选出最老的一条 (年龄矩阵坏掉时这里会先报出来)
+    `assert_clk(a_pop_found_when_valid, ((|pop_valid_vector) |-> (|pop_oldest_vector)))
 `endif
 
 endmodule
