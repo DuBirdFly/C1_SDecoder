@@ -669,6 +669,47 @@ module tb_sdmq;
         do_pop(got);
         chk("场景9: 弹出带 flushed",                  got.flushed === 1'b1);
 
+        next_scenario(10);
+
+        // ====================================================================
+        // 场景 10: 刷新与申请同拍 (申请在先, 刷新在后) -> 命中刷新的新条目直接 flushed
+        //   flush_sel_pa 故意取 PA[34:30] 与请求不同的段内地址, 验证刷新按 32GB 段匹配
+        // ====================================================================
+        wait_cycle();
+        cam0_miss_en      <= 1'b1;
+        cam0_miss_item.pa <= PA_A;
+        cam0_miss_item.id <= 8'h30;
+        cam1_miss_en      <= 1'b1;
+        cam1_miss_item.pa <= PA_C;
+        cam1_miss_item.id <= 8'h31;
+        flush_en          <= 1'b1;
+        flush_sel         <= 1'b1;
+        flush_sel_pa      <= {PA_A[PA_WIDTH-1:PA_HIGH_LSB], 5'd0};
+        wait_cycle();                       // 这一沿申请与刷新同时生效
+        cam0_miss_en      <= 1'b0;
+        cam0_miss_item    <= '0;
+        cam1_miss_en      <= 1'b0;
+        cam1_miss_item    <= '0;
+        flush_en          <= 1'b0;
+        flush_sel         <= 1'b0;
+        flush_sel_pa      <= '0;
+
+        idx_a = find_item(8'h30);
+        idx   = find_item(8'h31);
+        chk("场景10: 两笔申请都装填成功",         (idx_a >= 0) && (idx >= 0));
+        chk("场景10: 命中段的新申请直接 flushed", dut.items[idx_a].flushed === 1'b1);
+        chk("场景10: 不同段的申请不受刷新影响",   dut.items[idx].flushed === 1'b0);
+
+        wait_cycle();                       // pop_ctrl 寄存一拍
+        chk("场景10: 刷新条目可弹出",             sdmq_pop_valid === 1'b1);
+        do_pop(got);
+        chk("场景10: 先弹出被刷新的更老条目",     got.req_id === 8'h30);
+        chk("场景10: 弹出的条目带 flushed",       got.flushed === 1'b1);
+
+        do_flush_all();
+        do_pop(got);
+        chk("场景10: 另一条也按 flushed 弹出",    (got.req_id === 8'h31) && (got.flushed === 1'b1));
+
         repeat (2) wait_cycle();            // 排空流水, 免得断言在仿真结束前还挂着
 
         $display("\n%0d checks, %0d errors", checks, errors);

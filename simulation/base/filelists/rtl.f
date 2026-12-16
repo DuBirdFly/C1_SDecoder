@@ -21,6 +21,7 @@
 
 ./rtl/sdior/sdior.sv
 
+./rtl/sdmq/sdmq_flush_match.sv
 ./rtl/sdmq/sdmq_item.sv
 ./rtl/sdmq/sdmq_items.sv
 ./rtl/sdmq/sdmq_items_mux.sv

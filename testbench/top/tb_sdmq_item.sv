@@ -33,6 +33,7 @@ module tb_sdmq_item;
     logic                       rst_n;
 
     logic                       apply_en;
+    logic                       apply_flushed;
     SDTLB_REQ_ITEM_t            apply_item;
 
     logic                       pop_valid;
@@ -67,6 +68,7 @@ module tb_sdmq_item;
         .rst_n           (rst_n           ),
 
         .apply_en        (apply_en        ),
+        .apply_flushed   (apply_flushed   ),
         .apply_item      (apply_item      ),
 
         .pop_valid       (pop_valid       ),
@@ -152,14 +154,17 @@ module tb_sdmq_item;
     // 申请一条目 (拉高一拍); 申请当拍条目必须无效
     task automatic do_apply(
         input logic [PA_WIDTH-1:0]      pa,
-        input logic [REQ_ID_WIDTH-1:0]  id
+        input logic [REQ_ID_WIDTH-1:0]  id,
+        input logic                     flushed = 1'b0
     );
         wait_cycle();
         apply_en      <= 1'b1;
+        apply_flushed <= flushed;
         apply_item.pa <= pa;
         apply_item.id <= id;
         wait_cycle();                   // 这一沿写条目
-        apply_en <= 1'b0;
+        apply_en      <= 1'b0;
+        apply_flushed <= 1'b0;
     endtask
 
     // 发起 Page Walk: 等条目给出 pw_start_ready 后, 给单拍 pw_start_valid (模拟顶层握手成功)
@@ -196,6 +201,7 @@ module tb_sdmq_item;
 
     initial begin
         apply_en            = 1'b0;
+        apply_flushed       = 1'b0;
         apply_item          = '0;
         pop_ready           = 1'b0;
         pw_start_valid      = 1'b0;
@@ -316,6 +322,36 @@ module tb_sdmq_item;
 
         do_pop();
         chk("场景4: 弹出后 valid = 0",           item.valid === 1'b0);
+
+        // ====================================================================
+        // 场景 5: 申请与刷新同拍 -> 新申请的条目直接带 flushed (申请在先, 刷新在后)
+        // ====================================================================
+        do_apply(PA_A, ID_A, 1'b1);
+        chk("场景5: 申请后 valid = 1",           item.valid === 1'b1);
+        chk("场景5: 申请后 flushed = 1",         item.flushed === 1'b1);
+        chk("场景5: 申请后可直接弹出",           pop_valid === 1'b1);
+        chk("场景5: 申请后不再发起 Page Walk",   pw_start_ready === 1'b0);
+
+        do_pop();
+        chk("场景5: 弹出后 valid = 0",           item.valid === 1'b0);
+
+        // ====================================================================
+        // 场景 6: 刷新按 32GB 段匹配, 忽略 flush_sel_pa 的 PA[34:30] (低 5 位)
+        // ====================================================================
+        do_apply(PA_A, ID_A);
+        wait_cycle();
+        flush_en     <= 1'b1;
+        flush_sel    <= 1'b1;
+        flush_sel_pa <= {PA_A[PA_WIDTH-1:PA_HIGH_LSB], 5'd0};
+        wait_cycle();                   // 这一沿置 flushed
+        flush_en     <= 1'b0;
+        flush_sel    <= 1'b0;
+        flush_sel_pa <= '0;
+        chk("场景6: 同 32GB 段被刷新",            item.flushed === 1'b1);
+        chk("场景6: 刷新后可弹出",                pop_valid === 1'b1);
+
+        do_pop();
+        chk("场景6: 弹出后 valid = 0",            item.valid === 1'b0);
 
         $display("\n%0d checks, %0d errors", checks, errors);
         if (errors == 0) begin

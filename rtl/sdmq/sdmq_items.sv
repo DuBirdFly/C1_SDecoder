@@ -50,7 +50,17 @@ import sdecoder_pkg::*;
     logic [SDMQ_DEPTH-1:0] cam0_apply_en_vector;
     logic [SDMQ_DEPTH-1:0] cam1_apply_en_vector;
 
+    logic                  cam0_flush_match;
+    logic                  cam1_flush_match;
+
+    logic                  cam0_apply_flushed;
+    logic                  cam1_apply_flushed;
+
+    logic [SDMQ_DEPTH-1:0] cam0_apply_flushed_vector;
+    logic [SDMQ_DEPTH-1:0] cam1_apply_flushed_vector;
+
     wire  [SDMQ_DEPTH-1:0] cam_apply_en_vector;
+    wire  [SDMQ_DEPTH-1:0] cam_apply_flushed_vector;
     logic [SDMQ_DEPTH-1:0] pw_finish_mark_self_vector;
 
     assign cam0_apply_en_vector = cam0_apply_en ? cam0_free_vector : '0;
@@ -59,11 +69,33 @@ import sdecoder_pkg::*;
     assign pw_finish_mark_self_vector = pw_finish_mark_item.sdmq_start_vector;
 
     // =====================================================================
-    // 找空闲条目: cam0 从低往高找, cam1 从高往低找 (两路不撞车)
+    // 刷新与申请同拍: 申请在先, 刷新在后, 新申请的条目直接标记为 flushed
+    // =====================================================================
+    sdmq_flush_match u_cam0_flush_match (
+        .req_pa         (cam0_apply_item.pa     ),
+        .flush_sel_pa   (flush_sel_pa           ),
+        .match          (cam0_flush_match       )
+    );
+
+    sdmq_flush_match u_cam1_flush_match (
+        .req_pa         (cam1_apply_item.pa     ),
+        .flush_sel_pa   (flush_sel_pa           ),
+        .match          (cam1_flush_match       )
+    );
+
+    assign cam0_apply_flushed = flush_en & (flush_all | (flush_sel & cam0_flush_match));
+    assign cam1_apply_flushed = flush_en & (flush_all | (flush_sel & cam1_flush_match));
+
+    assign cam0_apply_flushed_vector = cam0_apply_en_vector & {SDMQ_DEPTH{cam0_apply_flushed}};
+    assign cam1_apply_flushed_vector = cam1_apply_en_vector & {SDMQ_DEPTH{cam1_apply_flushed}};
+    assign cam_apply_flushed_vector  = cam0_apply_flushed_vector | cam1_apply_flushed_vector;
+
+    // =====================================================================
+    // 找空闲条目: cam0 从低往高找, cam1 从高往低找
     // =====================================================================
     find_first_zero #(
         .A_WIDTH (SDMQ_DEPTH)
-    ) u_cam0_free (
+    ) u_cam0_find_free (
         .a         (items_valid_vector      ),
         .direction (1'b0                    ),
         .dec       (cam0_free_vector        ),
@@ -72,7 +104,7 @@ import sdecoder_pkg::*;
 
     find_first_zero #(
         .A_WIDTH (SDMQ_DEPTH)
-    ) u_cam1_free (
+    ) u_cam1_find_free (
         .a         (items_valid_vector      ),
         .direction (1'b1                    ),
         .dec       (cam1_free_vector        ),
@@ -80,7 +112,7 @@ import sdecoder_pkg::*;
     );
 
     // =====================================================================
-    // 年龄矩阵: 申请落点就是它的请求位置
+    // 年龄矩阵
     // =====================================================================
     age_matrix #(
         .ITEM_DEPTH (SDMQ_DEPTH)
@@ -92,7 +124,7 @@ import sdecoder_pkg::*;
     );
 
     // =====================================================================
-    // 占用条目计数 (almost_full 判据): 数的是真实落地的申请, 不是上游请求笔数
+    // 占用条目计数 ([TODO] 可能用 4 级加法器会更好? 但可能导致反压的时序变差)
     // =====================================================================
     logic [CNT_WIDTH-1:0] used_cnt;
 
@@ -108,6 +140,9 @@ import sdecoder_pkg::*;
 
     assign almost_full = (used_cnt >= (SDMQ_DEPTH - 1));
 
+    // =====================================================================
+    // 例化 SDMQ 条目
+    // =====================================================================
     genvar genvar_i;
     generate
         for (genvar_i = 0; genvar_i < SDMQ_DEPTH; genvar_i++) begin : gen_item
@@ -120,6 +155,7 @@ import sdecoder_pkg::*;
                 .rst_n                (rst_n                               ),
 
                 .apply_en             (cam_apply_en_vector[genvar_i]       ),
+                .apply_flushed        (cam_apply_flushed_vector[genvar_i]  ),
                 .apply_item           (apply_item                          ),
 
                 .pop_valid            (pop_valid_vector[genvar_i]          ),
@@ -170,6 +206,10 @@ import sdecoder_pkg::*;
 
     // 返回握手当拍, start 向量必须恰好指向 1 个条目 (全 0 会让结果无人认领)
     `assert_clk(a_pw_finish_mark_self_onehot, (pw_finish_mark_en |-> $onehot(pw_finish_mark_self_vector)))
+
+    // 刷新命中的申请最多 1 笔 (与 camN_apply_en_vector 的 onehot0 一致)
+    `assert_clk(a_cam0_apply_flushed_onehot0, $onehot0(cam0_apply_flushed_vector))
+    `assert_clk(a_cam1_apply_flushed_onehot0, $onehot0(cam1_apply_flushed_vector))
 `endif
 
 endmodule

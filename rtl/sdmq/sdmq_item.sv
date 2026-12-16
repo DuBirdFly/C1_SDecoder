@@ -9,7 +9,9 @@ import sdecoder_pkg::*;
     input  logic                            rst_n,
 
     // 申请
+    // apply_flushed: 申请当拍恰好被软件刷新命中, 新条目直接带 flushed 标志
     input  logic                            apply_en,
+    input  logic                            apply_flushed,
     input  SDTLB_REQ_ITEM_t                 apply_item,
 
     // 弹出
@@ -46,12 +48,13 @@ import sdecoder_pkg::*;
     wire page_walk_done =  item.pw_start &  item.pw_finish;
 
     // 无论是段式还是页式, 都按段式 (32GB) 进行刷新
-    assign flush_sel_match = (
-        item.req_pa [PA_HIGH_LSB +: PA_HIGH_WIDTH] ==
-        flush_sel_pa  [PA_UP_WIDTH +: PA_HIGH_WIDTH]
+    sdmq_flush_match u_flush_match (
+        .req_pa         (item.req_pa    ),
+        .flush_sel_pa   (flush_sel_pa   ),
+        .match          (flush_sel_match)
     );
 
-    // 置无效只对有效条目生效: 对无效条目进行 flushed 没有意义, apply 时也会被清 0
+    // 置无效只对有效条目生效: 对无效条目进行 flushed 没有意义, apply 时由 apply_flushed 给出初值
     wire flush_hit_en = flush_en & (flush_all | (flush_sel & flush_sel_match)) & item.valid;
 
     pa_in_range_match u_pte_range_match (
@@ -84,7 +87,7 @@ import sdecoder_pkg::*;
             item.flushed <= 1'b0;
         end
         else if (apply_en) begin
-            item.flushed <= 1'b0;
+            item.flushed <= apply_flushed;
         end
         else if (flush_hit_en) begin
             item.flushed <= 1'b1;
