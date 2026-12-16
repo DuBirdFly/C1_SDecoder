@@ -56,12 +56,6 @@ import sdecoder_pkg::*;
     logic                  cam0_pw_finish_match;
     logic                  cam1_pw_finish_match;
 
-    logic                  cam0_apply_flushed;
-    logic                  cam1_apply_flushed;
-
-    logic                  cam0_apply_pw_finish_hit;
-    logic                  cam1_apply_pw_finish_hit;
-
     logic [SDMQ_DEPTH-1:0] cam0_apply_flushed_vector;
     logic [SDMQ_DEPTH-1:0] cam1_apply_flushed_vector;
 
@@ -71,15 +65,16 @@ import sdecoder_pkg::*;
     wire  [SDMQ_DEPTH-1:0] cam_apply_en_vector;
     wire  [SDMQ_DEPTH-1:0] cam_apply_flushed_vector;
     wire  [SDMQ_DEPTH-1:0] cam_apply_pw_finish_hit_vector;
-    logic [SDMQ_DEPTH-1:0] pw_finish_mark_self_vector;
 
+    // =====================================================================
+    // apply 条目
+    // =====================================================================
     assign cam0_apply_en_vector = cam0_apply_en ? cam0_free_vector : '0;
     assign cam1_apply_en_vector = cam1_apply_en ? cam1_free_vector : '0;
     assign cam_apply_en_vector  = cam0_apply_en_vector | cam1_apply_en_vector;
-    assign pw_finish_mark_self_vector = pw_finish_mark_item.sdmq_start_vector;
 
     // =====================================================================
-    // 判断当拍 flush_en 是否恰好可以刷新在途 apply
+    // 判断当拍 flush_en 是否恰好刷新在途 apply
     // =====================================================================
     sdmq_flush_match u_cam0_flush_match_apply (
         .req_pa         (cam0_apply_item.pa     ),
@@ -93,15 +88,24 @@ import sdecoder_pkg::*;
         .match          (cam1_flush_match       )
     );
 
-    assign cam0_apply_flushed = flush_en & (flush_all | (flush_sel & cam0_flush_match));
-    assign cam1_apply_flushed = flush_en & (flush_all | (flush_sel & cam1_flush_match));
+    always_comb begin
+        if (flush_en & (flush_all | (flush_sel & cam0_flush_match)))
+            cam0_apply_flushed_vector = cam0_apply_en_vector;
+        else
+            cam0_apply_flushed_vector = '0;
+    end
 
-    assign cam0_apply_flushed_vector = cam0_apply_en_vector & {SDMQ_DEPTH{cam0_apply_flushed}};
-    assign cam1_apply_flushed_vector = cam1_apply_en_vector & {SDMQ_DEPTH{cam1_apply_flushed}};
+    always_comb begin
+        if (flush_en & (flush_all | (flush_sel & cam1_flush_match)))
+            cam1_apply_flushed_vector = cam1_apply_en_vector;
+        else
+            cam1_apply_flushed_vector = '0;
+    end
+
     assign cam_apply_flushed_vector  = cam0_apply_flushed_vector | cam1_apply_flushed_vector;
 
     // =====================================================================
-    // 判断当拍 pw_finish_mark_en 是否恰好可以命中在途 apply
+    // 判断当拍 pw_finish_mark_en 是否恰好命中在途 apply
     // =====================================================================
     pa_in_range_match u_cam0_pw_finish_match_apply (
         .pa_base        (pw_finish_mark_item.pa_base                    ),
@@ -117,17 +121,20 @@ import sdecoder_pkg::*;
         .match          (cam1_pw_finish_match                           )
     );
 
-    assign cam0_apply_pw_finish_hit = pw_finish_mark_en &
-                                      (pw_finish_mark_item.err == '0) &
-                                      cam0_pw_finish_match;
-    assign cam1_apply_pw_finish_hit = pw_finish_mark_en &
-                                      (pw_finish_mark_item.err == '0) &
-                                      cam1_pw_finish_match;
+    always_comb begin
+        if (pw_finish_mark_en & (pw_finish_mark_item.err == '0) & cam0_pw_finish_match)
+            cam0_apply_pw_finish_hit_vector = cam0_apply_en_vector;
+        else
+            cam0_apply_pw_finish_hit_vector = '0;
+    end
 
-    assign cam0_apply_pw_finish_hit_vector = cam0_apply_en_vector &
-                                             {SDMQ_DEPTH{cam0_apply_pw_finish_hit}};
-    assign cam1_apply_pw_finish_hit_vector = cam1_apply_en_vector &
-                                             {SDMQ_DEPTH{cam1_apply_pw_finish_hit}};
+    always_comb begin
+        if (pw_finish_mark_en & (pw_finish_mark_item.err == '0) & cam1_pw_finish_match)
+            cam1_apply_pw_finish_hit_vector = cam1_apply_en_vector;
+        else
+            cam1_apply_pw_finish_hit_vector = '0;
+    end
+
     assign cam_apply_pw_finish_hit_vector  = cam0_apply_pw_finish_hit_vector |
                                              cam1_apply_pw_finish_hit_vector;
 
@@ -190,33 +197,32 @@ import sdecoder_pkg::*;
 
             wire SDTLB_REQ_ITEM_t apply_item = cam0_apply_en_vector[genvar_i] ?
                                                cam0_apply_item : cam1_apply_item;
-            wire apply_pw_finish_hit = cam_apply_pw_finish_hit_vector[genvar_i];
 
             sdmq_item u_item (
-                .clk                  (clk                                 ),
-                .rst_n                (rst_n                               ),
+                .clk                  (clk                                              ),
+                .rst_n                (rst_n                                            ),
 
-                .apply_en             (cam_apply_en_vector[genvar_i]       ),
-                .apply_flushed        (cam_apply_flushed_vector[genvar_i]  ),
-                .apply_pw_finish_hit  (apply_pw_finish_hit                 ),
-                .apply_item           (apply_item                          ),
+                .apply_en             (cam_apply_en_vector[genvar_i]                    ),
+                .apply_flushed        (cam_apply_flushed_vector[genvar_i]               ),
+                .apply_pw_finish_hit  (cam_apply_pw_finish_hit_vector[genvar_i]         ),
+                .apply_item           (apply_item                                       ),
 
-                .pop_valid            (pop_valid_vector[genvar_i]          ),
-                .pop_ready            (pop_ready_vector[genvar_i]          ),
+                .pop_valid            (pop_valid_vector[genvar_i]                       ),
+                .pop_ready            (pop_ready_vector[genvar_i]                       ),
 
-                .pw_start_ready       (pw_start_ready_vector[genvar_i]     ),
-                .pw_start_valid       (pw_start_valid_vector[genvar_i]     ),
+                .pw_start_ready       (pw_start_ready_vector[genvar_i]                  ),
+                .pw_start_valid       (pw_start_valid_vector[genvar_i]                  ),
 
-                .pw_finish_mark_en    (pw_finish_mark_en                   ),
-                .pw_finish_mark_self  (pw_finish_mark_self_vector[genvar_i]),
-                .pw_finish_mark_item  (pw_finish_mark_item                 ),
+                .pw_finish_mark_en    (pw_finish_mark_en                                ),
+                .pw_finish_mark_self  (pw_finish_mark_item.sdmq_start_vector[genvar_i]  ),
+                .pw_finish_mark_item  (pw_finish_mark_item                              ),
 
-                .flush_en             (flush_en                            ),
-                .flush_all            (flush_all                           ),
-                .flush_sel            (flush_sel                           ),
-                .flush_sel_pa         (flush_sel_pa                        ),
+                .flush_en             (flush_en                                         ),
+                .flush_all            (flush_all                                        ),
+                .flush_sel            (flush_sel                                        ),
+                .flush_sel_pa         (flush_sel_pa                                     ),
 
-                .item                 (items[genvar_i]                     )
+                .item                 (items[genvar_i]                                  )
             );
 
             assign items_valid_vector[genvar_i] = items[genvar_i].valid;
@@ -248,7 +254,7 @@ import sdecoder_pkg::*;
     `assert_clk(a_pw_start_valid_onehot0, $onehot0(pw_start_valid_vector))
 
     // 返回握手当拍, start 向量必须恰好指向 1 个条目 (全 0 会让结果无人认领)
-    `assert_clk(a_pw_finish_mark_self_onehot, (pw_finish_mark_en |-> $onehot(pw_finish_mark_self_vector)))
+    `assert_clk(a_pw_finish_mark_self_onehot, (pw_finish_mark_en |-> $onehot(pw_finish_mark_item.sdmq_start_vector)))
 
     // 刷新命中的申请最多 1 笔 (与 camN_apply_en_vector 的 onehot0 一致)
     `assert_clk(a_cam0_apply_flushed_onehot0, $onehot0(cam0_apply_flushed_vector))
