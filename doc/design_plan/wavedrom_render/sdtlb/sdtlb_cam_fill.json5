@@ -1,0 +1,93 @@
+{
+    "head": {
+        "text": "sdtlb_cam_fill 查表和装填冲突 (装填前不命中, 装填后命中)",
+        "tock": 0,
+        "every": 1
+    },
+    "signal": [
+        {
+            "name": "clk",
+            "wave": "p.........."
+        },
+        [
+            "fill",
+            {
+                "name": "(valid & ready) fill_en",
+                "wave": "0...10....."
+            },
+            {
+                "name": "fill_busy_cnt",
+                "wave": "=...444=...",
+                "data": [
+                    "0",
+                    "0",
+                    "1",
+                    "2",
+                    "0"
+                ]
+            },
+            {
+                "name": "(tag) fill_latch_icg",
+                "wave": "0.....10...",
+                "over": "0.....20..."
+            },
+            {
+                "name": "(data) fill_latch_icg",
+                "wave": "0......10..",
+                "over": "0......20.."
+            },
+            {
+                "name": "fill_busy",
+                "wave": "0...1..0...",
+                "node": "....a..b..."
+            }
+        ],
+        {},
+        [
+            "cam",
+            {
+                "name": "camN_req_valid",
+                "wave": "0.1.....0..",
+                "over": "0.3.0..30.."
+            },
+            {
+                "name": "camN_req_ready",
+                "wave": "1...0..1...",
+                "over": "0.3.0..30..",
+                "under":"0...2..0...",
+                "node": "....c..d..."
+            },
+            {
+                "name": "camN_miss_en",
+                "wave": "0..1.0.....",
+                "node": ".....e....."
+            },
+            {
+                "name": "camN_hit_en",
+                "wave": "0.......10."
+            }
+        ],
+        {},
+        [
+            "sdmq",
+            {
+                "name": "fill_sdtlb_en",
+                "wave": "0...10....."
+            },
+            {
+                "name": "pw_finish_mark_en",
+                "wave": "0....10....",
+                "node": "......f...."
+            }
+        ]
+    ],
+    "edge": [
+        "a->c",
+        "b->d",
+        "f-~>e"
+    ],
+    "config": {
+        "hscale": 1,
+        "skin": "default"
+    }
+}

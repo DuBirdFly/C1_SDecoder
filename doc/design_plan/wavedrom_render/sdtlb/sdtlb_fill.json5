@@ -61,6 +61,15 @@
             "name": "tlb_data_item (latch)",
             "wave": "3.......x4..",
             "data": ["old", "new"]
+        },
+        {},
+        {
+            "name": "fill_busy",
+            "wave": "0.1.....0..."
+        },
+        {
+            "name": "camN_req_ready",
+            "wave": "1.0.....1..."
         }
     ],
     "edge": [

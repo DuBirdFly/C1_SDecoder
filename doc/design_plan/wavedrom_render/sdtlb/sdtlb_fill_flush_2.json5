@@ -13,7 +13,7 @@
         [
             "flush",
             {
-                "name": "flush_en_st0",
+                "name": "flush_en",
                 "wave": "010..10...1.|0.."
             },
             {
