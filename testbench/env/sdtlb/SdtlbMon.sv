@@ -3,9 +3,9 @@
 
 // SDTLB 的 monitor: 逐拍采样 DUT 引脚上的握手与响应, 一拍发一个 item 给 scoreboard
 //   - 请求侧: 采 valid / ready / req_item (scoreboard 用 valid&ready 判"这一拍被接受")
-//   - 响应侧: 采 hit_en / hit_item / miss_en / miss_item (st3 的响应 + st1 的未命中请求)
+//   - 响应侧: 采 hit_en / hit_item / miss_en / miss_item (都是 st1 的输出)
 //   - 装填: 采 valid / ready 与 payload; 置无效: 采单拍脉冲 flush_en 与 payload
-//   scoreboard 按拍推进参考模型 (装填 3 拍后可见、查表响应 3 拍、未命中 1 拍、置无效 2 拍生效)
+//   scoreboard 按拍推进参考模型 (装填 3 拍后可见、查表响应 1 拍、未命中 1 拍、置无效 2 拍生效)
 class SdtlbMon extends uvm_monitor;
 
     `uvm_component_utils(SdtlbMon)

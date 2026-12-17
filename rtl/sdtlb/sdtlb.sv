@@ -79,50 +79,26 @@ import sdecoder_pkg::*;
     // 查表 (ST0)
     logic [SDTLB_ITEM_NUM-1:0]    cam0_hit_vector_st0;      // comb
     logic                         cam0_hit_en_st0;          // comb
+    SDTLB_TAG_ITEM_t              cam0_hit_tag_item_st0;    // comb
 
     logic [SDTLB_ITEM_NUM-1:0]    cam1_hit_vector_st0;      // comb
     logic                         cam1_hit_en_st0;          // comb
+    SDTLB_TAG_ITEM_t              cam1_hit_tag_item_st0;    // comb
 
     // 查表 (ST1)
     logic                         cam0_req_en_st1;          // ff
     SDTLB_REQ_ITEM_t              cam0_req_item_st1;        // ff
     logic                         cam0_hit_en_st1;          // ff
     logic [SDTLB_ITEM_NUM-1:0]    cam0_hit_vector_st1;      // ff
-    SDTLB_TAG_ITEM_t              cam0_hit_tag_item_st1;    // comb
+    SDTLB_TAG_ITEM_t              cam0_hit_tag_item_st1;    // ff
+    SDTLB_DATA_ITEM_t             cam0_hit_data_item_st1;   // comb
 
     logic                         cam1_req_en_st1;          // ff
     SDTLB_REQ_ITEM_t              cam1_req_item_st1;        // ff
     logic                         cam1_hit_en_st1;          // ff
     logic [SDTLB_ITEM_NUM-1:0]    cam1_hit_vector_st1;      // ff
-    SDTLB_TAG_ITEM_t              cam1_hit_tag_item_st1;    // comb
-
-    // 查表 (ST2)
-    logic                         cam0_req_en_st2;          // ff
-    SDTLB_REQ_ITEM_t              cam0_req_item_st2;        // ff
-    logic                         cam0_hit_en_st2;          // ff
-    logic [SDTLB_ITEM_NUM-1:0]    cam0_hit_vector_st2;      // ff
-    SDTLB_TAG_ITEM_t              cam0_hit_tag_item_st2;    // ff
-    SDTLB_DATA_ITEM_t             cam0_hit_data_item_st2;   // comb
-
-    logic                         cam1_req_en_st2;          // ff
-    SDTLB_REQ_ITEM_t              cam1_req_item_st2;        // ff
-    logic                         cam1_hit_en_st2;          // ff
-    logic [SDTLB_ITEM_NUM-1:0]    cam1_hit_vector_st2;      // ff
-    SDTLB_TAG_ITEM_t              cam1_hit_tag_item_st2;    // ff
-    SDTLB_DATA_ITEM_t             cam1_hit_data_item_st2;   // comb
-
-    // 查表 (ST3)
-    logic                         cam0_req_en_st3;          // ff
-    SDTLB_REQ_ITEM_t              cam0_req_item_st3;        // ff
-    logic                         cam0_hit_en_st3;          // ff
-    SDTLB_TAG_ITEM_t              cam0_hit_tag_item_st3;    // ff
-    SDTLB_DATA_ITEM_t             cam0_hit_data_item_st3;   // ff
-
-    logic                         cam1_req_en_st3;          // ff
-    SDTLB_REQ_ITEM_t              cam1_req_item_st3;        // ff
-    logic                         cam1_hit_en_st3;          // ff
-    SDTLB_TAG_ITEM_t              cam1_hit_tag_item_st3;    // ff
-    SDTLB_DATA_ITEM_t             cam1_hit_data_item_st3;   // ff
+    SDTLB_TAG_ITEM_t              cam1_hit_tag_item_st1;    // ff
+    SDTLB_DATA_ITEM_t             cam1_hit_data_item_st1;   // comb
 
     // =====================================================================
     // 装填相关
@@ -176,87 +152,48 @@ import sdecoder_pkg::*;
     assign cam1_miss_item = cam1_req_item_st1;
 
     // 查表输出 (HIT)
-    assign cam0_hit_en    = cam0_hit_en_st3;
+    assign cam0_hit_en    = cam0_hit_en_st1;
     assign cam0_hit_item  = '{
-        req_item:  cam0_req_item_st3,
-        tag_item:  cam0_hit_tag_item_st3,
-        data_item: cam0_hit_data_item_st3
+        req_item:  cam0_req_item_st1,
+        tag_item:  cam0_hit_tag_item_st1,
+        data_item: cam0_hit_data_item_st1
     };
 
-    assign cam1_hit_en    = cam1_hit_en_st3;
+    assign cam1_hit_en    = cam1_hit_en_st1;
     assign cam1_hit_item  = '{
-        req_item:  cam1_req_item_st3,
-        tag_item:  cam1_hit_tag_item_st3,
-        data_item: cam1_hit_data_item_st3
+        req_item:  cam1_req_item_st1,
+        tag_item:  cam1_hit_tag_item_st1,
+        data_item: cam1_hit_data_item_st1
     };
 
     // 寄存器打拍 (CAM 查表通路)
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             cam0_req_en_st1         <= 1'b0;
-            cam0_req_en_st2         <= 1'b0;
-            cam0_req_en_st3         <= 1'b0;
-
             cam0_hit_en_st1         <= 1'b0;
-            cam0_hit_en_st2         <= 1'b0;
-            cam0_hit_en_st3         <= 1'b0;
-
             cam0_hit_vector_st1     <= '0;
-            cam0_hit_vector_st2     <= '0;
 
             cam1_req_en_st1         <= 1'b0;
-            cam1_req_en_st2         <= 1'b0;
-            cam1_req_en_st3         <= 1'b0;
-
             cam1_hit_en_st1         <= 1'b0;
-            cam1_hit_en_st2         <= 1'b0;
-            cam1_hit_en_st3         <= 1'b0;
-
             cam1_hit_vector_st1     <= '0;
-            cam1_hit_vector_st2     <= '0;
         end
         else begin
             cam0_req_en_st1         <= cam0_req_en;
-            cam0_req_en_st2         <= cam0_req_en_st1;
-            cam0_req_en_st3         <= cam0_req_en_st2;
-
             cam0_hit_en_st1         <= cam0_hit_en_st0;
-            cam0_hit_en_st2         <= cam0_hit_en_st1;
-            cam0_hit_en_st3         <= cam0_hit_en_st2;
-
             cam0_hit_vector_st1     <= cam0_hit_vector_st0;
-            cam0_hit_vector_st2     <= cam0_hit_vector_st1;
 
             cam1_req_en_st1         <= cam1_req_en;
-            cam1_req_en_st2         <= cam1_req_en_st1;
-            cam1_req_en_st3         <= cam1_req_en_st2;
-
             cam1_hit_en_st1         <= cam1_hit_en_st0;
-            cam1_hit_en_st2         <= cam1_hit_en_st1;
-            cam1_hit_en_st3         <= cam1_hit_en_st2;
-
             cam1_hit_vector_st1     <= cam1_hit_vector_st0;
-            cam1_hit_vector_st2     <= cam1_hit_vector_st1;
         end
     end
 
     always_ff @(posedge clk) begin
         cam0_req_item_st1           <= cam0_req_item;
-        cam0_req_item_st2           <= cam0_req_item_st1;
-        cam0_req_item_st3           <= cam0_req_item_st2;
-
-        cam0_hit_tag_item_st2       <= cam0_hit_tag_item_st1;
-        cam0_hit_tag_item_st3       <= cam0_hit_tag_item_st2;
-
-        cam0_hit_data_item_st3      <= cam0_hit_data_item_st2;
+        cam0_hit_tag_item_st1       <= cam0_hit_tag_item_st0;
 
         cam1_req_item_st1           <= cam1_req_item;
-        cam1_req_item_st2           <= cam1_req_item_st1;
-        cam1_req_item_st3           <= cam1_req_item_st2;
-
-        cam1_hit_tag_item_st2       <= cam1_hit_tag_item_st1;
-        cam1_hit_tag_item_st3       <= cam1_hit_tag_item_st2;
-        cam1_hit_data_item_st3      <= cam1_hit_data_item_st2;
+        cam1_hit_tag_item_st1       <= cam1_hit_tag_item_st0;
     end
 
     // =====================================================================
@@ -408,36 +345,36 @@ import sdecoder_pkg::*;
         .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_TAG_ITEM_WIDTH)
     ) u_onehot0_mux_tag0 (
-        .sel    (cam0_hit_vector_st1),
+        .sel    (cam0_hit_vector_st0),
         .din    (tag_item),
-        .dout   (cam0_hit_tag_item_st1)
+        .dout   (cam0_hit_tag_item_st0)
     );
 
     onehot0_mux #(
         .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_TAG_ITEM_WIDTH)
     ) u_onehot0_mux_tag1 (
-        .sel    (cam1_hit_vector_st1),
+        .sel    (cam1_hit_vector_st0),
         .din    (tag_item),
-        .dout   (cam1_hit_tag_item_st1)
+        .dout   (cam1_hit_tag_item_st0)
     );
 
     onehot0_mux #(
         .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_DATA_ITEM_WIDTH)
     ) u_onehot0_mux_data0 (
-        .sel    (cam0_hit_vector_st2),
+        .sel    (cam0_hit_vector_st1),
         .din    (data_item),
-        .dout   (cam0_hit_data_item_st2)
+        .dout   (cam0_hit_data_item_st1)
     );
 
     onehot0_mux #(
         .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_DATA_ITEM_WIDTH)
     ) u_onehot0_mux_data1 (
-        .sel    (cam1_hit_vector_st2),
+        .sel    (cam1_hit_vector_st1),
         .din    (data_item),
-        .dout   (cam1_hit_data_item_st2)
+        .dout   (cam1_hit_data_item_st1)
     );
 
 `ifdef ASSERT_ON
@@ -492,6 +429,10 @@ import sdecoder_pkg::*;
 
     // 同一次软件刷新只允许一种方式: flush_en 当拍 flush_all 与 flush_sel 不能同时为 1
     `assert_clk(a_flush_exclusive, (flush_en |-> !(flush_all && flush_sel)))
+
+    // 同一路 CAM 的命中和未命中响应都来自 st1 的同一笔请求, 不能同拍有效
+    `assert_clk(a_cam0_hit_miss_exclusive, !(cam0_hit_en && cam0_miss_en))
+    `assert_clk(a_cam1_hit_miss_exclusive, !(cam1_hit_en && cam1_miss_en))
 `endif
 
 endmodule

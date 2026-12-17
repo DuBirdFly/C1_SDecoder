@@ -4,16 +4,14 @@
 
 // sdtlb 查表流水 + 未命中请求的单元自检 (不使用 UVM)
 //
-// 时序口径见 doc/design_plan/wavedrom_render/sdtlb/sdtlb_cam_req.json5:
-//   st0 (请求拍): 组合比较得到命中向量
-//   st1         : 命中向量打拍, 组合选 Tag, 组合出未命中请求
-//   st2         : 命中向量再打一拍, 组合出 hit, 组合选 DATA
-//   st3         : hit / Tag / DATA 一起打拍输出
-// 所以 **响应比请求晚 3 拍**, **未命中请求比请求晚 1 拍**.
+// 时序口径见 doc/design_plan/wavedrom_render/sdtlb/sdtlb_cam.json5:
+//   st0 (请求拍): 组合比较得到命中向量, 当拍用它组合选出 Tag
+//   st1         : 命中向量打拍, 组合选出 DATA, 组合出 hit / miss 输出
+// 所以 **响应和未命中请求都比请求晚 1 拍**.
 //
 // 检查项:
 //   1. 装填一个段 (PA[47:35]=0x100, PA[34:30]=3..5) 之后, 段内地址命中, 段外不命中;
-//   2. 响应晚 3 拍: hit / tag_item / data_item 一起出现, 其它拍 hit 为 0;
+//   2. 响应晚 1 拍: hit / tag_item / data_item 一起出现, 其它拍 hit 为 0;
 //   3. 未命中请求晚 1 拍: en 与 pa 都对得上, 命中的请求不会发出未命中请求;
 //   4. 背靠背 (hit / hit / miss / hit) 时响应不串拍;
 //   5. cam1 独立跑一遍, 确认两路互不影响;
@@ -26,7 +24,7 @@ module tb_sdtlb_cam;
 
     import sdecoder_pkg::*;
 
-    localparam int LAT_HIT  = 3;        // 响应延迟
+    localparam int LAT_HIT  = 1;        // 响应延迟
     localparam int LAT_MISS = 1;        // 未命中请求延迟
 
     localparam logic [PA_BASE_WIDTH-PA_UP_WIDTH-1:0] SEG_HI   = 13'h100;   // PA[47:35]
@@ -197,7 +195,7 @@ module tb_sdtlb_cam;
             chk($sformatf("第 %0d 拍 camN_req_ready", c),
                 (cam0_req_ready === 1'b1) && (cam1_req_ready === 1'b1));
 
-            // 响应 (晚 3 拍)
+            // 响应 (晚 1 拍)
             en_v      = (i_hit >= 0) && (i_hit < NSTIM) ? stim_en[i_hit]  : 1'b0;
             exp_hit_v = (i_hit >= 0) && (i_hit < NSTIM) ? stim_hit[i_hit] : 1'b0;
             exp_req_v = '{id: stim_id0(i_hit), pa: stim_pa0(i_hit)};
@@ -216,15 +214,15 @@ module tb_sdtlb_cam;
                 end
             end
 
-            // 请求信息 (req_en / req_item) 也要一路跟到 st3, 和响应同拍
+            // 请求信息 (req_en / req_item) 也要跟到 st1, 和响应同拍
             en_v = (i_hit >= 0) && (i_hit < NSTIM) ? stim_en[i_hit] : 1'b0;
             if (use_cam1) begin
-                chk($sformatf("第 %0d 拍 cam1_req_en_st3", c), (dut.cam1_req_en_st3 === en_v));
-                chk($sformatf("第 %0d 拍 cam1_req_item_st3", c), (dut.cam1_req_item_st3 === exp_req_v));
+                chk($sformatf("第 %0d 拍 cam1_req_en_st1", c), (dut.cam1_req_en_st1 === en_v));
+                chk($sformatf("第 %0d 拍 cam1_req_item_st1", c), (dut.cam1_req_item_st1 === exp_req_v));
             end
             else begin
-                chk($sformatf("第 %0d 拍 cam0_req_en_st3", c), (dut.cam0_req_en_st3 === en_v));
-                chk($sformatf("第 %0d 拍 cam0_req_item_st3", c), (dut.cam0_req_item_st3 === exp_req_v));
+                chk($sformatf("第 %0d 拍 cam0_req_en_st1", c), (dut.cam0_req_en_st1 === en_v));
+                chk($sformatf("第 %0d 拍 cam0_req_item_st1", c), (dut.cam0_req_item_st1 === exp_req_v));
             end
 
             // 未命中请求 (晚 1 拍); 只有"有请求且没命中"才发
@@ -248,9 +246,9 @@ module tb_sdtlb_cam;
             end
 
             if ($test$plusargs("DBG")) begin
-                $display("cyc=%0d pa=%h req=%b | st0=%b st1=%b st2=%b | hit_en=%b | miss_en=%b miss_pa=%h",
+                $display("cyc=%0d pa=%h req=%b | st0=%b st1=%b | hit_en=%b | miss_en=%b miss_pa=%h",
                          c, cam0_req_item.pa, cam0_req_valid,
-                         dut.cam0_hit_en_st0, dut.cam0_hit_en_st1, dut.cam0_hit_en_st2,
+                         dut.cam0_hit_en_st0, dut.cam0_hit_en_st1,
                          cam0_hit_en, cam0_miss_en, cam0_miss_item.pa);
             end
 
@@ -470,8 +468,6 @@ module tb_sdtlb_cam;
         @(posedge clk);
         cam0_req_valid <= 1'b0;
         cam0_req_item  <= '0;
-        @(posedge clk);
-        @(posedge clk);
         @(negedge clk);
         chk("淘汰目标: 仍然命中旧映射", (cam0_hit_en === 1'b1));
         chk("淘汰目标: TAG 没被改",     (cam0_hit_item.tag_item === EXP_TAG_E0));

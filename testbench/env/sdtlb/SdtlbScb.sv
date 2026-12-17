@@ -5,7 +5,7 @@
 //
 // 时序口径 (与 RTL 一致):
 //   查表   : 请求被接受 (valid & ready) 的那一拍按"当时的模型状态"预测结果;
-//            第 1 拍出未命中请求 (miss_item), 第 3 拍出响应 (hit_en + hit_item)
+//            第 1 拍出未命中请求 (miss_item), 第 1 拍也出命中响应 (hit_en + hit_item)
 //   装填   : 被接受后 3 拍才可见 (T+2 置 valid, T+3 写完 DATA); 在途期间用 occ[] 占住目标,
 //            选目标规则同 tlb_fill_pointer (空闲优先取最低位, 满表时用轮转指针并步进)
 //   置无效 : flush_en 是单拍脉冲, 当拍锁存参数, 下一拍清条目, 所以第 2 拍起模型里就查不到;
@@ -327,7 +327,7 @@ class SdtlbScb extends uvm_scoreboard;
         predict(req.pa, exp.hit, exp.tag, exp.data);
         exp.id   = req.id;
         exp.pa   = req.pa;
-        exp.due  = cycle + 3;
+        exp.due  = cycle + 1;
         if (port == "cam0") begin
             hitq0.push_back(exp);
         end

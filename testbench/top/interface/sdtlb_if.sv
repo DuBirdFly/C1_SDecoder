@@ -2,7 +2,7 @@
 //
 // 查表 / 装填是 valid / ready 握手, 置无效是单拍 flush_en 脉冲:
 //   查表 : camN_req_valid / camN_req_ready, 请求内容是 SDTLB_REQ_ITEM_t (id + pa);
-//          响应比请求晚 3 拍 (camN_hit_en + camN_hit_item), 未命中请求晚 1 拍
+//          响应比请求晚 1 拍 (camN_hit_en + camN_hit_item), 未命中请求也晚 1 拍
 //   装填 : fill_valid / fill_ready, 内容是 SDTLB_FILL_ITEM_t (tag + data), 4 拍装完
 //   置无效: flush_en 单拍脉冲, flush_all / flush_sel / flush_sel_pa 在本拍被 DUT 锁存,
 //           下一拍才真正去清条目 (参数锁存的那一拍不需要 ready)
@@ -23,7 +23,7 @@ import sdecoder_pkg::*;
     SDTLB_REQ_ITEM_t                    cam0_req_item;
     logic                               cam0_hit_en;         // 命中的响应 valid
     SDTLB_HIT_ITEM_t                    cam0_hit_item;       // req_item (回带 id + pa) + tag + data
-    logic                               cam0_miss_en;        // 未命中请求 (比响应早 2 拍)
+    logic                               cam0_miss_en;        // 未命中请求 (与命中响应同拍)
     SDTLB_REQ_ITEM_t                    cam0_miss_item;
 
     // 查表端口 1 (CAM1): 与 CAM0 完全独立

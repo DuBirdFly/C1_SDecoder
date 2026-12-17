@@ -158,7 +158,7 @@ SDTLB 命中通路的基本处理流程如下
 2. 命中: 两路 cam 请求对 SDTLB 进行条目查询, 先查 TAG 字段, 再查询 DATA 字段, 最后将查表结果输出
 3. 计算: 将 data, PA, id 送到对应的 SLMD_CALC 模块, 计算出 SLMD
 
-SDTLB 的查表是多拍流水实现的, 所以 `SLMD_CALC_CAM[n]`      在固定节拍的延迟后才能收到所需的 CAM 结果; `SLMD_CALC_CAM[n]` 接收 SDTLB 的 CAM 结果后, 将拼装成 SLMD 输出到响应接口上
+SDTLB 的查表是 2 拍流水实现的, 所以 `SLMD_CALC_CAM[n]` 在固定节拍的延迟后才能收到所需的 CAM 结果; `SLMD_CALC_CAM[n]` 接收 SDTLB 的 CAM 结果后, 将拼装成 SLMD 输出到响应接口上
 
 CAM 命中到响应输出的通路设置了浅 FIFO, 用于缓存在途的 SDTLB 查表信息. 上级模块应尽快从响应接口取走数据, 取走不及时会反压该路查表请求接口的 ready 信号, 如果上游有能力做到无条件接收响应, 则可以在例化 SDecoder 时将响应端的 ready 信号置为常 1
 
@@ -750,12 +750,10 @@ flowchart LR
 
 | 拍 | 阶段 | 说明 |
 | --- | --- | --- |
-| T+0 | 请求拍 | 128 个 Tag 并行比较 (组合逻辑) |
-| T+1 | 查 TAG | 用打拍后的 `hit_vector` 选出 **Tag 字段** (组合逻辑) |
-| T+2 | 读 DATA | 用打拍后的 `hit_vector` 组合选出 **Data 字段** (组合逻辑) |
-| T+3 | 输出 | 最后再打一拍, 作为响应输出 (时序逻辑, **reg-out** 输出) |
+| T+0 | 请求拍 / 查 TAG | 128 个 Tag 并行比较得到 `hit_vector_st0` (组合逻辑); 当拍用 `hit_vector_st0` 组合选出 **Tag 字段** `tag_item_st0` |
+| T+1 | 读 DATA / 输出 | `hit_vector_st0` 打 1 拍得到 `hit_vector_st1`; 当拍用 `hit_vector_st1` 组合选出 **Data 字段** `data_item_st1`, 并且 `tag_item_st0` 也打 1 拍为 `tag_item_st1`, 与 Data 对齐后输出命中响应 |
 
-[TODO] 本节查表流水描述已过时, 现在查表流水仅 2 拍, "请求拍" 和 "查 TAG" 合并为 1 拍, "读 DATA" 单独 1 拍, 删去 reg-out 的输出拍, 配套的时序图也需要同步修改
+注: 未命中请求不需要读 DATA, 也在 T+1 拍输出
 
 图: 查表流水时序图 ([sdtlb_cam.json5](wavedrom_render/sdtlb/sdtlb_cam.json5))
 
@@ -1180,8 +1178,8 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 - [x] 刷新期间, 禁止查表生效
 - [ ] `sdior` 里不要用 `_q` 后缀表示 ff
 - [x] SDMQ 中, 若 "刷新" 恰好命中在途的 "申请", 则该 "申请" 需要被标记为 "flushed"
-- [ ] 改为 2 拍 CAM 查表
-- [ ] 补充 SDTLB "装填 & 查表" 的时序图
+- [x] 改为 2 拍 CAM 查表
+- [x] 补充 SDTLB "装填 & 查表" 的时序图
 - [x] `REQ_ID_WIDTH` 从 8 改为 4, 可能会有影响
 - [x] `PW_RDATA_WIDTH` 从 128 改为 256, 可能会有影响
 - [ ] 写一份用到的 sv 新语法, 需要评审一下, 以避免 EDA 工具支持度不够 (vcs, FPGA, emulator, dc/fc)
