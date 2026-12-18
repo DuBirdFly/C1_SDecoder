@@ -8,7 +8,7 @@
 //
 // 空闲位置由 occupy_vector 当拍组合找首 0:
 //   free_exists = ~&occupy_vector
-//   fill_vector = free_exists ? sdecoder_lod_find_first_zero(occupy_vector) : shift_onehot
+//   fill_vector = free_exists ? sdecoder_find_first_zero(occupy_vector) : shift_onehot
 //   fill_en_vector = fill_en ? fill_vector : '0;
 //
 // 注: 计算空闲条目的 free_exists 使用 ~&occupy_vector 的性能可能比 |first_free_vector 更好
@@ -42,13 +42,12 @@ module sdtlb_fill_pointer #(
     // 是否有空闲条目
     wire free_exists = ~&occupy_vector;
 
-    sdecoder_lod_find_first_zero #(
+    sdecoder_find_first_zero #(
         .A_WIDTH (TLB_ENTRY_NUMBER)
     ) u_find_first_zero (
         .a          (occupy_vector),
         .direction  (1'b0),               // LSB2MSB: 从低位往高位找
-        .dec        (first_free_vector),
-        .enc        ()
+        .dec        (first_free_vector)
     );
 
     always_ff @(posedge clk or negedge rst_n) begin
