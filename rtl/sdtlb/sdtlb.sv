@@ -316,8 +316,7 @@ import sdecoder_pkg::*;
         .cam1_hit_vector    (cam1_hit_vector_st0),
 
         .fill_en_vector     (fill_en_vector_st1                 ),
-        .fill_pa_base       (fill_item_st1.tag_item.pa_base     ),
-        .fill_pa_up         (fill_item_st1.tag_item.pa_up       ),
+        .fill_tag_item      (fill_item_st1.tag_item             ),
 
         .flush_en           (flush_en_st1       ),
         .flush_all          (flush_all_st1      ),
@@ -332,11 +331,8 @@ import sdecoder_pkg::*;
         .clk                (clk                ),
         .rst_n              (rst_n              ),
 
-        .fill_en_vector    (fill_en_vector_st2                  ),
-        .fill_eid          (fill_item_st2.data_item.eid         ),
-        .fill_handle_id    (fill_item_st2.data_item.handle_id   ),
-        .fill_handle_value (fill_item_st2.data_item.handle_value),
-        .fill_s_pfn        (fill_item_st2.data_item.s_pfn       ),
+        .fill_en_vector     (fill_en_vector_st2                 ),
+        .fill_data_item     (fill_item_st2.data_item            ),
 
         .data_item          (data_item          )
     );

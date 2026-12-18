@@ -1164,6 +1164,7 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 - [ ] 缺预取机制: 待讨论
 - [ ] IOR 基址需要再考虑一下, 现在的基址是随便填的
 - [x] `REQ_ID_WIDTH` 可能改成 4 比较好, 一般不会有那么多在途请求
+- [ ] 给每个 latch 都配一个 icg (当前), 还是生成 1 个 icg 给所有 latch 用还是
 
 **待做的未完成项**
 
@@ -1186,3 +1187,4 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
   - [x] `pw_finish_mark_en` 固定为 `fill_sdtlb_valid` 的实际握手拍
 - [x] rtl 里的 `token_id`/`token_value` 重命名为 `handle_id`/`handle_value`
 - [x] 把 `SDPWU_FINISH_t` 重置为 `tag_item`/`data_item`/`err`/`sdmq_start_vector`
+- [ ] 添加 FPGA/EMU 分支 (无 Latch 的分支)

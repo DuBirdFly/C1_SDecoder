@@ -30,8 +30,7 @@ module tb_sdtlb_tag_item;
 
     // 装填 (本拍有效, 本拍写 Latch)
     logic                       fill_en;
-    logic [PA_BASE_WIDTH-1:0]   fill_pa_base;
-    logic [PA_UP_WIDTH-1:0]     fill_pa_up;
+    SDTLB_TAG_ITEM_t            fill_tag_item;
 
     // 置无效 (flush_en 是总使能, flush_all / flush_sel 只在它有效的当拍起作用)
     logic                       flush_en;
@@ -66,8 +65,7 @@ module tb_sdtlb_tag_item;
 
         .fill_en       (fill_en     ),      // 整拍: 写 tag_valid
         .fill_en_icg   (fill_en     ),      // 半拍: 写 Latch (本 tb 没有 ICG, 直接同拍给)
-        .fill_pa_base  (fill_pa_base),
-        .fill_pa_up    (fill_pa_up  ),
+        .fill_tag_item (fill_tag_item),
 
         .flush_en         (flush_en       ),
         .flush_all        (flush_all      ),
@@ -120,9 +118,8 @@ module tb_sdtlb_tag_item;
         input logic [PA_UP_WIDTH-1:0]   up
     );
         wait_cycle();
-        fill_pa_base <= base;
-        fill_pa_up   <= up;
-        fill_en      <= 1'b1;
+        fill_tag_item <= '{pa_base: base, pa_up: up};
+        fill_en       <= 1'b1;
         wait_cycle();                   // 这一沿写 Latch 并置 Valid
         fill_en <= 1'b0;
     endtask
@@ -169,8 +166,7 @@ module tb_sdtlb_tag_item;
         cam1_req_en  = 1'b0;
         cam1_req_pa  = '0;
         fill_en      = 1'b0;
-        fill_pa_base = '0;
-        fill_pa_up   = '0;
+        fill_tag_item = '0;
         flush_en     = 1'b0;
         flush_all    = 1'b0;
         flush_sel    = 1'b0;

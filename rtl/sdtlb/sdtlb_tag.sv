@@ -19,8 +19,7 @@ import sdecoder_pkg::*;
     output logic [SDTLB_ITEM_NUM-1:0]           cam1_hit_vector,
 
     input  logic [SDTLB_ITEM_NUM-1:0]           fill_en_vector,
-    input  logic [PA_BASE_WIDTH-1:0]            fill_pa_base,
-    input  logic [PA_UP_WIDTH-1:0]              fill_pa_up,
+    input  SDTLB_TAG_ITEM_t                     fill_tag_item,
 
     // 置无效 (刷新) 请求
     input  logic                                flush_en,
@@ -36,18 +35,10 @@ import sdecoder_pkg::*;
 
     logic [SDTLB_ITEM_NUM-1:0] fill_en_vector_icg;
 
-    logic [PA_BASE_WIDTH-1:0] fill_pa_base_r;
-    logic [PA_UP_WIDTH-1:0]   fill_pa_up_r;
+    SDTLB_TAG_ITEM_t fill_tag_item_r;
 
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            fill_pa_base_r <= '0;
-            fill_pa_up_r   <= '0;
-        end
-        else begin
-            fill_pa_base_r <= fill_pa_base;
-            fill_pa_up_r   <= fill_pa_up;
-        end
+    always_ff @(posedge clk) begin
+        fill_tag_item_r <= fill_tag_item;
     end
 
     genvar genvar_i;
@@ -73,8 +64,7 @@ import sdecoder_pkg::*;
 
                 .fill_en          (fill_en_vector[genvar_i]),
                 .fill_en_icg      (fill_en_vector_icg[genvar_i]),
-                .fill_pa_base     (fill_pa_base_r),
-                .fill_pa_up       (fill_pa_up_r),
+                .fill_tag_item    (fill_tag_item_r),
 
                 .flush_en         (flush_en),
                 .flush_all        (flush_all),

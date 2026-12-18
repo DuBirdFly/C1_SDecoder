@@ -10,6 +10,7 @@
 // clk              __/‾‾\__/‾‾\__/‾‾\__/‾‾\__/‾‾\__/‾‾\__
 // fill_en          __/‾‾‾‾‾\___________/‾‾‾‾‾\___________
 // fill_en_icg      ________/‾‾\______________/‾‾\________
+// fill_tag_item    X.......4.....X...........5.....X.....
 // tag_valid(ff)    ________/‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
 // tag_item(latch)  X.......???4..............???5........
 // camN_req_match   X.......???????___________???????_____
@@ -39,8 +40,7 @@ import sdecoder_pkg::*;
     // 装填写入
     input  logic                        fill_en,        // 整拍: 写 tag_valid (FF)
     input  logic                        fill_en_icg,    // 半拍: 写 tag_item (Latch)
-    input  logic [PA_BASE_WIDTH-1:0]    fill_pa_base,
-    input  logic [PA_UP_WIDTH-1:0]      fill_pa_up,
+    input  SDTLB_TAG_ITEM_t             fill_tag_item,
 
     // 置无效 (刷新) 请求
     input  logic                        flush_en,
@@ -95,8 +95,7 @@ import sdecoder_pkg::*;
     // always_latch 使用 "<=" 符号进行赋值, 见 <<IEEE-1800-2023>> 9.2.2.3 Latched logic always_latch procedure
     always_latch begin
         if (fill_en_icg) begin
-            tag_item.pa_base <= fill_pa_base;
-            tag_item.pa_up   <= fill_pa_up;
+            tag_item <= fill_tag_item;
         end
     end
 
