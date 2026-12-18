@@ -185,7 +185,7 @@ SDTLB 未命中通路的基本处理流程如下
    2. 所有 SDPWU 复用一套访存接口, 每个 SDPWU 在进行访存时都会带上每个 SDPWU 专属的访存 id
 5. Page Walk 结束
    1. SDPWU 完成 Page Walk 后, 将本次访存获取的所有信息返回给 SDMQ 模块
-   2. Page Walk 结束后获取的所有信息, 都由专门的 sdmq 的装填控制模块处理. 标记 sdmq 条目与装填 SDTLB 条目同拍发起: 标记使能固定为 1 拍, 装填 valid 需要等到握手完成
+   2. Page Walk 结束后获取的所有信息, 都由专门的 sdmq 装填控制模块处理. 需要装填时, 等 SDTLB 握手并在握手拍标记 sdmq 条目; 不需要装填时, 直接标记 sdmq 条目. 标记使能固定为 1 拍, 装填 valid 需要等到握手完成
    3. SDMQ 一拍最多接收 1 个 PTE, 且可能因为各种冲突导致不能第一时间接收 PTE
 6. 装填 SDTLB
    1. 如果满足 "装填条件", 则装填 SDTLB; 否则不装填
@@ -645,7 +645,7 @@ SDPWU 用 valid / ready 握手把本次 Page Walk 的 PTE 交给 SDMQ, SDMQ 在�
 
 ```mermaid
 flowchart TD
-    IDLE["IDLE<br/>给出握手 ready"] -->|"完成握手"| FILL["FILL<br/>首拍发 mark_en<br/>按需等装填握手"]
+    IDLE["IDLE<br/>给出握手 ready"] -->|"完成握手"| FILL["FILL<br/>需要装填: 等握手, 握手拍发 mark_en<br/>不需要装填: 首拍发 mark_en"]
     FILL -->|"需要装填且未握手"| FILL
     FILL -->|"装填握手完成"| IDLE
     FILL -->|"不需要装填"| IDLE
@@ -655,10 +655,10 @@ flowchart TD
 
 图: Page Walk 完成控制的状态机
 
-- **装填 SDTLB 判定**: 用 PTE 的边带信息找到发起条目, 在 PTE 握手当拍判断一次是否需要发起 "装填 SDTLB" 并锁存; 判定成立后在下一拍与标记使能同拍拉高装填请求, 并保持直到握手完成
+- **装填 SDTLB 判定**: 用 PTE 的边带信息找到发起条目, 在 PTE 握手当拍判断一次是否需要发起 "装填 SDTLB" 并锁存; 判定成立后在下一拍拉高装填请求, 并保持直到握手完成
 - **装填 SDTLB 等待握手期间发生刷新**: 装填的 valid 拉高后到握手前不撤销, 边带 data 也保持不变; 这期间发生的刷新不会让请求撤销, 而是由 SDTLB 丢弃这次装填 (详见 "软件刷新" 章节)
 - **装填 SDTLB 与在途申请**: 在途申请只有 1 拍, 所以装填 SDTLB 的 valid 有效的当拍, 允许出现申请 SDMQ, 但是如果 SDTLB 无法及时拉高 ready 处理装填, 则 T+1 拍直到装填握手完成之前, 都不能出现对 SDMQ 的申请 (即断言 `fill_valid & !fill_ready` 的下一拍起直至握手完成, 都不能有 `camn_miss_en`)
-- **标记完成**: 标记完成使能固定为 1 拍, 在 PTE 握手后的下一拍与装填请求同拍发起 (不需要装填时也发), SDMQ 条目按锁存的 PTE, 置起发起条目的 `pw_finish` 标志, 并同步广播更新所有 SDMQ 条目相关的字段; 标记使能当拍恰好有新的 SDMQ 申请时, 该申请也参与本次 PTE 的命中判断, 命中后直接写入 PTE 数据并置起其 `pw_finish_hit`
+- **标记完成**: 标记完成使能固定为 1 拍; 需要装填时在装填实际握手拍发出, 不需要装填时在进入 FILL 的第一拍发出; SDMQ 条目按锁存的 PTE, 置起发起条目的 `pw_finish` 标志, 并同步广播更新所有 SDMQ 条目相关的字段; 标记使能当拍恰好有新的 SDMQ 申请时, 该申请也参与本次 PTE 的命中判断, 命中后直接写入 PTE 数据并置起其 `pw_finish_hit`
 
 表: 发起条目收到 PTE 后的装填与响应
 
@@ -679,7 +679,7 @@ flowchart TD
 
 注: 断言真实装填 (与 SDTLB 的装填握手成立, 且没有被 SDTLB 丢弃这次装填) 之后 T+1 ~ T+3 拍内不会出现 `camN_miss_en` (T+1 ~ T+2 拍禁止查表, T+3 拍的查表要到 T+4 才出 miss)
 
-注: 断言: 握手 ready 只在空闲状态给出; 每次握手后的下一拍有且只有 1 拍标记使能; 标记使能与装填 valid 同拍发起; 装填请求只在 "需要装填" 成立时给出, 且拉高后保持到握手完成
+注: 断言: 握手 ready 只在空闲状态给出; 每次握手有且只有 1 拍标记使能 (需要装填时与装填握手同拍, 不需要装填时在 FILL 第一拍); 装填请求只在 "需要装填" 成立时给出, 且拉高后保持到握手完成
 
 ## SDTLB
 
@@ -1182,6 +1182,7 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 - [x] `PW_RDATA_WIDTH` 从 128 改为 256, 可能会有影响
 - [ ] 写一份用到的 sv 新语法, 需要评审一下, 以避免 EDA 工具支持度不够 (vcs, FPGA, emulator, dc/fc)
 - [x] 先实际预期 X 的传播情况, 以后有机会试试悲观预期 (xmerge 仿真性能损耗很高)
-- [x] `sdmq_pw_finish_ctrl` 改为: `pw_finish_mark_en` 和 `fill_sdtlb_valid` 同拍发起, 其中 `pw_finish_mark_en` 固定为 1 拍, `fill_sdtlb_valid` 需要等到 ready 才能撤销
+- [x] `sdmq_pw_finish_ctrl` 改为: `pw_finish_mark_en` 固定为 1 拍, `fill_sdtlb_valid` 需要等到 ready 才能撤销
+  - [x] `pw_finish_mark_en` 固定为 `fill_sdtlb_valid` 的实际握手拍
 - [x] rtl 里的 `token_id`/`token_value` 重命名为 `handle_id`/`handle_value`
 - [x] 把 `SDPWU_FINISH_t` 重置为 `tag_item`/`data_item`/`err`/`sdmq_start_vector`

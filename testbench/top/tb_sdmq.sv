@@ -12,9 +12,8 @@
 // 场景 5: 置无效 (flush_all) -> 条目 flushed -> 照常弹出
 // 场景 6: almost_full 门限 (14 / 15 个已用条目) 与弹出后恢复
 // 场景 7: 16 条同段占满, 2 个 PW 先后发起但后发起的先返回, pop_ready 恒 1 时按年龄弹出
-// 场景 8: 标记与装填 valid 同拍发起, 装填等 ready, 握手后内容正确
+// 场景 8: mark 在装填握手拍发出, 装填等 ready, 握手后内容正确
 // 场景 9: 装填等待期间来 flush -> valid 不撤销, 刷新结束后照常握手 (由 SDTLB 丢弃), 条目按 flushed 弹出
-//   (mark 与装填 valid 同拍发起, 所以 flush 放在 mark 当拍, 避免 pop_ctrl 先选中未 flushed 的快照)
 module tb_sdmq;
 
     import sdecoder_pkg::*;
@@ -581,7 +580,7 @@ module tb_sdmq;
         next_scenario(8);
 
         // ====================================================================
-        // 场景 8: 标记与装填 valid 同拍发起, 装填等 ready, 握手后内容正确
+        // 场景 8: mark 在装填握手拍发出, 装填等 ready, 握手后内容正确
         // ====================================================================
         fill_sdtlb_ready = 1'b0;            // 模拟 SDTLB 暂时不能装填
         do_miss0(PA_A, ID_A);
@@ -599,21 +598,23 @@ module tb_sdmq;
         pw_finish_valid <= 1'b0;
         pw_finish_item  <= '0;
 
-        chk("场景8: mark_en 与装填 valid 同拍发起",
-            (dut.pw_finish_mark_en === 1'b1) && (fill_sdtlb_valid === 1'b1));
-        chk("场景8: 装填发起当拍 pw_finish_ready = 0", pw_finish_ready === 1'b0);
-
-        wait_cycle();                       // 标记落进条目, 装填继续等 ready
         chk("场景8: 装填等待时 fill_sdtlb_valid = 1", fill_sdtlb_valid === 1'b1);
+        chk("场景8: 装填等待时 mark_en = 0",          dut.pw_finish_mark_en === 1'b0);
         chk("场景8: 装填等待时 pw_finish_ready = 0",  pw_finish_ready === 1'b0);
-        chk("场景8: 装填还没握手标记就已生效",        dut.items[idx].pw_finish === 1'b1);
-        chk("场景8: mark_en 只 1 拍",                 dut.pw_finish_mark_en === 1'b0);
+        chk("场景8: 装填还没握手还没标记",            dut.items[idx].pw_finish === 1'b0);
+
         repeat (2) wait_cycle();
         chk("场景8: 等 2 拍仍在等装填",               fill_sdtlb_valid === 1'b1);
+        chk("场景8: 等 2 拍 mark_en 仍为 0",          dut.pw_finish_mark_en === 1'b0);
+        chk("场景8: 等 2 拍条目仍没标记",             dut.items[idx].pw_finish === 1'b0);
 
-        fill_sdtlb_ready = 1'b1;            // 放开, 这一拍握手
+        fill_sdtlb_ready = 1'b1;            // 放开, 下一沿握手
+        #1;
+        chk("场景8: mark_en 在装填握手拍发出",        dut.pw_finish_mark_en === 1'b1);
+        chk("场景8: 握手拍 fill_sdtlb_valid 仍为 1",  fill_sdtlb_valid === 1'b1);
         wait_cycle();                       // 这一沿装填握手
         chk("场景8: 握手后 fill_sdtlb_valid 落下",    fill_sdtlb_valid === 1'b0);
+        chk("场景8: 握手后 mark_en 落下",             dut.pw_finish_mark_en === 1'b0);
 
         chk("场景8: 只装填了一次",                    n_fill == 1);
         chk("场景8: 装填 pa_base 正确",               fill_got.tag_item.pa_base === PTE_AB_BASE);
@@ -647,24 +648,22 @@ module tb_sdmq;
         wait_cycle();
         pw_finish_item  <= pte;
         pw_finish_valid <= 1'b1;
-        wait_cycle();                       // PTE 握手, 进入 S_FILL, 本拍 mark_en = 1
+        wait_cycle();                       // PTE 握手, 进入 S_FILL
         pw_finish_valid <= 1'b0;
         pw_finish_item  <= '0;
 
+        wait_cycle();                       // 装填 valid 拉高, 等 ready
         chk("场景9: 装填等待时 fill_sdtlb_valid = 1", fill_sdtlb_valid === 1'b1);
+        chk("场景9: 装填等待时 mark_en = 0",          dut.pw_finish_mark_en === 1'b0);
 
-        // 标记与刷新同拍, 保证条目在 pop_ctrl 选中之前已经是 flushed
-        flush_en     <= 1'b1;
-        flush_sel    <= 1'b1;
-        flush_sel_pa <= PA_A[PA_WIDTH-1:PA_BASE_LSB];
-        wait_cycle();                       // 这一沿刷新生效
-        flush_en     <= 1'b0;
-        flush_sel    <= 1'b0;
-        flush_sel_pa <= '0;
+        do_flush_sel(PA_A[PA_WIDTH-1:PA_BASE_LSB]);   // 等待期间刷新这个段
         chk("场景9: flush 后 valid 不撤销",           fill_sdtlb_valid === 1'b1);
+        chk("场景9: flush 后 mark 仍未发",            dut.pw_finish_mark_en === 1'b0);
         chk("场景9: 条目被标记 flushed",              dut.items[idx].flushed === 1'b1);
 
-        fill_sdtlb_ready = 1'b1;            // 刷新结束, 这一拍握手 (SDTLB 那边会丢弃, 这里只看握手)
+        fill_sdtlb_ready = 1'b1;            // 刷新结束, 下一沿握手 (SDTLB 那边会丢弃, 这里只看握手)
+        #1;
+        chk("场景9: mark_en 在装填握手拍发出",        dut.pw_finish_mark_en === 1'b1);
         wait_cycle();                       // 这一沿装填握手
         chk("场景9: 握手成立, 装填一次",              n_fill == 1);
         chk("场景9: 装填内容取锁存的 PTE",            (fill_got.data_item.eid === 11'h555) &&

@@ -66,6 +66,10 @@ import sdecoder_pkg::*;
 
     assign fill_sdtlb_valid = (state == S_FILL) & fill_sdtlb_need;
 
+    // 需要装填时, 标记固定在装填实际握手拍
+    // 无需装填时, 进入 FILL 第一拍就发标记
+    assign pw_finish_mark_en = (state == S_FILL) & (!fill_sdtlb_need | fill_sdtlb_ready);
+
     always_comb begin
         fill_sdtlb_item.tag_item  = pw_finish_mark_item.tag_item;
         fill_sdtlb_item.data_item = pw_finish_mark_item.data_item;
@@ -101,15 +105,6 @@ import sdecoder_pkg::*;
 
     assign pw_finish_ready = (state == S_IDLE);
 
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            pw_finish_mark_en <= 1'b0;
-        end
-        else begin
-            pw_finish_mark_en <= pw_finish_en;
-        end
-    end
-
     always_ff @(posedge clk) begin
         if (pw_finish_en) begin
             pw_finish_mark_item <= pw_finish_item;
@@ -140,14 +135,15 @@ import sdecoder_pkg::*;
     // =====================================================================
     // 标记
     // =====================================================================
-    // 每次握手后下一拍发 mark
-    `assert_clk(a_pw_finish_mark_after_hs, (pw_finish_en |=> pw_finish_mark_en))
-    // mark_en 与装填 valid 同拍发起: mark 当拍一定在 S_FILL, 且 fill_valid 已按 need 拉起
+    // mark_en 当拍一定在 S_FILL, 且只有 1 拍
     `assert_clk(a_pw_finish_mark_in_fill, (pw_finish_mark_en |-> (state == S_FILL)))
-    `assert_clk(a_mark_fill_same_start,
-                (pw_finish_mark_en |-> (fill_sdtlb_valid == fill_sdtlb_need)))
-    // mark_en 只有 1 拍
     `assert_clk(a_pw_finish_mark_single_cycle, (pw_finish_mark_en |=> !pw_finish_mark_en))
+    // 需要装填时, mark 只在装填实际握手拍发出; 不需要装填时, 进入 FILL 当拍就发
+    `assert_clk(a_mark_on_fill_hs,
+                ((pw_finish_mark_en & fill_sdtlb_need) |-> fill_sdtlb_en))
+    `assert_clk(a_fill_hs_marks, (fill_sdtlb_en |-> pw_finish_mark_en))
+    `assert_clk(a_mark_no_fill,
+                (((state == S_FILL) & !fill_sdtlb_need) |-> pw_finish_mark_en))
 
     // 锁存的 start 向量必然 one-hot
     `assert_clk(a_pw_finish_mark_start_onehot,
