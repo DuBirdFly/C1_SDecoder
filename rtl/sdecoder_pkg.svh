@@ -17,7 +17,6 @@ package sdecoder_pkg;
     localparam PA_HIGH_WIDTH = PA_BASE_WIDTH - PA_UP_WIDTH; // 13, PA[47:35]
 
     localparam REQ_ID_WIDTH = 4;
-    localparam PW_RDATA_WIDTH = 256;
 
     typedef struct packed {
         logic [REQ_ID_WIDTH-1:0]        id;
