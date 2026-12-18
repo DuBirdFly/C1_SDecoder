@@ -1187,4 +1187,5 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
   - [x] `pw_finish_mark_en` 固定为 `fill_sdtlb_valid` 的实际握手拍
 - [x] rtl 里的 `token_id`/`token_value` 重命名为 `handle_id`/`handle_value`
 - [x] 把 `SDPWU_FINISH_t` 重置为 `tag_item`/`data_item`/`err`/`sdmq_start_vector`
-- [ ] 添加 FPGA/EMU 分支 (无 Latch 的分支)
+- [ ] 添加 FPGA/EMU 分支 (Latch 都改为 FF 的分支)
+- [ ] 缺 sdior 的时序图, 读是当拍读出, 写 IOR::SDecoder_PTBR.sdt_l1_base 是下一拍写入, flush 是当拍生效, 还是比较神奇的
