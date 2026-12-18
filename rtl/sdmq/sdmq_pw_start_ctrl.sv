@@ -38,10 +38,13 @@ import sdecoder_pkg::*;
         .oldest_vec (pw_start_oldest_vector )
     );
 
-    sdmq_items_mux u_sel_mux (
-        .sel        (pw_start_oldest_vector ),
-        .items      (items                  ),
-        .item       (pw_start_oldest_item   )
+    onehot0_mux #(
+        .N     (SDMQ_DEPTH     ),
+        .WIDTH (SDMQ_ITEM_WIDTH)
+    ) u_onehot0_mux (
+        .sel  (pw_start_oldest_vector),
+        .din  (items),
+        .dout (pw_start_oldest_item)
     );
 
 `ifdef ASSERT_ON

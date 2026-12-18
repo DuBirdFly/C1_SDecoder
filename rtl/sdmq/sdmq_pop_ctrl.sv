@@ -50,10 +50,13 @@ import sdecoder_pkg::*;
         .oldest_vec (pop_oldest_vector )
     );
 
-    sdmq_items_mux u_sel_mux (
-        .sel   (pop_oldest_vector),
-        .items (items            ),
-        .item  (pop_oldest_item  )
+    onehot0_mux #(
+        .N     (SDMQ_DEPTH     ),
+        .WIDTH (SDMQ_ITEM_WIDTH)
+    ) u_onehot0_mux (
+        .sel  (pop_oldest_vector),
+        .din  (items),
+        .dout (pop_oldest_item)
     );
 
     assign pop_valid        = (state == S_POP);

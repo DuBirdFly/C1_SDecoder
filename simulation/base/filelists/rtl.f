@@ -25,7 +25,6 @@
 ./rtl/sdmq/sdmq_flush_match.sv
 ./rtl/sdmq/sdmq_item.sv
 ./rtl/sdmq/sdmq_items.sv
-./rtl/sdmq/sdmq_items_mux.sv
 ./rtl/sdmq/sdmq_pop_ctrl.sv
 ./rtl/sdmq/sdmq_pw_start_ctrl.sv
 ./rtl/sdmq/sdmq_pw_finish_ctrl.sv
