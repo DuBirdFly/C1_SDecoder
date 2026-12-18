@@ -122,7 +122,7 @@ class SdtlbScb extends uvm_scoreboard;
                (up <= e.pa_up);
     endfunction
 
-    // 预测一个端口的响应; 多条命中时按 onehot0_mux 的行为取最后一条
+    // 预测一个端口的响应; 多条命中时按 sdecoder_onehot0_mux 的行为取最后一条
     function automatic void predict(input logic [PA_WIDTH-1:0] pa,
                                     output bit hit,
                                     output SDTLB_TAG_ITEM_t tag,

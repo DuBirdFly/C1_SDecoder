@@ -2,10 +2,10 @@
 
 `timescale 1ns/1ps
 
-// icg 的波形 tb (不做自检, 只看波形)
+// sdecoder_icg 的波形 tb (不做自检, 只看波形)
 //
 // E 按 FF 口径驱动 (每个 posedge 之后才更新), 就是 RTL 里 fill_en_vector 的样子;
-// icg 在低电平半拍采 E, 所以 Q 出在"下一拍"的高电平半拍:
+// sdecoder_icg 在低电平半拍采 E, 所以 Q 出在"下一拍"的高电平半拍:
 //
 //   CP   __/‾‾\__/‾‾\__/‾‾\__
 //   E    ___/‾‾‾\____________   第 n 拍整拍有效
@@ -26,7 +26,7 @@ module tb_icg;
         .rst_n ()
     );
 
-    icg dut (
+    sdecoder_icg dut (
         .CP (CP),
         .E  (E ),
         .Q  (Q )

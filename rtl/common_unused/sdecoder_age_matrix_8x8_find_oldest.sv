@@ -3,7 +3,7 @@
 // 查找年龄矩阵中, valid 有效的最老元素, 以 $onehot0 形式输出
 // matrix[i][j] = 1 表示 i 比 j 年轻,
 // 所以没有被任何有效条目 "更年轻" 压过的有效条目就是最老的
-module age_matrix_8x8_find_oldest (
+module sdecoder_age_matrix_8x8_find_oldest (
     input  logic [7:0] matrix [7:0],
     input  logic [7:0] item_valid,
     output logic [7:0] oldest_vec

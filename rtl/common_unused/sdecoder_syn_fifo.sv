@@ -6,7 +6,7 @@
 //   - wr_en 在 full 时忽略, rd_en 在 empty 时忽略; 上游按 full / empty 自己保证不越界
 //   - 存储用寄存器堆 (深度通常很小, 不做 RAM 推断)
 //   - empty 时 rd_data 是无效的旧值 (内容 X 或上次读出的数据), 调用方必须先看 empty
-module syn_fifo #(
+module sdecoder_syn_fifo #(
     parameter int unsigned WIDTH              = 8,
     parameter int unsigned DEPTH              = 4,
     parameter int unsigned ALMOST_FULL_LEVEL  = (DEPTH > 1) ? (DEPTH - 1) : 1,

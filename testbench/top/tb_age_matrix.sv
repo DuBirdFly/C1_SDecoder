@@ -23,7 +23,7 @@ module tb_age_matrix;
 
     logic [ITEM_DEPTH-1:0] matrix [ITEM_DEPTH-1:0];
 
-    age_matrix #(
+    sdecoder_age_matrix #(
         .ITEM_DEPTH (ITEM_DEPTH)
     ) u_age_matrix (
         .clk        (uif.clk),
@@ -32,7 +32,7 @@ module tb_age_matrix;
         .matrix     (matrix)
     );
 
-    age_matrix_find_oldest #(
+    sdecoder_age_matrix_find_oldest #(
         .ITEM_DEPTH (ITEM_DEPTH)
     ) u_find_oldest (
         .matrix     (matrix),

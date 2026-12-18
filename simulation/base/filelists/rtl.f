@@ -1,26 +1,30 @@
 +incdir+./rtl
 +incdir+./rtl/sdior
 
-./rtl/common/age_matrix_find_oldest.sv
-./rtl/common/age_matrix.sv
-./rtl/common/decoder_bin2onehot.sv
-./rtl/common/encoder_onehot2bin.sv
-./rtl/common/find_first_zero.sv
-./rtl/common/icg.sv
-./rtl/common/lod.sv
-./rtl/common/onehot0_mux.sv
-./rtl/common/rr_arb.sv
-./rtl/common/syn_fifo.sv
+./rtl/common_unused/sdecoder_age_matrix_8x8.sv
+./rtl/common_unused/sdecoder_age_matrix_8x8_find_oldest.sv
+./rtl/common_unused/sdecoder_bin2onehot.sv
+./rtl/common_unused/sdecoder_onehot2bin.sv
+./rtl/common_unused/sdecoder_rr_arb.sv
+./rtl/common_unused/sdecoder_syn_fifo.sv
+
+./rtl/common/sdecoder_age_matrix_find_oldest.sv
+./rtl/common/sdecoder_age_matrix.sv
+./rtl/common/sdecoder_find_first_zero.sv
+./rtl/common/sdecoder_icg.sv
+./rtl/common/sdecoder_lod.sv
+./rtl/common/sdecoder_onehot0_mux.sv
 
 ./rtl/pa_in_range_match.sv
+
+./rtl/sdior/sdior.sv
+
 ./rtl/sdtlb/sdtlb_fill_pointer.sv
 ./rtl/sdtlb/sdtlb_tag_item.sv
 ./rtl/sdtlb/sdtlb_data_item.sv
 ./rtl/sdtlb/sdtlb_tag.sv
 ./rtl/sdtlb/sdtlb_data.sv
 ./rtl/sdtlb/sdtlb.sv
-
-./rtl/sdior/sdior.sv
 
 ./rtl/sdmq/sdmq_flush_match.sv
 ./rtl/sdmq/sdmq_item.sv

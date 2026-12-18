@@ -45,7 +45,7 @@ make -C simulation_agent all
 - 多条目位向量统一用 `_vector` 结尾 (如 `tag_valid_vector` / `occupy_vector` / `fill_en_vector`), 表示"每条目一位的位向量", **强度 (0 位 / 1 位 / 多位) 不保证**:
   - 名字描述**允许的取值集合**, 不写正常态的期望: 例如 `camN_hit_vector` 在多命中异常态下可以是多位, 所以不叫 `hit_onehot0`; 强度会随设计演进变化, 写进名字会连坐改名
   - 强度写在两处: 声明处的注释写清允许的取值 (如 "无请求时全 0, 有请求时严格 one-hot"), 正常态的收紧写进断言 (`$onehot` / `$onehot0`)
-  - 只有"结构上恒为 one-hot 的状态"才把强度写进名字 (如轮转指针 `shift_onehot`), 和 `onehot0_mux` 这类按结构命名的模块口径一致
+  - 只有"结构上恒为 one-hot 的状态"才把强度写进名字 (如轮转指针 `shift_onehot`), 和 `sdecoder_onehot0_mux` 这类按结构命名的模块口径一致
 
 ### 缩进与大括号
 

@@ -4,7 +4,7 @@
 // matrix[i][j] = 1 表示 i 比 j 年轻
 // 支持一拍最多两条请求同时到达, 此时, 默认分配条目号较大的请求更年轻
 
-module age_matrix_8x8 (
+module sdecoder_age_matrix_8x8 (
     input  logic            clk,
 
     input  logic [7:0]      req_pos_1,

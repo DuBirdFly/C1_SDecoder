@@ -548,7 +548,7 @@ SDMQ 是一个深度为 `SDMQ_DEPTH` 的队列, 每个条目主要存储 SDTLB �
 
 ### 年龄矩阵
 
-年龄矩阵的大小为 `SDMQ_DEPTH × SDMQ_DEPTH`, 记录 SDMQ 中每个条目的年龄关系, `age_matrix[i][j] = 1` 表示 SDMQ 中第 i 个条目比第 j 个条目更年轻 (与 `age_matrix_find_oldest` 的口径一致)
+年龄矩阵的大小为 `SDMQ_DEPTH × SDMQ_DEPTH`, 记录 SDMQ 中每个条目的年龄关系, `age_matrix[i][j] = 1` 表示 SDMQ 中第 i 个条目比第 j 个条目更年轻 (与 `sdecoder_age_matrix_find_oldest` 的口径一致)
 
 装填 SDMQ 条目时, 按照写入条目的顺序, 设置各个条目的年龄关系, 先写入的条目比后写入的条目更老
 
@@ -1164,7 +1164,7 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 - [ ] 缺预取机制: 待讨论
 - [ ] IOR 基址需要再考虑一下, 现在的基址是随便填的
 - [x] `REQ_ID_WIDTH` 可能改成 4 比较好, 一般不会有那么多在途请求
-- [ ] 给每个 latch 都配一个 icg (当前), 还是生成 1 个 icg 给所有 latch 用还是
+- [ ] 给每个 latch 都配一个 sdecoder_icg (当前), 还是生成 1 个 sdecoder_icg 给所有 latch 用还是
 
 **待做的未完成项**
 

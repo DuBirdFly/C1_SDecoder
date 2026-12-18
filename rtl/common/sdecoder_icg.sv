@@ -18,7 +18,7 @@
 
 `default_nettype none
 
-module icg(
+module sdecoder_icg(
     input  logic CP     ,
     input  logic E      ,
     output logic Q

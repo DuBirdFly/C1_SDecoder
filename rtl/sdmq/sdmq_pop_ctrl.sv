@@ -42,7 +42,7 @@ import sdecoder_pkg::*;
 
     wire pop_en = pop_valid & pop_ready;
 
-    age_matrix_find_oldest #(
+    sdecoder_age_matrix_find_oldest #(
         .ITEM_DEPTH (SDMQ_DEPTH)
     ) u_find_oldest_pop (
         .matrix     (items_age_matrix  ),
@@ -50,7 +50,7 @@ import sdecoder_pkg::*;
         .oldest_vec (pop_oldest_vector )
     );
 
-    onehot0_mux #(
+    sdecoder_onehot0_mux #(
         .N     (SDMQ_DEPTH     ),
         .WIDTH (SDMQ_ITEM_WIDTH)
     ) u_onehot0_mux (

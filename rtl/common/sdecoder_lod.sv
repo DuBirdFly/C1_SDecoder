@@ -3,7 +3,7 @@
 /*
 DesignWare LOD: Leading Ones Detector
 
-lod contains two outputs, dec and enc. 
+sdecoder_lod contains two outputs, dec and enc. 
 
 The dec output is a decoded one-hot value of the a input
 vector assuming there is at least one 0 on a. 
@@ -33,7 +33,7 @@ Output port dec has the same width as the a input.
 //   a = 8'b1111_1111, dec = 8'b0000_0000, enc = 4'hf (不会是 4'h8)
 //   a = 8'b0000_0000, dec = 8'b1000_0000, enc = 4'h0
 
-module lod #(
+module sdecoder_lod #(
     parameter int unsigned A_WIDTH = 8,
 
     localparam int unsigned ENC_WIDTH = $clog2(A_WIDTH) + 1

@@ -22,20 +22,20 @@ Latch 有个特性是**禁止同拍同时进行读写**, 否则可能导致数�
 
 但是写 Testbench 时, 不能因为上述原因主动修改 rtl 的代码, 给 rtl 代码里的 Latch 前主动给 "读 Latch" 或 "写 Latch" 前加 FF 打 1 拍, 因为 RTL 对时序节拍要求一般比较严格, 尤其是 Latch 一般都在数据通路上, 打拍很可能导致其他控制通路整体要大修改 (要改也是其他地方改, 比如 SDTLB 这种 Latch 相关模块, 只需要约定 "上游保证读端口和写端口的接口信号来自于 FF" 即可满足仿真条件)
 
-早期在 testbench 里用一个 `wrapper_sdtlb.sv` 给 sdtlb 的所有输入打 1 拍来规避这个问题 (不改进 RTL, 只改仿真环境). 现在 SDTLB 的 Latch 写窗口已经用 `icg` 收窄到半拍 (见 "Latch 的写使能要和写数据同源" 一节), 写使能和写数据都在低电平半拍内稳定, 这个 wrapper 已经删掉, testbench 直接例化 sdtlb
+早期在 testbench 里用一个 `wrapper_sdtlb.sv` 给 sdtlb 的所有输入打 1 拍来规避这个问题 (不改进 RTL, 只改仿真环境). 现在 SDTLB 的 Latch 写窗口已经用 `sdecoder_icg` 收窄到半拍 (见 "Latch 的写使能要和写数据同源" 一节), 写使能和写数据都在低电平半拍内稳定, 这个 wrapper 已经删掉, testbench 直接例化 sdtlb
 
 ## Latch 的写使能要和写数据同源
 
 Latch 是电平敏感的, 写使能只要在数据切换的那一小段窗口里为高就会写进去, 所以写使能不能由"会和写数据同时变化的信号"再组合出来:
 
-- 反例 (SDTLB 里踩过): 写数据 `fill_pa_base` 和总使能 `fill_en` 来自上游 FF, 而装填目标 `fill_vector` 由另一组 FF (条目有效位) 经 `find_first_zero` + mux 组合得到. 三者都在同一个沿更新, 但 `fill_vector` 的组合链要过若干 delta 才稳定, 于是出现 "新 `fill_en` 乘旧 `fill_vector`" 的窗口, 把这次装填的数据写进了另一个条目 (两条条目变成同一份映射). 仿真里一个 delta 的高电平就足够写一次, 这种错误用时钟沿采样的断言看不见, 只有检查存储状态的断言 (如 `$onehot0(hit_vector)`) 能抓
+- 反例 (SDTLB 里踩过): 写数据 `fill_pa_base` 和总使能 `fill_en` 来自上游 FF, 而装填目标 `fill_vector` 由另一组 FF (条目有效位) 经 `sdecoder_find_first_zero` + mux 组合得到. 三者都在同一个沿更新, 但 `fill_vector` 的组合链要过若干 delta 才稳定, 于是出现 "新 `fill_en` 乘旧 `fill_vector`" 的窗口, 把这次装填的数据写进了另一个条目 (两条条目变成同一份映射). 仿真里一个 delta 的高电平就足够写一次, 这种错误用时钟沿采样的断言看不见, 只有检查存储状态的断言 (如 `$onehot0(hit_vector)`) 能抓
 - 正确做法: 写使能直接由 FF 给出; 若必须是 "拍使能 & 目标 one-hot", 就把这个组合收进同一条 assign 且输入全是 FF, 中间不要再有组合节点 (老写法 `fill_en ? victim_sel : 0` 就是这样, 两个输入都是 FF, NBA 之后只求值一次)
 - 电气上同样成立: 上面那个 delta 窗口就是真实电路里 "使能比数据晚到一个传播延迟", 不是纯仿真问题. 主要靠设计保证 (数据先稳住再给使能); 也可以把使能做成门控时钟 (用 ICG 单元, 它在时钟低电平期用内部 latch 采样使能, 门控时钟不会切出半拍的窄脉冲), 或改用库里带 enable / scan 的 latch 单元 (使能变成单元正式端口, 有 setup/hold 与最小脉宽约束可被 STA 检查, DFT 也可控; 但它本身不消除毛刺)
 
 保险设计: fill_en_icg 必须是 laych_icg 的直出信号, data_ff 必须是纯粹的单 FF
 
 ```sv
-icg u_icg (
+sdecoder_icg u_icg (
     .CP     (clk),
     .E      (fill_en),      // (整拍信号) 可以是长组合逻辑链
     .Q      (fill_en_icg)   // (半拍信号) 不可再拼组合逻辑
@@ -77,7 +77,7 @@ end
 
 **解决方法 3: (采用) "半拍写脉冲" 或 "下降沿数据寄存器"**
 
-- 半拍写脉冲: 例化 [`rtl/common/icg.sv`](rtl/common/icg.sv) 的 ICG (低电平半拍采样使能 + 与门), 输出接条目 Latch 的使能, 于是写窗口只有下一拍的高电平半拍; 不要用 `always_latch if (fill_en & clk) ...` 手搓时钟门控
+- 半拍写脉冲: 例化 [`rtl/common/sdecoder_icg.sv`](rtl/common/sdecoder_icg.sv) 的 ICG (低电平半拍采样使能 + 与门), 输出接条目 Latch 的使能, 于是写窗口只有下一拍的高电平半拍; 不要用 `always_latch if (fill_en & clk) ...` 手搓时钟门控
 - 下降沿数据寄存器: `always_ff (negedge clk ...) fill_data <= ...`
 
 2026/11/23: 从 "解决方法 1" 改为 "解决方法 3" (核内标准做法)

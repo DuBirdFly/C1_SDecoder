@@ -1,6 +1,6 @@
 `default_nettype none
 
-module decoder_bin2onehot #(
+module sdecoder_bin2onehot #(
     parameter   BIN_WIDTH = 3,
     localparam  ONEHOT_WIDTH = 1 << BIN_WIDTH
 ) (

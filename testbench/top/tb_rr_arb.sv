@@ -2,7 +2,7 @@
 
 `timescale 1ns/1ps
 
-// rr_arb 单元自检 (不使用 UVM)
+// sdecoder_rr_arb 单元自检 (不使用 UVM)
 //
 // 检查项:
 //   1. 复位后指针在 0 路; en = 0 时不授权, 且指针保持;
@@ -42,7 +42,7 @@ module tb_rr_arb;
         .rst_n (rst_n)
     );
 
-    rr_arb #(
+    sdecoder_rr_arb #(
         .N (N)
     ) dut (
         .clk   (clk  ),
@@ -52,7 +52,7 @@ module tb_rr_arb;
         .grant (grant)
     );
 
-    rr_arb #(
+    sdecoder_rr_arb #(
         .N (1)
     ) dut_n1 (
         .clk   (clk     ),
@@ -256,7 +256,7 @@ module tb_rr_arb;
         end
         else begin
             $display("RESULT: FAIL");
-            $fatal(1, "rr_arb 单元自检失败: %0d 条", errors);
+            $fatal(1, "sdecoder_rr_arb 单元自检失败: %0d 条", errors);
         end
         $finish;
     end

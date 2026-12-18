@@ -14,7 +14,7 @@ import sdecoder_pkg::*;
     output SDTLB_DATA_ITEM_t                    data_item [SDTLB_ITEM_NUM]
 );
 
-    // [TODO] 生成 1 个 icg 给所有 latch 用还是给每个 latch 都配一个 icg?
+    // [TODO] 生成 1 个 sdecoder_icg 给所有 latch 用还是给每个 latch 都配一个 sdecoder_icg?
     logic [SDTLB_ITEM_NUM-1:0]      fill_en_vector_icg;
     SDTLB_DATA_ITEM_t               fill_data_item_r;
 
@@ -25,7 +25,7 @@ import sdecoder_pkg::*;
     genvar genvar_i;
     generate
         for (genvar_i = 0; genvar_i < SDTLB_ITEM_NUM; genvar_i++) begin : gen_data_item
-            icg u_icg (
+            sdecoder_icg u_icg (
                 .CP                 (clk),
                 .E                  (fill_en_vector[genvar_i]),
                 .Q                  (fill_en_vector_icg[genvar_i])

@@ -44,7 +44,7 @@ import sdecoder_pkg::*;
     genvar genvar_i;
     generate
         for (genvar_i = 0; genvar_i < SDTLB_ITEM_NUM; genvar_i++) begin : gen_tag_item
-            icg u_icg (
+            sdecoder_icg u_icg (
                 .CP             (clk                             ),
                 .E              (fill_en_vector[genvar_i]        ),
                 .Q              (fill_en_vector_icg[genvar_i]    )

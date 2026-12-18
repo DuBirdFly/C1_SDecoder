@@ -1,6 +1,6 @@
 `default_nettype none
 
-module encoder_onehot2bin #(
+module sdecoder_onehot2bin #(
     parameter   ONEHOT_WIDTH = 8,
     localparam  BIN_WIDTH = $clog2(ONEHOT_WIDTH)
 ) (

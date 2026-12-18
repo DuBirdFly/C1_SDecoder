@@ -337,7 +337,7 @@ import sdecoder_pkg::*;
         .data_item          (data_item          )
     );
 
-    onehot0_mux #(
+    sdecoder_onehot0_mux #(
         .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_TAG_ITEM_WIDTH)
     ) u_onehot0_mux_tag0 (
@@ -346,7 +346,7 @@ import sdecoder_pkg::*;
         .dout   (cam0_hit_tag_item_st0)
     );
 
-    onehot0_mux #(
+    sdecoder_onehot0_mux #(
         .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_TAG_ITEM_WIDTH)
     ) u_onehot0_mux_tag1 (
@@ -355,7 +355,7 @@ import sdecoder_pkg::*;
         .dout   (cam1_hit_tag_item_st0)
     );
 
-    onehot0_mux #(
+    sdecoder_onehot0_mux #(
         .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_DATA_ITEM_WIDTH)
     ) u_onehot0_mux_data0 (
@@ -364,7 +364,7 @@ import sdecoder_pkg::*;
         .dout   (cam0_hit_data_item_st1)
     );
 
-    onehot0_mux #(
+    sdecoder_onehot0_mux #(
         .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_DATA_ITEM_WIDTH)
     ) u_onehot0_mux_data1 (
@@ -392,7 +392,7 @@ import sdecoder_pkg::*;
     // 装填目标必须严格 one-hot (否则这次装填会漏填 / 多填条目)
     `assert_clk(a_fill_onehot0, (fill_en |-> $onehot(fill_en_vector_st0)))
 
-    // 两个阵列在 icg 之前收到的整拍使能同样必须严格 one-hot (组合那一份由上面的 a_fill_onehot0 管)
+    // 两个阵列在 sdecoder_icg 之前收到的整拍使能同样必须严格 one-hot (组合那一份由上面的 a_fill_onehot0 管)
     `assert_clk(a_fill_tag_en_onehot0,  ((|fill_en_vector_st1) |-> $onehot(fill_en_vector_st1)))
     `assert_clk(a_fill_data_en_onehot0, ((|fill_en_vector_st2) |-> $onehot(fill_en_vector_st2)))
 

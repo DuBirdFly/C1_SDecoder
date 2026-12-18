@@ -3,7 +3,7 @@
 // 从 N×N 年龄矩阵里找有效条目中最老的一个, 以 one-hot 形式输出
 // matrix[i][j] = 1 表示 i 比 j 年轻; 没有被任何有效条目"更年轻"压过的有效条目就是最老的
 
-module age_matrix_find_oldest #(
+module sdecoder_age_matrix_find_oldest #(
     parameter int unsigned ITEM_DEPTH = 8
 ) (
     input  logic [ITEM_DEPTH-1:0] matrix [ITEM_DEPTH-1:0],

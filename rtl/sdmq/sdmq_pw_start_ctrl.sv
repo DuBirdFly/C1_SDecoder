@@ -30,7 +30,7 @@ import sdecoder_pkg::*;
     assign pw_start_item.pa                = pw_start_en ? pw_start_oldest_item.req_pa : '0;
     assign pw_start_item.sdmq_start_vector = pw_start_valid_vector;
 
-    age_matrix_find_oldest #(
+    sdecoder_age_matrix_find_oldest #(
         .ITEM_DEPTH (SDMQ_DEPTH)
     ) u_find_oldest_pw (
         .matrix     (items_age_matrix       ),
@@ -38,7 +38,7 @@ import sdecoder_pkg::*;
         .oldest_vec (pw_start_oldest_vector )
     );
 
-    onehot0_mux #(
+    sdecoder_onehot0_mux #(
         .N     (SDMQ_DEPTH     ),
         .WIDTH (SDMQ_ITEM_WIDTH)
     ) u_onehot0_mux (

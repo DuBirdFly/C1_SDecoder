@@ -141,7 +141,7 @@ import sdecoder_pkg::*;
     // =====================================================================
     // 找空闲条目: cam0 从低往高找, cam1 从高往低找
     // =====================================================================
-    find_first_zero #(
+    sdecoder_find_first_zero #(
         .A_WIDTH (SDMQ_DEPTH)
     ) u_cam0_find_free (
         .a         (items_valid_vector      ),
@@ -150,7 +150,7 @@ import sdecoder_pkg::*;
         .enc       (                        )
     );
 
-    find_first_zero #(
+    sdecoder_find_first_zero #(
         .A_WIDTH (SDMQ_DEPTH)
     ) u_cam1_find_free (
         .a         (items_valid_vector      ),
@@ -162,7 +162,7 @@ import sdecoder_pkg::*;
     // =====================================================================
     // 年龄矩阵
     // =====================================================================
-    age_matrix #(
+    sdecoder_age_matrix #(
         .ITEM_DEPTH (SDMQ_DEPTH)
     ) u_age_matrix (
         .clk       (clk                     ),
