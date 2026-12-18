@@ -8,19 +8,19 @@ import sdecoder_pkg::*;
     input  logic                    clk,
     input  logic                    rst_n,
 
-    // Page Walk 结束: 与 SDPWU_TOP 握手, 本模块是握手的从方
+    // Page Walk 结束
     input  logic                    pw_finish_valid,
     output logic                    pw_finish_ready,
     input  SDPWU_FINISH_t           pw_finish_item,
 
-    // 条目内容: 用 pw_finish_mark_item.sdmq_start_vector 选出本次发起 Page Walk 的条目
+    // SDMQ 条目的内容
     input  SDMQ_ITEM_t              items               [SDMQ_DEPTH],
 
-    // 标记条目: 握手拍锁存的边带 + 1 拍使能, 由 sdmq_items 分发给各个条目
+    // 标记 SDMQ 条目
     output SDPWU_FINISH_t           pw_finish_mark_item,
     output logic                    pw_finish_mark_en,
 
-    // 装填 SDTLB: 与 sdtlb 的 fill_* 握手
+    // 装填 SDTLB
     output logic                    fill_sdtlb_valid,
     input  logic                    fill_sdtlb_ready,
     output SDTLB_FILL_ITEM_t        fill_sdtlb_item
@@ -28,11 +28,10 @@ import sdecoder_pkg::*;
 
     typedef enum logic [1:0] {
         S_IDLE,
-        S_FILL,
-        S_ISSUE_MARK
-    } State_e;
+        S_FILL
+    } STATE_e;
 
-    State_e         state;
+    STATE_e         state;
 
     SDMQ_ITEM_t     pw_finish_self_item;
     logic           fill_sdtlb_need;
@@ -41,8 +40,7 @@ import sdecoder_pkg::*;
     wire fill_sdtlb_en = fill_sdtlb_valid & fill_sdtlb_ready;
 
     // =====================================================================
-    // 发起条目: 用进来的 PTE 的 start 向量选出本次 Page Walk 的 self 条目 (one-hot, 无效时为全 0)
-    //   只在 PTE 握手当拍被采样 (那一拍 `pw_finish_item` 一定有效), 其余拍的输出不用
+    // 获取发起 Page Walk 的 SDMQ 条目的内容
     // =====================================================================
     sdmq_items_mux u_self_item_mux (
         .sel        (pw_finish_item.sdmq_start_vector     ),
@@ -51,9 +49,10 @@ import sdecoder_pkg::*;
     );
 
     // =====================================================================
-    // 装填判定: 握手当拍判一次, 判据里的 flushed / pw_finish_hit 取当前值
+    // 装填判定
     // =====================================================================
-    // 握手后 valid 要一直保持到握手完成, 所以判定不能每拍重算 (等待期间来 flush 也不撤销)
+
+    // 仅在握手当拍判一次, 即使握手被刷新, 也依然保持装填的 valid 和荷载的数据
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             fill_sdtlb_need <= 1'b0;
@@ -77,21 +76,6 @@ import sdecoder_pkg::*;
     end
 
     // =====================================================================
-    // 输出
-    // =====================================================================
-    assign pw_finish_ready   = (state == S_IDLE);
-    assign pw_finish_mark_en = (state == S_ISSUE_MARK);
-
-    // =====================================================================
-    // 握手拍锁存边带信息
-    // =====================================================================
-    always_ff @(posedge clk) begin
-        if (pw_finish_en) begin
-            pw_finish_mark_item <= pw_finish_item;
-        end
-    end
-
-    // =====================================================================
     // 状态机
     // =====================================================================
     always_ff @(posedge clk or negedge rst_n) begin
@@ -108,18 +92,31 @@ import sdecoder_pkg::*;
 
                 S_FILL: begin
                     if (fill_sdtlb_en || !fill_sdtlb_need) begin
-                        state <= S_ISSUE_MARK;
+                        state <= S_IDLE;
                     end
-                end
-
-                S_ISSUE_MARK: begin
-                    state <= S_IDLE;
                 end
 
                 default: begin
                     state <= S_IDLE;
                 end
             endcase
+        end
+    end
+
+    assign pw_finish_ready = (state == S_IDLE);
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            pw_finish_mark_en <= 1'b0;
+        end
+        else begin
+            pw_finish_mark_en <= pw_finish_en;
+        end
+    end
+
+    always_ff @(posedge clk) begin
+        if (pw_finish_en) begin
+            pw_finish_mark_item <= pw_finish_item;
         end
     end
 
@@ -142,13 +139,19 @@ import sdecoder_pkg::*;
     // 装填
     // =====================================================================
     // 一次 PTE 只装填一次: 握手成功当拍就离开 FILL
-    `assert_clk(a_fill_en_once, ((fill_sdtlb_valid & fill_sdtlb_ready) |=> (state == S_ISSUE_MARK)))
+    `assert_clk(a_fill_en_once, ((fill_sdtlb_valid & fill_sdtlb_ready) |=> (state == S_IDLE)))
 
     // =====================================================================
     // 标记
     // =====================================================================
+    // 每次握手后下一拍发 mark
+    `assert_clk(a_pw_finish_mark_after_hs, (pw_finish_en |=> pw_finish_mark_en))
+    // mark_en 与装填 valid 同拍发起: mark 当拍一定在 S_FILL, 且 fill_valid 已按 need 拉起
+    `assert_clk(a_pw_finish_mark_in_fill, (pw_finish_mark_en |-> (state == S_FILL)))
+    `assert_clk(a_mark_fill_same_start,
+                (pw_finish_mark_en |-> (fill_sdtlb_valid == fill_sdtlb_need)))
     // mark_en 只有 1 拍
-    `assert_clk(a_pw_finish_mark_single_cycle, ((state == S_ISSUE_MARK) |=> (state == S_IDLE)))
+    `assert_clk(a_pw_finish_mark_single_cycle, (pw_finish_mark_en |=> !pw_finish_mark_en))
 
     // 锁存的 start 向量必然 one-hot
     `assert_clk(a_pw_finish_mark_start_onehot,
