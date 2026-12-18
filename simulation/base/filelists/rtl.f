@@ -10,7 +10,7 @@
 
 ./rtl/common/sdecoder_age_matrix_find_oldest.sv
 ./rtl/common/sdecoder_age_matrix.sv
-./rtl/common/sdecoder_find_first_zero.sv
+./rtl/common/sdecoder_lod_find_first_zero.sv
 ./rtl/common/sdecoder_icg.sv
 ./rtl/common/sdecoder_lod.sv
 ./rtl/common/sdecoder_onehot0_mux.sv

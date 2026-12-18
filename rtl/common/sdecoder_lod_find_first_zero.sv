@@ -10,7 +10,7 @@
 //
 // 实现: sdecoder_lod 固定从 MSB 找, 所以 LSB2MSB 时先把 a 位反序, 再把输出 dec 反序还原.
 
-module sdecoder_find_first_zero #(
+module sdecoder_lod_find_first_zero #(
     parameter int unsigned A_WIDTH = 8,
 
     localparam int unsigned ENC_WIDTH = $clog2(A_WIDTH) + 1
