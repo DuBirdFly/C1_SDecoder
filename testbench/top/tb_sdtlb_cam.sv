@@ -36,8 +36,8 @@ module tb_sdtlb_cam;
     localparam logic [PA_BASE_WIDTH-1:0] FILL_PA_BASE = {SEG_HI, SEG_BASE};
     localparam logic [PA_UP_WIDTH-1:0]   FILL_PA_UP   = SEG_END;
     localparam logic [EID_WIDTH-1:0]         FILL_EID         = 11'h123;
-    localparam logic [TOKEN_ID_WIDTH-1:0]    FILL_TOKEN_ID    = 11'h456;
-    localparam logic [TOKEN_VALUE_WIDTH-1:0] FILL_TOKEN_VALUE = 10'h0ab;
+    localparam logic [TOKEN_ID_WIDTH-1:0]    FILL_HANDLE_ID    = 11'h456;
+    localparam logic [TOKEN_VALUE_WIDTH-1:0] FILL_HANDLE_VALUE = 10'h0ab;
     localparam logic [S_PFN_WIDTH-1:0]       FILL_S_PFN       = 23'h55555;
 
     // 段内 / 段外地址 (PA[47:35] + PA[34:30] + PA[29:0]=0)
@@ -47,15 +47,15 @@ module tb_sdtlb_cam;
 
     // 期望的 Tag / Data
     localparam SDTLB_TAG_ITEM_t  EXP_TAG  = '{pa_base: FILL_PA_BASE, pa_up: FILL_PA_UP};
-    localparam SDTLB_DATA_ITEM_t EXP_DATA = '{eid: FILL_EID, token_id: FILL_TOKEN_ID,
-                                             token_value: FILL_TOKEN_VALUE, s_pfn: FILL_S_PFN};
+    localparam SDTLB_DATA_ITEM_t EXP_DATA = '{eid: FILL_EID, handle_id: FILL_HANDLE_ID,
+                                             handle_value: FILL_HANDLE_VALUE, s_pfn: FILL_S_PFN};
     // 第二笔装填换个段 (段外地址那一侧的), 这样置无效 (只命中第一段) 不会把它清掉
     localparam SDTLB_TAG_ITEM_t  EXP_TAG2 = '{pa_base: {OTHER_HI, 5'd3}, pa_up: 5'd5};
 
-    // 满表淘汰用例里 entry 0 的期望值 (第 i 笔装填的 eid / token_id / s_pfn 都是 i+1)
+    // 满表淘汰用例里 entry 0 的期望值 (第 i 笔装填的 eid / handle_id / s_pfn 都是 i+1)
     localparam SDTLB_TAG_ITEM_t  EXP_TAG_E0  = '{pa_base: '0, pa_up: '0};
-    localparam SDTLB_DATA_ITEM_t EXP_DATA_E0 = '{eid: 11'h001, token_id: 11'h001,
-                                                 token_value: 10'h000, s_pfn: 23'h00001};
+    localparam SDTLB_DATA_ITEM_t EXP_DATA_E0 = '{eid: 11'h001, handle_id: 11'h001,
+                                                 handle_value: 10'h000, s_pfn: 23'h00001};
 
     logic                       clk;
     logic                       rst_n;
@@ -443,15 +443,15 @@ module tb_sdtlb_cam;
         for (int i = 0; i < SDTLB_ITEM_NUM; i++) begin
             fill_item <= '{
                 tag_item : '{pa_base: {13'(i), 5'd0}, pa_up: 5'd0},
-                data_item: '{eid: 11'(i + 1), token_id: 11'(i + 1),
-                             token_value: 10'(i), s_pfn: 23'(i + 1)}
+                data_item: '{eid: 11'(i + 1), handle_id: 11'(i + 1),
+                             handle_value: 10'(i), s_pfn: 23'(i + 1)}
             };
             @(posedge clk);
         end
         // 表已经满了, 这一笔会淘汰 entry 0 (轮转指针的初始位置)
         fill_item <= '{
             tag_item : '{pa_base: {13'h0fff, 5'd0}, pa_up: 5'd0},
-            data_item: '{eid: 11'h7aa, token_id: 11'h7bb, token_value: 10'h2aa, s_pfn: 23'h5aa5a}
+            data_item: '{eid: 11'h7aa, handle_id: 11'h7bb, handle_value: 10'h2aa, s_pfn: 23'h5aa5a}
         };
         @(posedge clk);                     // 上一拍接受了这笔; 这一拍给它一拍不匹配的置无效
         fill_valid   <= 1'b0;

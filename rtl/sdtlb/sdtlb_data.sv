@@ -10,8 +10,8 @@ import sdecoder_pkg::*;
 
     input  logic [SDTLB_ITEM_NUM-1:0]           fill_en_vector,
     input  logic [EID_WIDTH-1:0]                fill_eid,
-    input  logic [TOKEN_ID_WIDTH-1:0]           fill_token_id,
-    input  logic [TOKEN_VALUE_WIDTH-1:0]        fill_token_value,
+    input  logic [TOKEN_ID_WIDTH-1:0]           fill_handle_id,
+    input  logic [TOKEN_VALUE_WIDTH-1:0]        fill_handle_value,
     input  logic [S_PFN_WIDTH-1:0]              fill_s_pfn,
 
     output SDTLB_DATA_ITEM_t                    data_item [SDTLB_ITEM_NUM]
@@ -20,22 +20,22 @@ import sdecoder_pkg::*;
     logic [SDTLB_ITEM_NUM-1:0]      fill_en_vector_icg;
 
     logic [EID_WIDTH-1:0]           fill_eid_r;
-    logic [TOKEN_ID_WIDTH-1:0]      fill_token_id_r;
-    logic [TOKEN_VALUE_WIDTH-1:0]   fill_token_value_r;
+    logic [TOKEN_ID_WIDTH-1:0]      fill_handle_id_r;
+    logic [TOKEN_VALUE_WIDTH-1:0]   fill_handle_value_r;
     logic [S_PFN_WIDTH-1:0]         fill_s_pfn_r;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            fill_eid_r         <= '0;
-            fill_token_id_r    <= '0;
-            fill_token_value_r <= '0;
-            fill_s_pfn_r       <= '0;
+            fill_eid_r          <= '0;
+            fill_handle_id_r    <= '0;
+            fill_handle_value_r <= '0;
+            fill_s_pfn_r        <= '0;
         end
         else begin
-            fill_eid_r         <= fill_eid;
-            fill_token_id_r    <= fill_token_id;
-            fill_token_value_r <= fill_token_value;
-            fill_s_pfn_r       <= fill_s_pfn;
+            fill_eid_r          <= fill_eid;
+            fill_handle_id_r    <= fill_handle_id;
+            fill_handle_value_r <= fill_handle_value;
+            fill_s_pfn_r        <= fill_s_pfn;
         end
     end
 
@@ -49,11 +49,11 @@ import sdecoder_pkg::*;
             );
 
             sdtlb_data_item u_data_item (
-                .fill_en            (fill_en_vector_icg[genvar_i]),
-                .fill_eid           (fill_eid_r),
-                .fill_token_id      (fill_token_id_r),
-                .fill_token_value   (fill_token_value_r),
-                .fill_s_pfn         (fill_s_pfn_r),
+                .fill_en           (fill_en_vector_icg[genvar_i]),
+                .fill_eid          (fill_eid_r                  ),
+                .fill_handle_id    (fill_handle_id_r            ),
+                .fill_handle_value (fill_handle_value_r         ),
+                .fill_s_pfn        (fill_s_pfn_r                ),
 
                 .data_item          (data_item[genvar_i])
             );

@@ -99,8 +99,8 @@ class SdtlbDrv extends uvm_driver#(SdtlbItem);
         if (tr.fill_en) begin
             vif.drv.fill_item  <= '{
                 tag_item : '{pa_base: tr.fill_pa_base, pa_up: tr.fill_pa_up},
-                data_item: '{eid: tr.fill_eid, token_id: tr.fill_token_id,
-                             token_value: tr.fill_token_value, s_pfn: tr.fill_s_pfn}
+                data_item: '{eid: tr.fill_eid, handle_id: tr.fill_handle_id,
+                             handle_value: tr.fill_handle_value, s_pfn: tr.fill_s_pfn}
             };
             vif.drv.fill_valid <= 1'b1;
             do @(vif.drv); while (vif.drv.fill_ready !== 1'b1);

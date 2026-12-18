@@ -6,8 +6,8 @@
 //   注: rtl/ 下还没有 SDecoder 顶层, 所以 DUT 例化先注释掉. 顶层实现后按设计方案
 //   "接口信号" 一节接线:
 //     cam0 / cam1 请求 (valid / ready / pa / id) 与响应 (valid / ready / id / eid /
-//       token_id / token_value / sla / err)
-//     sdmq_rsp (valid / ready / id / eid / token_id / token_value / sla / err / flushed)
+//       handle_id / handle_value / sla / err)
+//     sdmq_rsp (valid / ready / id / eid / handle_id / handle_value / sla / err / flushed)
 //     pw_mem_raddr (id / addr / valid / ready) 与 pw_mem_rdata (data / id / valid / ready / err)
 //     ior (wen / waddr / wdata / raddr / rdata)
 //     异常统计 (pw_ctrl_err / pw_data_ecc_err / pw_oob_access / pw_pte_malformed /

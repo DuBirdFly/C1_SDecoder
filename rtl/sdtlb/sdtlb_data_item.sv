@@ -8,8 +8,8 @@ import sdecoder_pkg::*;
     // 装填写入
     input  logic                            fill_en,
     input  logic [EID_WIDTH-1:0]            fill_eid,
-    input  logic [TOKEN_ID_WIDTH-1:0]       fill_token_id,
-    input  logic [TOKEN_VALUE_WIDTH-1:0]    fill_token_value,
+    input  logic [TOKEN_ID_WIDTH-1:0]       fill_handle_id,
+    input  logic [TOKEN_VALUE_WIDTH-1:0]    fill_handle_value,
     input  logic [S_PFN_WIDTH-1:0]          fill_s_pfn,
 
     // 条目内容输出
@@ -18,10 +18,10 @@ import sdecoder_pkg::*;
 
     always_latch begin
         if (fill_en) begin
-            data_item.eid         <= fill_eid;
-            data_item.token_id    <= fill_token_id;
-            data_item.token_value <= fill_token_value;
-            data_item.s_pfn       <= fill_s_pfn;
+            data_item.eid          <= fill_eid;
+            data_item.handle_id    <= fill_handle_id;
+            data_item.handle_value <= fill_handle_value;
+            data_item.s_pfn        <= fill_s_pfn;
         end
     end
 

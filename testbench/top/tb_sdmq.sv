@@ -181,7 +181,7 @@ module tb_sdmq;
         $display("\n===== 场景 %0d =====", n);
     endtask
 
-    // 造一个 SDPWU 返回的 PTE (token 字段固定, 其余由调用方给)
+    // 造一个 SDPWU 返回的 PTE (handle 字段固定, 其余由调用方给)
     function automatic SDPWU_FINISH_t make_pte(
         input logic [PA_BASE_WIDTH-1:0]      pa_base,
         input logic [PA_UP_WIDTH-1:0]        pa_up,
@@ -191,13 +191,13 @@ module tb_sdmq;
     );
         SDPWU_FINISH_t pte;
         pte             = '0;
-        pte.pa_base     = pa_base;
-        pte.pa_up       = pa_up;
-        pte.err         = err;
-        pte.eid         = eid;
-        pte.s_pfn       = s_pfn;
-        pte.token_id    = 11'h222;
-        pte.token_value = 10'h0aa;
+        pte.pa_base      = pa_base;
+        pte.pa_up        = pa_up;
+        pte.err          = err;
+        pte.eid          = eid;
+        pte.s_pfn        = s_pfn;
+        pte.handle_id    = 11'h222;
+        pte.handle_value = 10'h0aa;
         return pte;
     endfunction
 
@@ -619,8 +619,8 @@ module tb_sdmq;
         chk("场景8: 装填 pa_base 正确",               fill_got.tag_item.pa_base === PTE_AB_BASE);
         chk("场景8: 装填 pa_up 正确",                 fill_got.tag_item.pa_up === PTE_AB_UP);
         chk("场景8: 装填 eid 正确",                   fill_got.data_item.eid === 11'h444);
-        chk("场景8: 装填 token_id 正确",              fill_got.data_item.token_id === 11'h222);
-        chk("场景8: 装填 token_value 正确",           fill_got.data_item.token_value === 10'h0aa);
+        chk("场景8: 装填 handle_id 正确",              fill_got.data_item.handle_id === 11'h222);
+        chk("场景8: 装填 handle_value 正确",           fill_got.data_item.handle_value === 10'h0aa);
         chk("场景8: 装填 s_pfn 正确",                 fill_got.data_item.s_pfn === 23'h04000);
         chk("场景8: 条目已标记完成",                  dut.items[idx].pw_finish === 1'b1);
         chk("场景8: 条目被 PTE 命中",                 dut.items[idx].pw_finish_hit === 1'b1);

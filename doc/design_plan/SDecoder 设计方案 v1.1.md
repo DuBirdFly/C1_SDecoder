@@ -1183,5 +1183,5 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 - [ ] 写一份用到的 sv 新语法, 需要评审一下, 以避免 EDA 工具支持度不够 (vcs, FPGA, emulator, dc/fc)
 - [x] 先实际预期 X 的传播情况, 以后有机会试试悲观预期 (xmerge 仿真性能损耗很高)
 - [x] `sdmq_pw_finish_ctrl` 改为: `pw_finish_mark_en` 和 `fill_sdtlb_valid` 同拍发起, 其中 `pw_finish_mark_en` 固定为 1 拍, `fill_sdtlb_valid` 需要等到 ready 才能撤销
-- [ ] rtl 里的 `token_id`/`token_value` 重命名为 `handle_id`/`handle_value`
+- [x] rtl 里的 `token_id`/`token_value` 重命名为 `handle_id`/`handle_value`
 - [ ] 把 `SDPWU_FINISH_t` 重置为 `tag_item`/`data_item`/`err`/`sdmq_start_vector`

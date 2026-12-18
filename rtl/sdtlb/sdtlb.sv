@@ -332,11 +332,11 @@ import sdecoder_pkg::*;
         .clk                (clk                ),
         .rst_n              (rst_n              ),
 
-        .fill_en_vector     (fill_en_vector_st2                 ),
-        .fill_eid           (fill_item_st2.data_item.eid        ),
-        .fill_token_id      (fill_item_st2.data_item.token_id   ),
-        .fill_token_value   (fill_item_st2.data_item.token_value),
-        .fill_s_pfn         (fill_item_st2.data_item.s_pfn      ),
+        .fill_en_vector    (fill_en_vector_st2                  ),
+        .fill_eid          (fill_item_st2.data_item.eid         ),
+        .fill_handle_id    (fill_item_st2.data_item.handle_id   ),
+        .fill_handle_value (fill_item_st2.data_item.handle_value),
+        .fill_s_pfn        (fill_item_st2.data_item.s_pfn       ),
 
         .data_item          (data_item          )
     );

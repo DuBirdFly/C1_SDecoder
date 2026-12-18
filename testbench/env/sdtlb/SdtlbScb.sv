@@ -27,8 +27,8 @@ class SdtlbScb extends uvm_scoreboard;
         logic [PA_BASE_WIDTH-1:0]       pa_base;
         logic [PA_UP_WIDTH-1:0]         pa_up;
         logic [EID_WIDTH-1:0]           eid;
-        logic [TOKEN_ID_WIDTH-1:0]      token_id;
-        logic [TOKEN_VALUE_WIDTH-1:0]   token_value;
+        logic [TOKEN_ID_WIDTH-1:0]      handle_id;
+        logic [TOKEN_VALUE_WIDTH-1:0]   handle_value;
         logic [S_PFN_WIDTH-1:0]         s_pfn;
     } entry_t;
 
@@ -134,8 +134,8 @@ class SdtlbScb extends uvm_scoreboard;
             if (mdl[i].valid && in_range(pa, mdl[i])) begin
                 hit  = 1'b1;
                 tag  = '{pa_base: mdl[i].pa_base, pa_up: mdl[i].pa_up};
-                data = '{eid: mdl[i].eid, token_id: mdl[i].token_id,
-                         token_value: mdl[i].token_value, s_pfn: mdl[i].s_pfn};
+                data = '{eid: mdl[i].eid, handle_id: mdl[i].handle_id,
+                         handle_value: mdl[i].handle_value, s_pfn: mdl[i].s_pfn};
             end
         end
     endfunction
@@ -377,13 +377,13 @@ class SdtlbScb extends uvm_scoreboard;
             end
         end
 
-        f.entry.valid       = 1'b1;
-        f.entry.pa_base     = tr.fill_item.tag_item.pa_base;
-        f.entry.pa_up       = tr.fill_item.tag_item.pa_up;
-        f.entry.eid         = tr.fill_item.data_item.eid;
-        f.entry.token_id    = tr.fill_item.data_item.token_id;
-        f.entry.token_value = tr.fill_item.data_item.token_value;
-        f.entry.s_pfn       = tr.fill_item.data_item.s_pfn;
+        f.entry.valid        = 1'b1;
+        f.entry.pa_base      = tr.fill_item.tag_item.pa_base;
+        f.entry.pa_up        = tr.fill_item.tag_item.pa_up;
+        f.entry.eid          = tr.fill_item.data_item.eid;
+        f.entry.handle_id    = tr.fill_item.data_item.handle_id;
+        f.entry.handle_value = tr.fill_item.data_item.handle_value;
+        f.entry.s_pfn        = tr.fill_item.data_item.s_pfn;
 
         if (free_idx >= 0) begin
             f.target = free_idx;

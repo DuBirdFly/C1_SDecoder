@@ -153,12 +153,12 @@ import sdecoder_pkg::*;
                 apply_pw_finish_hit |
                 (item.valid & (pw_finish_mark_item.err == '0) & pw_finish_range_match)
             ) begin
-                item.pw_pa_base         <= pw_finish_mark_item.pa_base;
-                item.pw_eid             <= pw_finish_mark_item.eid;
-                item.pw_token_id        <= pw_finish_mark_item.token_id;
-                item.pw_token_value     <= pw_finish_mark_item.token_value;
-                item.pw_s_pfn           <= pw_finish_mark_item.s_pfn;
-                item.pw_err             <= pw_finish_mark_item.err;
+                item.pw_pa_base      <= pw_finish_mark_item.pa_base;
+                item.pw_eid          <= pw_finish_mark_item.eid;
+                item.pw_handle_id    <= pw_finish_mark_item.handle_id;
+                item.pw_handle_value <= pw_finish_mark_item.handle_value;
+                item.pw_s_pfn        <= pw_finish_mark_item.s_pfn;
+                item.pw_err          <= pw_finish_mark_item.err;
             end
         end
     end

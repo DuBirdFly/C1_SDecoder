@@ -32,8 +32,8 @@ package sdecoder_pkg;
 
     typedef struct packed {
         logic [EID_WIDTH-1:0]           eid;
-        logic [TOKEN_ID_WIDTH-1:0]      token_id;
-        logic [TOKEN_VALUE_WIDTH-1:0]   token_value;
+        logic [TOKEN_ID_WIDTH-1:0]      handle_id;
+        logic [TOKEN_VALUE_WIDTH-1:0]   handle_value;
         logic [S_PFN_WIDTH-1:0]         s_pfn;
     } SDTLB_DATA_ITEM_t;
     localparam SDTLB_DATA_ITEM_WIDTH = $bits(SDTLB_DATA_ITEM_t);
@@ -63,8 +63,8 @@ package sdecoder_pkg;
         logic [PA_BASE_WIDTH-1:0]       pa_base;
         logic [PA_UP_WIDTH-1:0]         pa_up;
         logic [EID_WIDTH-1:0]           eid;
-        logic [TOKEN_ID_WIDTH-1:0]      token_id;
-        logic [TOKEN_VALUE_WIDTH-1:0]   token_value;
+        logic [TOKEN_ID_WIDTH-1:0]      handle_id;
+        logic [TOKEN_VALUE_WIDTH-1:0]   handle_value;
         logic [S_PFN_WIDTH-1:0]         s_pfn;
         logic [SDMQ_RSP_ERR_WIDTH-1:0]  err;
         logic [SDMQ_DEPTH-1:0]          sdmq_start_vector;
@@ -105,8 +105,8 @@ package sdecoder_pkg;
 
         logic [PA_BASE_WIDTH-1:0]       pw_pa_base;
         logic [EID_WIDTH-1:0]           pw_eid;
-        logic [TOKEN_ID_WIDTH-1:0]      pw_token_id;
-        logic [TOKEN_VALUE_WIDTH-1:0]   pw_token_value;
+        logic [TOKEN_ID_WIDTH-1:0]      pw_handle_id;
+        logic [TOKEN_VALUE_WIDTH-1:0]   pw_handle_value;
         logic [S_PFN_WIDTH-1:0]         pw_s_pfn;
         logic [SDMQ_RSP_ERR_WIDTH-1:0]  pw_err;
     } SDMQ_ITEM_t;
