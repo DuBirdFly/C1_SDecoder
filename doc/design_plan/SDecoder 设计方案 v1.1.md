@@ -677,11 +677,23 @@ flowchart TD
 
 注: Page Walk 结束后不把 `pw_start` 标志清零, 它只在条目被重新申请时清 0
 
-注: 断言 "发起条目" 的控制字段一定满足 `valid & pw_start & !pw_finish`
-
-注: 断言真实装填 (握手成立且没有被丢弃) 之后 T+1 ~ T+3 拍内不会出现 `camN_miss_en` (T+1 ~ T+2 拍禁止查表, T+3 拍的查表要到 T+4 才出 miss)
+注: 断言真实装填 (与 SDTLB 的装填握手成立, 且没有被 SDTLB 丢弃这次装填) 之后 T+1 ~ T+3 拍内不会出现 `camN_miss_en` (T+1 ~ T+2 拍禁止查表, T+3 拍的查表要到 T+4 才出 miss)
 
 注: 断言: 握手 ready 只在空闲状态给出; 每次握手有且只有 1 拍标记使能; 装填请求只在 "需要装填" 成立时给出, 且拉高后保持到握手完成
+
+### 申请 & 标记
+
+申请: SDTLB 未命中, 向 SDMQ 申请一个空闲条目 (断言一定能申请得上)
+标记: Page Walk 结束后, 向 SDMQ 标记必要的信息 (断言只要收到 Page Walk 返回的 PTE, 不管 PTE 是否异常, 都必须发起 1 拍标记, 至少要让发起 Page Walk 的条目知道 PTE 的内容)
+
+会使 `camN_miss_en` 和 `pw_finish_mark_en` 同拍成立的情况有以下几种:
+
+- SDTLB 主动丢弃装填
+  - `fill_sdtlb_valid` 已发起并完成握手，但这次装填因 flush 被 SDTLB 而被丢弃
+- SDMQ 不主动向 SDTLB 发 `fill_sdtlb_valid`
+  - PTE 异常
+  - `flushed` 为 1
+  - 发起 Page Walk 的条目的 `pw_finish_hit` 为 1 (发起 Page Walk 的条目先前已经被更早的 PTE 命中过了, 当时已经装填 SDTLB 了, 不能重复装填 SDTLB)
 
 ## SDTLB
 
@@ -818,7 +830,7 @@ SDTLB 只允许硬件装填, 软件不可写入
 
 注: 早期开发阶段先用 "轮转 $onehot() 指针" 代替 "伪随机指针"
 
-### 装填 & 查表
+### "装填" 与 "查表"
 
 正在装填的当拍是一定不允许查表的, 根源于 Latch 的器件特性 (端口冲突). "在途装填" 与 "查表" 冲突有多种处理方法
 
