@@ -34,7 +34,7 @@ module tb_sdmq_item;
 
     logic                       apply_en;
     logic                       apply_flushed;
-    logic                       apply_pw_finish_hit;
+    logic                       apply_pte_hit;
     SDTLB_REQ_ITEM_t            apply_item;
 
     logic                       pop_valid;
@@ -70,7 +70,7 @@ module tb_sdmq_item;
 
         .apply_en             (apply_en             ),
         .apply_flushed        (apply_flushed        ),
-        .apply_pw_finish_hit  (apply_pw_finish_hit  ),
+        .apply_pte_hit  (apply_pte_hit  ),
         .apply_item           (apply_item           ),
 
         .pop_valid       (pop_valid       ),
@@ -162,7 +162,7 @@ module tb_sdmq_item;
         wait_cycle();
         apply_en             <= 1'b1;
         apply_flushed        <= flushed;
-        apply_pw_finish_hit  <= 1'b0;
+        apply_pte_hit  <= 1'b0;
         apply_item.pa        <= pa;
         apply_item.id        <= id;
         flush_en             <= flushed;
@@ -170,7 +170,7 @@ module tb_sdmq_item;
         wait_cycle();                   // 这一沿写条目
         apply_en             <= 1'b0;
         apply_flushed        <= 1'b0;
-        apply_pw_finish_hit  <= 1'b0;
+        apply_pte_hit  <= 1'b0;
         flush_en             <= 1'b0;
         flush_all            <= 1'b0;
     endtask
@@ -210,7 +210,7 @@ module tb_sdmq_item;
     initial begin
         apply_en            = 1'b0;
         apply_flushed       = 1'b0;
-        apply_pw_finish_hit = 1'b0;
+        apply_pte_hit = 1'b0;
         apply_item          = '0;
         pop_ready           = 1'b0;
         pw_start_valid      = 1'b0;
@@ -234,7 +234,7 @@ module tb_sdmq_item;
         chk("场景1: 申请后 req_id 正确",         item.req_id === ID_A);
         chk("场景1: 申请后 pw_start = 0",        item.pw_start === 1'b0);
         chk("场景1: 申请后 pw_finish = 0",       item.pw_finish === 1'b0);
-        chk("场景1: 申请后 pw_finish_hit = 0",   item.pw_finish_hit === 1'b0);
+        chk("场景1: 申请后 pte_hit = 0",   item.pte_hit === 1'b0);
         chk("场景1: 申请后 pop_valid = 0",       pop_valid === 1'b0);
         chk("场景1: 申请后 pw_start_ready = 1", pw_start_ready === 1'b1);
 
@@ -245,7 +245,7 @@ module tb_sdmq_item;
 
         do_pw_finish(1'b1, make_pte(PTE_HIT_BASE, PTE_HIT_UP, '0, 11'h111, 23'h01000));
         chk("场景1: pw_finish = 1",              item.pw_finish === 1'b1);
-        chk("场景1: pw_finish_hit = 1",          item.pw_finish_hit === 1'b1);
+        chk("场景1: pte_hit = 1",          item.pte_hit === 1'b1);
         chk("场景1: 写入 PTE 的 pa_base",        item.pw_pa_base === PTE_HIT_BASE);
         chk("场景1: 写入 PTE 的 eid",            item.pw_eid === 11'h111);
         chk("场景1: 写入 PTE 的 s_pfn",          item.pw_s_pfn === 23'h01000);
@@ -266,13 +266,13 @@ module tb_sdmq_item;
         chk("场景2: 在途 pw_start_ready = 0",   pw_start_ready === 1'b0);
 
         do_pw_finish(1'b0, make_pte(PTE_HIT_BASE, PTE_HIT_UP, ERR_PAGE_FAULT, 11'h0aa, 23'h02000));
-        chk("场景2: 非法返回不置 pw_finish_hit", item.pw_finish_hit === 1'b0);
+        chk("场景2: 非法返回不置 pte_hit", item.pte_hit === 1'b0);
         chk("场景2: 非法返回不置 pw_finish",     item.pw_finish === 1'b0);
         chk("场景2: 仍在途 pop_valid = 0",       pop_valid === 1'b0);
 
         do_pw_finish(1'b1, make_pte(PTE_HIT_BASE, PTE_HIT_UP, '0, 11'h111, 23'h01000));
         chk("场景2: 自己完成 pw_finish = 1",     item.pw_finish === 1'b1);
-        chk("场景2: 自己完成 pw_finish_hit = 1", item.pw_finish_hit === 1'b1);
+        chk("场景2: 自己完成 pte_hit = 1", item.pte_hit === 1'b1);
         chk("场景2: 弹出条件满足",               pop_valid === 1'b1);
 
         do_pop();
@@ -286,16 +286,16 @@ module tb_sdmq_item;
 
         // 3-1 非法返回 (范围命中但 PTE 非法)
         do_pw_finish(1'b0, make_pte(PTE_HIT_BASE, PTE_HIT_UP, ERR_PAGE_FAULT, 11'h0aa, 23'h02000));
-        chk("场景3: 非法返回后 hit = 0",         item.pw_finish_hit === 1'b0);
+        chk("场景3: 非法返回后 hit = 0",         item.pte_hit === 1'b0);
         chk("场景3: 非法返回后 pw_finish = 0",   item.pw_finish === 1'b0);
 
         // 3-2 合法返回, 但不命中该条目 (段高位不同)
         do_pw_finish(1'b0, make_pte(PTE_MISS_BASE, PTE_MISS_UP, '0, 11'h0bb, 23'h03000));
-        chk("场景3: 合法不命中后 hit = 0",       item.pw_finish_hit === 1'b0);
+        chk("场景3: 合法不命中后 hit = 0",       item.pte_hit === 1'b0);
 
         // 3-3 合法返回, 且命中该条目
         do_pw_finish(1'b0, make_pte(PTE_HIT_BASE, PTE_HIT_UP, '0, 11'h0aa, 23'h02000));
-        chk("场景3: 合法命中后 hit = 1",         item.pw_finish_hit === 1'b1);
+        chk("场景3: 合法命中后 hit = 1",         item.pte_hit === 1'b1);
         chk("场景3: 命中写入对方的 pte 数据",    (item.pw_eid === 11'h0aa) && (item.pw_s_pfn === 23'h02000));
         chk("场景3: 在途时 pop_valid = 0",       pop_valid === 1'b0);
 
@@ -304,7 +304,7 @@ module tb_sdmq_item;
         chk("场景3: 非法返回不改写数据",         item.pw_s_pfn === 23'h02000);
 
         do_pw_finish(1'b0, make_pte(PTE_MISS_BASE, PTE_MISS_UP, '0, 11'h0bb, 23'h03000));
-        chk("场景3: 再不命中后 hit 保持 1",      item.pw_finish_hit === 1'b1);
+        chk("场景3: 再不命中后 hit 保持 1",      item.pte_hit === 1'b1);
         chk("场景3: 再不命中不改写数据",         item.pw_s_pfn === 23'h02000);
 
         // 3-5 自己完成, 返回合法 PTE
@@ -324,7 +324,7 @@ module tb_sdmq_item;
         chk("场景4: 申请后 pw_start_ready = 1", pw_start_ready === 1'b1);
 
         do_pw_finish(1'b0, make_pte(PTE_HIT_BASE, PTE_HIT_UP, '0, 11'h0aa, 23'h02000));
-        chk("场景4: 被别人的合法 PTE 命中",      item.pw_finish_hit === 1'b1);
+        chk("场景4: 被别人的合法 PTE 命中",      item.pte_hit === 1'b1);
         chk("场景4: 未发起 PW 也能弹出",         pop_valid === 1'b1);
         chk("场景4: 条目仍是有效状态",           item.valid === 1'b1);
         chk("场景4: 命中后不再是发起候选",       pw_start_ready === 1'b0);
@@ -368,7 +368,7 @@ module tb_sdmq_item;
         wait_cycle();
         apply_en             <= 1'b1;
         apply_flushed        <= 1'b0;
-        apply_pw_finish_hit  <= 1'b1;
+        apply_pte_hit  <= 1'b1;
         apply_item.pa        <= PA_A;
         apply_item.id        <= ID_A;
         pw_finish_mark_en    <= 1'b1;
@@ -376,11 +376,11 @@ module tb_sdmq_item;
         pw_finish_mark_item  <= make_pte(PTE_HIT_BASE, PTE_HIT_UP, '0, 11'h333, 23'h03000);
         wait_cycle();                   // 这一沿申请与标记同时生效
         apply_en             <= 1'b0;
-        apply_pw_finish_hit  <= 1'b0;
+        apply_pte_hit  <= 1'b0;
         pw_finish_mark_en    <= 1'b0;
         pw_finish_mark_item  <= make_pte('0, '0, '0, '0, '0);
         chk("场景7: 申请后 valid = 1",            item.valid === 1'b1);
-        chk("场景7: 申请当拍被 PTE 命中",         item.pw_finish_hit === 1'b1);
+        chk("场景7: 申请当拍被 PTE 命中",         item.pte_hit === 1'b1);
         chk("场景7: 写入 PTE 数据",               (item.pw_eid === 11'h333) && (item.pw_s_pfn === 23'h03000));
         chk("场景7: 新条目没有发起过 Page Walk",  (item.pw_start === 1'b0) && (item.pw_finish === 1'b0));
         chk("场景7: 命中后可直接弹出",            pop_valid === 1'b1);

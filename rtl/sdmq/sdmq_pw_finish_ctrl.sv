@@ -59,7 +59,7 @@ import sdecoder_pkg::*;
         end
         else if (pw_finish_en) begin
             fill_sdtlb_need <= (pw_finish_item.err == '0)         &
-                               !pw_finish_self_item.pw_finish_hit &
+                               !pw_finish_self_item.pte_hit &
                                !pw_finish_self_item.flushed;
         end
     end

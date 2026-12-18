@@ -528,9 +528,9 @@ SDMQ 是一个深度为 `SDMQ_DEPTH` 的队列, 每个条目主要存储 SDTLB �
 | flushed | 1 | 条目被软件刷新 |
 | pw_start | 1 | 该条目已分配给 SDPWU 开始过 Page Walk |
 | pw_finish | 1 | 该条目的 Page Walk 已结束 |
-| pw_finish_hit | 1 | 该条目是否被 PTE 命中 |
+| pte_hit | 1 | 该条目是否被 PTE 命中 |
 
-注: pw_finish_hit 可能源于自己发起的 Page Walk 返回的 PTE, 也可能源于其他条目发起的 Page Walk 返回的 PTE
+注: pte_hit 可能源于自己发起的 Page Walk 返回的 PTE, 也可能源于其他条目发起的 Page Walk 返回的 PTE
 
 表: SDMQ 条目的字段 (数据类):
 
@@ -584,11 +584,11 @@ SDMQ "将满" 时同时拉低两路请求接口的 ready 信号, 不再接受任
 - `valid` = 1
 - `page_walk_busy` = 0, 即该条目没有在途在做 Page Walk
 - 满足以下任一
-  - `pw_finish_hit` = 1(已命中 PTE)
+  - `pte_hit` = 1(已命中 PTE)
   - `flushed` = 1(被软件刷新)
   - `pw_finish` = 1(Page Walk 已结束)
 
-等价表达式: `valid & !page_walk_busy & (pw_finish_hit | flushed | page_walk_done)`
+等价表达式: `valid & !page_walk_busy & (pte_hit | flushed | page_walk_done)`
 
 其中:
 
@@ -597,9 +597,9 @@ SDMQ "将满" 时同时拉低两路请求接口的 ready 信号, 不再接受任
 - `page_walk_done =  pw_start &  pw_finish`
 - 断言不可能出现 `!pw_start & pw_finish` 的有效条目
 
-注: 当 `page_walk_busy` 为 1 时, 即使 `pw_finish_hit` 或 `flushed` 也不参与弹出
+注: 当 `page_walk_busy` 为 1 时, 即使 `pte_hit` 或 `flushed` 也不参与弹出
 
-注: 如果 Page Walk 出错, 则条目内容是 `!pw_finish_hit & !flushed & pw_finish`
+注: 如果 Page Walk 出错, 则条目内容是 `!pte_hit & !flushed & pw_finish`
 
 `sdmq_pop_ctrl` 模块在收到 sdmq 最老的可弹出条目后, 先在内部将该条目寄存下来, 之后再使用 `pop_valid` / `pop_ready` 和 SLMD_CALC_SDMQ 进行弹出握手
 
@@ -611,11 +611,11 @@ SDMQ "将满" 时同时拉低两路请求接口的 ready 信号, 不再接受任
 
 - `valid = 1`
 - `page_walk_busy = 0`, 即该条目没有在途在做 Page Walk
-- `pw_finish_hit = 0`, 即该条目还没有被有效的 PTE 命中
+- `pte_hit = 0`, 即该条目还没有被有效的 PTE 命中
 - `flushed = 0`, 即该条目没有被软件刷新
 - `pw_finish = 0`, 即该条目还没有做过 Page Walk
 
-等价表达式: `valid & !page_walk_busy & !pw_finish_hit & !flushed & !pw_finish`
+等价表达式: `valid & !page_walk_busy & !pte_hit & !flushed & !pw_finish`
 
 Page Walk 开始于 SDMQ 与 SDPWU_CTRL 之间的 `pw_start_valid` / `pw_start_ready` 握手:
 
@@ -658,11 +658,11 @@ flowchart TD
 - **装填 SDTLB 判定**: 用 PTE 的边带信息找到发起条目, 在 PTE 握手当拍判断一次是否需要发起 "装填 SDTLB" 并锁存; 判定成立后在下一拍拉高装填请求, 并保持直到握手完成
 - **装填 SDTLB 等待握手期间发生刷新**: 装填的 valid 拉高后到握手前不撤销, 边带 data 也保持不变; 这期间发生的刷新不会让请求撤销, 而是由 SDTLB 丢弃这次装填 (详见 "软件刷新" 章节)
 - **装填 SDTLB 与在途申请**: 在途申请只有 1 拍, 所以装填 SDTLB 的 valid 有效的当拍, 允许出现申请 SDMQ, 但是如果 SDTLB 无法及时拉高 ready 处理装填, 则 T+1 拍直到装填握手完成之前, 都不能出现对 SDMQ 的申请 (即断言 `fill_valid & !fill_ready` 的下一拍起直至握手完成, 都不能有 `camn_miss_en`)
-- **标记完成**: 标记完成使能固定为 1 拍; 需要装填时在装填实际握手拍发出, 不需要装填时在进入 FILL 的第一拍发出; SDMQ 条目按锁存的 PTE, 置起发起条目的 `pw_finish` 标志, 并同步广播更新所有 SDMQ 条目相关的字段; 标记使能当拍恰好有新的 SDMQ 申请时, 该申请也参与本次 PTE 的命中判断, 命中后直接写入 PTE 数据并置起其 `pw_finish_hit`
+- **标记完成**: 标记完成使能固定为 1 拍; 需要装填时在装填实际握手拍发出, 不需要装填时在进入 FILL 的第一拍发出; SDMQ 条目按锁存的 PTE, 置起发起条目的 `pw_finish` 标志, 并同步广播更新所有 SDMQ 条目相关的字段; 标记使能当拍恰好有新的 SDMQ 申请时, 该申请也参与本次 PTE 的命中判断, 命中后直接写入 PTE 数据并置起其 `pte_hit`
 
 表: 发起条目收到 PTE 后的装填与响应
 
-| PTE 合法性 | flushed | pw_finish_hit | 装填 SDTLB | 该条目的响应 |
+| PTE 合法性 | flushed | pte_hit | 装填 SDTLB | 该条目的响应 |
 | --- | --- | --- | --- | --- |
 | 0 | 0 | 0 | 不装填 | "PTE 异常标识" |
 | 0 | 0 | 1 | 不装填 | 正常 SLMD |

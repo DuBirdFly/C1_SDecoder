@@ -11,7 +11,7 @@ import sdecoder_pkg::*;
     // 申请
     input  logic                            apply_en,
     input  logic                            apply_flushed,       // 申请当拍恰好被软件刷新命中
-    input  logic                            apply_pw_finish_hit, // 申请当拍恰好被当拍 PTE 命中
+    input  logic                            apply_pte_hit, // 申请当拍恰好被当拍 PTE 命中
     input  SDTLB_REQ_ITEM_t                 apply_item,
 
     // 弹出
@@ -120,19 +120,19 @@ import sdecoder_pkg::*;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            item.pw_finish_hit <= 1'b0;
+            item.pte_hit <= 1'b0;
         end
         else if (apply_en) begin
-            if (apply_pw_finish_hit) begin
-                item.pw_finish_hit <= 1'b1;
+            if (apply_pte_hit) begin
+                item.pte_hit <= 1'b1;
             end
             else begin
-                item.pw_finish_hit <= 1'b0;
+                item.pte_hit <= 1'b0;
             end
         end
         else if (pw_finish_mark_en) begin
             if (item.valid & (pw_finish_mark_item.err == '0) & pw_finish_range_match) begin
-                item.pw_finish_hit <= 1'b1;
+                item.pte_hit <= 1'b1;
             end
         end
     end
@@ -150,7 +150,7 @@ import sdecoder_pkg::*;
     always_ff @(posedge clk) begin
         if (pw_finish_mark_en) begin
             if (pw_finish_mark_self |
-                apply_pw_finish_hit |
+                apply_pte_hit |
                 (item.valid & (pw_finish_mark_item.err == '0) & pw_finish_range_match)
             ) begin
                 item.pw_pa_base      <= pw_finish_mark_item.tag_item.pa_base;
@@ -168,7 +168,7 @@ import sdecoder_pkg::*;
     // =====================================================================
     always_comb begin
         pw_start_ready = 1'b0;
-        if (item.valid & page_walk_idle & !item.pw_finish_hit & !item.flushed) begin
+        if (item.valid & page_walk_idle & !item.pte_hit & !item.flushed) begin
             pw_start_ready = 1'b1;
         end
     end
@@ -179,7 +179,7 @@ import sdecoder_pkg::*;
     always_comb begin
         pop_valid = 1'b0;
         if (item.valid & !page_walk_busy) begin
-            if (item.pw_finish_hit | item.flushed | page_walk_done) begin
+            if (item.pte_hit | item.flushed | page_walk_done) begin
                 pop_valid = 1'b1;
             end
         end
@@ -223,10 +223,10 @@ import sdecoder_pkg::*;
     // apply_flushed 为 1 时, apply_en 和 flush_en 必然是 1
     `assert_clk(a_apply_flushed_contract, (apply_flushed |-> (apply_en & flush_en)))
 
-    // apply_pw_finish_hit 为 1 时, apply_en / pw_finish_mark_en 为 1 且 PTE 结果无错
+    // apply_pte_hit 为 1 时, apply_en / pw_finish_mark_en 为 1 且 PTE 结果无错
     `assert_clk(
-        a_apply_pw_finish_hit_contract,
-        (apply_pw_finish_hit |-> (apply_en & pw_finish_mark_en & (pw_finish_mark_item.err == '0)))
+        a_apply_pte_hit_contract,
+        (apply_pte_hit |-> (apply_en & pw_finish_mark_en & (pw_finish_mark_item.err == '0)))
     )
 
 `endif

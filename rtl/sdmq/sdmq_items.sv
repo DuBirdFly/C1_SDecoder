@@ -59,12 +59,12 @@ import sdecoder_pkg::*;
     logic [SDMQ_DEPTH-1:0] cam0_apply_flushed_vector;
     logic [SDMQ_DEPTH-1:0] cam1_apply_flushed_vector;
 
-    logic [SDMQ_DEPTH-1:0] cam0_apply_pw_finish_hit_vector;
-    logic [SDMQ_DEPTH-1:0] cam1_apply_pw_finish_hit_vector;
+    logic [SDMQ_DEPTH-1:0] cam0_apply_pte_hit_vector;
+    logic [SDMQ_DEPTH-1:0] cam1_apply_pte_hit_vector;
 
     wire  [SDMQ_DEPTH-1:0] cam_apply_en_vector;
     wire  [SDMQ_DEPTH-1:0] cam_apply_flushed_vector;
-    wire  [SDMQ_DEPTH-1:0] cam_apply_pw_finish_hit_vector;
+    wire  [SDMQ_DEPTH-1:0] cam_apply_pte_hit_vector;
 
     // =====================================================================
     // apply 条目
@@ -123,20 +123,20 @@ import sdecoder_pkg::*;
 
     always_comb begin
         if (pw_finish_mark_en & (pw_finish_mark_item.err == '0) & cam0_pw_finish_match)
-            cam0_apply_pw_finish_hit_vector = cam0_apply_en_vector;
+            cam0_apply_pte_hit_vector = cam0_apply_en_vector;
         else
-            cam0_apply_pw_finish_hit_vector = '0;
+            cam0_apply_pte_hit_vector = '0;
     end
 
     always_comb begin
         if (pw_finish_mark_en & (pw_finish_mark_item.err == '0) & cam1_pw_finish_match)
-            cam1_apply_pw_finish_hit_vector = cam1_apply_en_vector;
+            cam1_apply_pte_hit_vector = cam1_apply_en_vector;
         else
-            cam1_apply_pw_finish_hit_vector = '0;
+            cam1_apply_pte_hit_vector = '0;
     end
 
-    assign cam_apply_pw_finish_hit_vector  = cam0_apply_pw_finish_hit_vector |
-                                             cam1_apply_pw_finish_hit_vector;
+    assign cam_apply_pte_hit_vector  = cam0_apply_pte_hit_vector |
+                                             cam1_apply_pte_hit_vector;
 
     // =====================================================================
     // 找空闲条目: cam0 从低往高找, cam1 从高往低找
@@ -204,7 +204,7 @@ import sdecoder_pkg::*;
 
                 .apply_en             (cam_apply_en_vector[genvar_i]                    ),
                 .apply_flushed        (cam_apply_flushed_vector[genvar_i]               ),
-                .apply_pw_finish_hit  (cam_apply_pw_finish_hit_vector[genvar_i]         ),
+                .apply_pte_hit  (cam_apply_pte_hit_vector[genvar_i]         ),
                 .apply_item           (apply_item                                       ),
 
                 .pop_valid            (pop_valid_vector[genvar_i]                       ),
@@ -268,8 +268,8 @@ import sdecoder_pkg::*;
     `assert_clk(a_cam1_apply_flushed_onehot0, $onehot0(cam1_apply_flushed_vector))
 
     // 当拍 PTE 命中在途申请的最多 1 笔 (与 camN_apply_en_vector 的 onehot0 一致)
-    `assert_clk(a_cam0_apply_pw_finish_hit_onehot0, $onehot0(cam0_apply_pw_finish_hit_vector))
-    `assert_clk(a_cam1_apply_pw_finish_hit_onehot0, $onehot0(cam1_apply_pw_finish_hit_vector))
+    `assert_clk(a_cam0_apply_pte_hit_onehot0, $onehot0(cam0_apply_pte_hit_vector))
+    `assert_clk(a_cam1_apply_pte_hit_onehot0, $onehot0(cam1_apply_pte_hit_vector))
 `endif
 
 endmodule

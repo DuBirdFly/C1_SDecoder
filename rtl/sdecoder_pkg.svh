@@ -18,6 +18,11 @@ package sdecoder_pkg;
 
     localparam REQ_ID_WIDTH = 4;
 
+    localparam SDTLB_ITEM_NUM = 128;
+
+    localparam SDMQ_DEPTH = 16;
+    localparam SDMQ_RSP_ERR_WIDTH = 3;
+
     typedef struct packed {
         logic [REQ_ID_WIDTH-1:0]        id;
         logic [PA_WIDTH-1:0]            pa;
@@ -48,11 +53,6 @@ package sdecoder_pkg;
         SDTLB_DATA_ITEM_t               data_item;
     } SDTLB_FILL_ITEM_t;
 
-    localparam SDTLB_ITEM_NUM = 128;
-
-    localparam SDMQ_DEPTH = 16;
-    localparam SDMQ_RSP_ERR_WIDTH = 5;
-
     typedef struct packed {
         logic [PA_WIDTH-1:0]            pa;
         logic [SDMQ_DEPTH-1:0]          sdmq_start_vector;
@@ -69,27 +69,11 @@ package sdecoder_pkg;
         // ================================================
         // 控制类
         // ================================================
-
-        // 1: 有效 (被申请), 0: 无效 (被弹出)
         logic                           valid;
-
-        // 该条目被置无效 (刷新)
-        // 注: 刷新是不会改变 valid 控制字段的
         logic                           flushed;
-
-        // 该条目发起过 Page Walk
-        // 注: 这次 Page Walk 可能还在进行, 也可能已经结束
         logic                           pw_start;
-
-        // 该条目发起的 Page Walk 已结束
-        // 注: 无论 PTE 是否合法
         logic                           pw_finish;
-
-        // 任意的某个条目发起的 Page Walk 已结束, 且命中本条目
-        // 注: 可能是本条目发起的 Page Walk 导致的 hit,
-        //     也可能是其他条目发起的 Page Walk 导致的 hit
-        // 注: 如果 Page Walk 返回的 PTE 是非法的, 则该字段维持原值
-        logic                           pw_finish_hit;
+        logic                           pte_hit;
 
         // ================================================
         // 数据类

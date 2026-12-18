@@ -384,14 +384,14 @@ module tb_sdmq;
         pte.sdmq_start_vector = start.sdmq_start_vector;
         do_pw_finish(pte);
         chk("场景2: pw_finish 置 1",              dut.items[idx].pw_finish === 1'b1);
-        chk("场景2: pw_finish_hit 置 1",          dut.items[idx].pw_finish_hit === 1'b1);
+        chk("场景2: pte_hit 置 1",          dut.items[idx].pte_hit === 1'b1);
         chk("场景2: 写入 PTE 数据",               dut.items[idx].pw_s_pfn === 23'h01000);
         wait_cycle();                   // pop_ctrl 寄存一拍
         chk("场景2: 完成后可弹出",                sdmq_pop_valid === 1'b1);
 
         do_pop(got);
         chk("场景2: 弹出的 id 正确",              got.req_id === ID_A);
-        chk("场景2: 弹出的条目带命中标记",        got.pw_finish_hit === 1'b1);
+        chk("场景2: 弹出的条目带命中标记",        got.pte_hit === 1'b1);
         chk("场景2: 弹出的条目带 PTE 数据",       got.pw_s_pfn === 23'h01000);
 
         next_scenario(3);
@@ -410,8 +410,8 @@ module tb_sdmq;
         pte = make_pte(PTE_AB_BASE, PTE_AB_UP, '0, 11'h222, 23'h02000);
         pte.sdmq_start_vector = start.sdmq_start_vector;
         do_pw_finish(pte);
-        chk("场景3: 两条都被 PTE 命中",           (dut.items[idx_a].pw_finish_hit === 1'b1) &&
-                                                  (dut.items[idx_b].pw_finish_hit === 1'b1));
+        chk("场景3: 两条都被 PTE 命中",           (dut.items[idx_a].pte_hit === 1'b1) &&
+                                                  (dut.items[idx_b].pte_hit === 1'b1));
         chk("场景3: 后面的条目也写入 PTE 数据",   dut.items[idx_b].pw_s_pfn === 23'h02000);
 
         do_pop(got);
@@ -431,13 +431,13 @@ module tb_sdmq;
         pte = make_pte(PTE_AB_BASE, PTE_AB_UP, ERR_PAGE_FAULT, 11'h333, 23'h03000);
         pte.sdmq_start_vector = start.sdmq_start_vector;
         do_pw_finish(pte);
-        chk("场景4: 非法 PTE 不置 pw_finish_hit", dut.items[idx].pw_finish_hit === 1'b0);
+        chk("场景4: 非法 PTE 不置 pte_hit", dut.items[idx].pte_hit === 1'b0);
         chk("场景4: 非法 PTE 仍置 pw_finish",     dut.items[idx].pw_finish === 1'b1);
         chk("场景4: 条目带回错误位",              dut.items[idx].pw_err !== '0);
 
         do_pop(got);
         chk("场景4: 弹出的条目带错误位",          got.pw_err !== '0);
-        chk("场景4: 弹出的条目没有命中",          got.pw_finish_hit === 1'b0);
+        chk("场景4: 弹出的条目没有命中",          got.pte_hit === 1'b0);
 
         next_scenario(5);
 
@@ -540,7 +540,7 @@ module tb_sdmq;
 
         n_hit = 0;
         for (int i = 0; i < SDMQ_DEPTH; i++) begin
-            n_hit += dut.items[i].pw_finish_hit;
+            n_hit += dut.items[i].pte_hit;
         end
         chk("场景7: 先返回的是次老条目",       dut.items[idx_b].pw_finish === 1'b1);
         chk("场景7: 最老条目仍在途",           dut.items[idx_a].pw_finish === 1'b0);
@@ -624,7 +624,7 @@ module tb_sdmq;
         chk("场景8: 装填 handle_value 正确",           fill_got.data_item.handle_value === 10'h0aa);
         chk("场景8: 装填 s_pfn 正确",                 fill_got.data_item.s_pfn === 23'h04000);
         chk("场景8: 条目已标记完成",                  dut.items[idx].pw_finish === 1'b1);
-        chk("场景8: 条目被 PTE 命中",                 dut.items[idx].pw_finish_hit === 1'b1);
+        chk("场景8: 条目被 PTE 命中",                 dut.items[idx].pte_hit === 1'b1);
 
         wait_cycle();                       // pop_ctrl 寄存一拍
         do_pop(got);
@@ -720,7 +720,7 @@ module tb_sdmq;
 
         // ====================================================================
         // 场景 11: PTE 标记当拍恰好有新的 in-flight apply
-        //   新申请也参与本次 PTE 命中, 直接带 pw_finish_hit 和 PTE 数据, 不再发起 Page Walk
+        //   新申请也参与本次 PTE 命中, 直接带 pte_hit 和 PTE 数据, 不再发起 Page Walk
         // ====================================================================
         fill_sdtlb_ready = 1'b1;
         do_miss0(PA_A, REQ_ID_WIDTH'(8'h40));
@@ -746,7 +746,7 @@ module tb_sdmq;
 
         idx = find_item(REQ_ID_WIDTH'(8'h41));
         chk("场景11: 当拍申请装填成功",            idx >= 0);
-        chk("场景11: 新申请被当拍 PTE 命中",       dut.items[idx].pw_finish_hit === 1'b1);
+        chk("场景11: 新申请被当拍 PTE 命中",       dut.items[idx].pte_hit === 1'b1);
         chk("场景11: 新申请写入 PTE 数据",         dut.items[idx].pw_s_pfn === 23'h06000);
         chk("场景11: 新申请不发起 Page Walk",      (dut.items[idx].pw_start === 1'b0) &&
                                                   (dut.items[idx].pw_finish === 1'b0));
@@ -756,7 +756,7 @@ module tb_sdmq;
         chk("场景11: 先弹出更老的发起条目",        got.req_id === REQ_ID_WIDTH'(8'h40));
         do_pop(got);
         chk("场景11: 再弹出被命中的新申请",        got.req_id === REQ_ID_WIDTH'(8'h41));
-        chk("场景11: 新申请带 hit 与 PTE 数据",    (got.pw_finish_hit === 1'b1) &&
+        chk("场景11: 新申请带 hit 与 PTE 数据",    (got.pte_hit === 1'b1) &&
                                                   (got.pw_s_pfn === 23'h06000));
 
         repeat (2) wait_cycle();            // 排空流水, 免得断言在仿真结束前还挂着

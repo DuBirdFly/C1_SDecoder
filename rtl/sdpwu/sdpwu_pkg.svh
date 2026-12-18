@@ -2,8 +2,12 @@
 `define _SDPWU_PKG_SVH_
 
 package sdecoder_pkg;
-    localparam PW_RDATA_WIDTH = 256;
 
+    localparam SDPWU_NUM = 4;
+    localparam PW_ID_WIDTH = $clog2(SDPWU_NUM);
+
+    localparam PW_RDATA_WIDTH = 256;
+    localparam PW_RDATA_ERR_WIDTH = 3;
 
 endpackage
 
