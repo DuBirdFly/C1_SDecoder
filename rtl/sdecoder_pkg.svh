@@ -8,8 +8,8 @@ package sdecoder_pkg;
     localparam PA_BASE_WIDTH        = 18; // PA[47:30]
     localparam PA_UP_WIDTH          = 5;  // PA[34:30]
     localparam EID_WIDTH            = 11;
-    localparam TOKEN_ID_WIDTH       = 11;
-    localparam TOKEN_VALUE_WIDTH    = 10;
+    localparam HANDLE_ID_WIDTH      = 11;
+    localparam HANDLE_VALUE_WIDTH   = 10;
     localparam S_PFN_WIDTH          = 23; // S_PFN[52:30]
 
     localparam PA_BASE_LSB   = PA_WIDTH - PA_BASE_WIDTH;    // 30: PA[47:30] 的 LSB
@@ -31,8 +31,8 @@ package sdecoder_pkg;
 
     typedef struct packed {
         logic [EID_WIDTH-1:0]           eid;
-        logic [TOKEN_ID_WIDTH-1:0]      handle_id;
-        logic [TOKEN_VALUE_WIDTH-1:0]   handle_value;
+        logic [HANDLE_ID_WIDTH-1:0]     handle_id;
+        logic [HANDLE_VALUE_WIDTH-1:0]  handle_value;
         logic [S_PFN_WIDTH-1:0]         s_pfn;
     } SDTLB_DATA_ITEM_t;
     localparam SDTLB_DATA_ITEM_WIDTH = $bits(SDTLB_DATA_ITEM_t);
@@ -100,8 +100,8 @@ package sdecoder_pkg;
 
         logic [PA_BASE_WIDTH-1:0]       pw_pa_base;
         logic [EID_WIDTH-1:0]           pw_eid;
-        logic [TOKEN_ID_WIDTH-1:0]      pw_handle_id;
-        logic [TOKEN_VALUE_WIDTH-1:0]   pw_handle_value;
+        logic [HANDLE_ID_WIDTH-1:0]     pw_handle_id;
+        logic [HANDLE_VALUE_WIDTH-1:0]  pw_handle_value;
         logic [S_PFN_WIDTH-1:0]         pw_s_pfn;
         logic [SDMQ_RSP_ERR_WIDTH-1:0]  pw_err;
     } SDMQ_ITEM_t;

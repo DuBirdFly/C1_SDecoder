@@ -33,12 +33,12 @@ module tb_sdtlb_cam;
     localparam logic [PA_UP_WIDTH-1:0]               SEG_END  = 5'd5;
 
     // 装填内容
-    localparam logic [PA_BASE_WIDTH-1:0] FILL_PA_BASE = {SEG_HI, SEG_BASE};
-    localparam logic [PA_UP_WIDTH-1:0]   FILL_PA_UP   = SEG_END;
-    localparam logic [EID_WIDTH-1:0]         FILL_EID         = 11'h123;
-    localparam logic [TOKEN_ID_WIDTH-1:0]    FILL_HANDLE_ID    = 11'h456;
-    localparam logic [TOKEN_VALUE_WIDTH-1:0] FILL_HANDLE_VALUE = 10'h0ab;
-    localparam logic [S_PFN_WIDTH-1:0]       FILL_S_PFN       = 23'h55555;
+    localparam logic [PA_BASE_WIDTH-1:0]      FILL_PA_BASE      = {SEG_HI, SEG_BASE};
+    localparam logic [PA_UP_WIDTH-1:0]        FILL_PA_UP        = SEG_END;
+    localparam logic [EID_WIDTH-1:0]          FILL_EID          = 11'h123;
+    localparam logic [HANDLE_ID_WIDTH-1:0]    FILL_HANDLE_ID    = 11'h456;
+    localparam logic [HANDLE_VALUE_WIDTH-1:0] FILL_HANDLE_VALUE = 10'h0ab;
+    localparam logic [S_PFN_WIDTH-1:0]        FILL_S_PFN        = 23'h55555;
 
     // 段内 / 段外地址 (PA[47:35] + PA[34:30] + PA[29:0]=0)
     localparam logic [PA_WIDTH-1:0] PA_IN  = {SEG_HI,   5'd4, {(PA_WIDTH-PA_BASE_WIDTH){1'b0}}};

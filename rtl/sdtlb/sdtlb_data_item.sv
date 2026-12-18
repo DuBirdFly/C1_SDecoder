@@ -8,8 +8,8 @@ import sdecoder_pkg::*;
     // 装填写入
     input  logic                            fill_en,
     input  logic [EID_WIDTH-1:0]            fill_eid,
-    input  logic [TOKEN_ID_WIDTH-1:0]       fill_handle_id,
-    input  logic [TOKEN_VALUE_WIDTH-1:0]    fill_handle_value,
+    input  logic [HANDLE_ID_WIDTH-1:0]      fill_handle_id,
+    input  logic [HANDLE_VALUE_WIDTH-1:0]   fill_handle_value,
     input  logic [S_PFN_WIDTH-1:0]          fill_s_pfn,
 
     // 条目内容输出

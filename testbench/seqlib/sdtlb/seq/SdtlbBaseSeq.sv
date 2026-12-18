@@ -75,8 +75,8 @@ class SdtlbBaseSeq extends uvm_sequence#(SdtlbItem);
         input logic [PA_BASE_WIDTH-1:0]              base,
         input logic [PA_UP_WIDTH-1:0]                up,
         input logic [EID_WIDTH-1:0]                  eid,
-        input logic [TOKEN_ID_WIDTH-1:0]             tok,
-        input logic [TOKEN_VALUE_WIDTH-1:0]          tokv,
+        input logic [HANDLE_ID_WIDTH-1:0]            tok,
+        input logic [HANDLE_VALUE_WIDTH-1:0]         tokv,
         input logic [S_PFN_WIDTH-1:0]                pfn
     );
         tr.fill_en          = 1'b1;
@@ -139,8 +139,8 @@ class SdtlbBaseSeq extends uvm_sequence#(SdtlbItem);
         input logic [PA_BASE_WIDTH-1:0]              base,
         input logic [PA_UP_WIDTH-1:0]                up,
         input logic [EID_WIDTH-1:0]                  eid,
-        input logic [TOKEN_ID_WIDTH-1:0]             tok,
-        input logic [TOKEN_VALUE_WIDTH-1:0]          tokv,
+        input logic [HANDLE_ID_WIDTH-1:0]            tok,
+        input logic [HANDLE_VALUE_WIDTH-1:0]         tokv,
         input logic [S_PFN_WIDTH-1:0]                pfn
     );
         SdtlbItem tr;

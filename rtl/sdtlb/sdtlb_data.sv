@@ -10,8 +10,8 @@ import sdecoder_pkg::*;
 
     input  logic [SDTLB_ITEM_NUM-1:0]           fill_en_vector,
     input  logic [EID_WIDTH-1:0]                fill_eid,
-    input  logic [TOKEN_ID_WIDTH-1:0]           fill_handle_id,
-    input  logic [TOKEN_VALUE_WIDTH-1:0]        fill_handle_value,
+    input  logic [HANDLE_ID_WIDTH-1:0]          fill_handle_id,
+    input  logic [HANDLE_VALUE_WIDTH-1:0]       fill_handle_value,
     input  logic [S_PFN_WIDTH-1:0]              fill_s_pfn,
 
     output SDTLB_DATA_ITEM_t                    data_item [SDTLB_ITEM_NUM]
@@ -20,8 +20,8 @@ import sdecoder_pkg::*;
     logic [SDTLB_ITEM_NUM-1:0]      fill_en_vector_icg;
 
     logic [EID_WIDTH-1:0]           fill_eid_r;
-    logic [TOKEN_ID_WIDTH-1:0]      fill_handle_id_r;
-    logic [TOKEN_VALUE_WIDTH-1:0]   fill_handle_value_r;
+    logic [HANDLE_ID_WIDTH-1:0]     fill_handle_id_r;
+    logic [HANDLE_VALUE_WIDTH-1:0]  fill_handle_value_r;
     logic [S_PFN_WIDTH-1:0]         fill_s_pfn_r;
 
     always_ff @(posedge clk or negedge rst_n) begin

@@ -63,8 +63,8 @@ class SdtlbItem extends uvm_sequence_item;
     rand logic [PA_BASE_WIDTH-1:0]      fill_pa_base;
     rand logic [PA_UP_WIDTH-1:0]        fill_pa_up;
     rand logic [EID_WIDTH-1:0]          fill_eid;
-    rand logic [TOKEN_ID_WIDTH-1:0]     fill_handle_id;
-    rand logic [TOKEN_VALUE_WIDTH-1:0]  fill_handle_value;
+    rand logic [HANDLE_ID_WIDTH-1:0]    fill_handle_id;
+    rand logic [HANDLE_VALUE_WIDTH-1:0] fill_handle_value;
     rand logic [S_PFN_WIDTH-1:0]        fill_s_pfn;
 
     rand logic                          flush_all;

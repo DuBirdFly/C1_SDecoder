@@ -27,8 +27,8 @@ class SdtlbScb extends uvm_scoreboard;
         logic [PA_BASE_WIDTH-1:0]       pa_base;
         logic [PA_UP_WIDTH-1:0]         pa_up;
         logic [EID_WIDTH-1:0]           eid;
-        logic [TOKEN_ID_WIDTH-1:0]      handle_id;
-        logic [TOKEN_VALUE_WIDTH-1:0]   handle_value;
+        logic [HANDLE_ID_WIDTH-1:0]     handle_id;
+        logic [HANDLE_VALUE_WIDTH-1:0]  handle_value;
         logic [S_PFN_WIDTH-1:0]         s_pfn;
     } entry_t;
 
