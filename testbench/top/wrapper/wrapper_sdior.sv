@@ -21,7 +21,7 @@ import sdecoder_pkg::*;
         .ior_raddr      (sdior_if.ior_raddr     ),
         .ior_rdata      (sdior_if.ior_rdata     ),
 
-        .sdecoder_ptbr  (sdior_if.sdecoder_ptbr ),
+        .sdt_l1_base    (sdior_if.sdt_l1_base   ),
         .flush_en       (sdior_if.flush_en      ),
         .flush_all      (sdior_if.flush_all     ),
         .flush_sel      (sdior_if.flush_sel     ),

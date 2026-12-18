@@ -28,7 +28,7 @@ import sdior_pkg::*;
     logic [SDIOR_DATA_WIDTH-1:0]    ior_rdata;
 
     // sdior 输出
-    logic [PA_WIDTH-1:0]            sdecoder_ptbr;
+    logic [PA_WIDTH-1:0]            sdt_l1_base;
     logic                           flush_en;
     logic                           flush_all;
     logic                           flush_sel;
@@ -59,7 +59,7 @@ import sdior_pkg::*;
         input  ior_raddr;
         input  ior_rdata;
         input  rst_n;
-        input  sdecoder_ptbr;
+        input  sdt_l1_base;
         input  flush_en;
         input  flush_all;
         input  flush_sel;
