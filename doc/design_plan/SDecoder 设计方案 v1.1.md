@@ -1164,7 +1164,8 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 - [ ] 缺预取机制: 待讨论
 - [ ] IOR 基址需要再考虑一下, 现在的基址是随便填的
 - [x] `REQ_ID_WIDTH` 可能改成 4 比较好, 一般不会有那么多在途请求
-- [ ] 给每个 latch 都配一个 sdecoder_icg (当前), 还是生成 1 个 sdecoder_icg 给所有 latch 用还是
+- [x] 给每个 latch 都配一个 sdecoder_icg (当前), 还是生成 1 个 sdecoder_icg 给所有 latch 用还是
+  - [x] 已完成讨论, 李涛: 核内是生成了 1 位的 icg, 然后 `{128{icg}}`
 
 **待做的未完成项**
 
