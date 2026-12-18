@@ -190,14 +190,14 @@ module tb_sdmq;
         input logic [S_PFN_WIDTH-1:0]        s_pfn
     );
         SDPWU_FINISH_t pte;
-        pte             = '0;
-        pte.pa_base      = pa_base;
-        pte.pa_up        = pa_up;
-        pte.err          = err;
-        pte.eid          = eid;
-        pte.s_pfn        = s_pfn;
-        pte.handle_id    = 11'h222;
-        pte.handle_value = 10'h0aa;
+        pte                        = '0;
+        pte.tag_item.pa_base       = pa_base;
+        pte.tag_item.pa_up         = pa_up;
+        pte.data_item.eid          = eid;
+        pte.data_item.handle_id    = 11'h222;
+        pte.data_item.handle_value = 10'h0aa;
+        pte.data_item.s_pfn        = s_pfn;
+        pte.err                    = err;
         return pte;
     endfunction
 

@@ -60,12 +60,8 @@ package sdecoder_pkg;
     } SDPWU_START_t;
 
     typedef struct packed {
-        logic [PA_BASE_WIDTH-1:0]       pa_base;
-        logic [PA_UP_WIDTH-1:0]         pa_up;
-        logic [EID_WIDTH-1:0]           eid;
-        logic [TOKEN_ID_WIDTH-1:0]      handle_id;
-        logic [TOKEN_VALUE_WIDTH-1:0]   handle_value;
-        logic [S_PFN_WIDTH-1:0]         s_pfn;
+        SDTLB_TAG_ITEM_t                tag_item;
+        SDTLB_DATA_ITEM_t               data_item;
         logic [SDMQ_RSP_ERR_WIDTH-1:0]  err;
         logic [SDMQ_DEPTH-1:0]          sdmq_start_vector;
     } SDPWU_FINISH_t;

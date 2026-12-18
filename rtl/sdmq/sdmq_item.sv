@@ -54,8 +54,8 @@ import sdecoder_pkg::*;
     );
 
     pa_in_range_match u_pte_range_match (
-        .pa_base        (pw_finish_mark_item.pa_base),
-        .pa_up          (pw_finish_mark_item.pa_up),
+        .pa_base        (pw_finish_mark_item.tag_item.pa_base),
+        .pa_up          (pw_finish_mark_item.tag_item.pa_up),
         .pa             (item.req_pa[PA_WIDTH-1:PA_BASE_LSB]),
         .match          (pw_finish_range_match)
     );
@@ -153,11 +153,11 @@ import sdecoder_pkg::*;
                 apply_pw_finish_hit |
                 (item.valid & (pw_finish_mark_item.err == '0) & pw_finish_range_match)
             ) begin
-                item.pw_pa_base      <= pw_finish_mark_item.pa_base;
-                item.pw_eid          <= pw_finish_mark_item.eid;
-                item.pw_handle_id    <= pw_finish_mark_item.handle_id;
-                item.pw_handle_value <= pw_finish_mark_item.handle_value;
-                item.pw_s_pfn        <= pw_finish_mark_item.s_pfn;
+                item.pw_pa_base      <= pw_finish_mark_item.tag_item.pa_base;
+                item.pw_eid          <= pw_finish_mark_item.data_item.eid;
+                item.pw_handle_id    <= pw_finish_mark_item.data_item.handle_id;
+                item.pw_handle_value <= pw_finish_mark_item.data_item.handle_value;
+                item.pw_s_pfn        <= pw_finish_mark_item.data_item.s_pfn;
                 item.pw_err          <= pw_finish_mark_item.err;
             end
         end

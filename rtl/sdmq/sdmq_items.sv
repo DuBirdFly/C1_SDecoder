@@ -108,15 +108,15 @@ import sdecoder_pkg::*;
     // 判断当拍 pw_finish_mark_en 是否恰好命中在途 apply
     // =====================================================================
     pa_in_range_match u_cam0_pw_finish_match_apply (
-        .pa_base        (pw_finish_mark_item.pa_base                    ),
-        .pa_up          (pw_finish_mark_item.pa_up                      ),
+        .pa_base        (pw_finish_mark_item.tag_item.pa_base           ),
+        .pa_up          (pw_finish_mark_item.tag_item.pa_up             ),
         .pa             (cam0_apply_item.pa[PA_WIDTH-1:PA_BASE_LSB]     ),
         .match          (cam0_pw_finish_match                           )
     );
 
     pa_in_range_match u_cam1_pw_finish_match_apply (
-        .pa_base        (pw_finish_mark_item.pa_base                    ),
-        .pa_up          (pw_finish_mark_item.pa_up                      ),
+        .pa_base        (pw_finish_mark_item.tag_item.pa_base           ),
+        .pa_up          (pw_finish_mark_item.tag_item.pa_up             ),
         .pa             (cam1_apply_item.pa[PA_WIDTH-1:PA_BASE_LSB]     ),
         .match          (cam1_pw_finish_match                           )
     );

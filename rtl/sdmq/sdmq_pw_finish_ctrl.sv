@@ -67,12 +67,8 @@ import sdecoder_pkg::*;
     assign fill_sdtlb_valid = (state == S_FILL) & fill_sdtlb_need;
 
     always_comb begin
-        fill_sdtlb_item.tag_item.pa_base       = pw_finish_mark_item.pa_base;
-        fill_sdtlb_item.tag_item.pa_up         = pw_finish_mark_item.pa_up;
-        fill_sdtlb_item.data_item.eid          = pw_finish_mark_item.eid;
-        fill_sdtlb_item.data_item.handle_id    = pw_finish_mark_item.handle_id;
-        fill_sdtlb_item.data_item.handle_value = pw_finish_mark_item.handle_value;
-        fill_sdtlb_item.data_item.s_pfn        = pw_finish_mark_item.s_pfn;
+        fill_sdtlb_item.tag_item  = pw_finish_mark_item.tag_item;
+        fill_sdtlb_item.data_item = pw_finish_mark_item.data_item;
     end
 
     // =====================================================================
