@@ -293,9 +293,9 @@ import sdecoder_pkg::*;
     // 模块例化
     // =====================================================================
 
-    tlb_fill_pointer #(
+    sdtlb_fill_pointer #(
         .TLB_ENTRY_NUMBER   (SDTLB_ITEM_NUM     )
-    ) u_tlb_fill_pointer (
+    ) u_sdtlb_fill_pointer (
         .clk                (clk                ),
         .rst_n              (rst_n              ),
         .occupy_vector      (tag_valid_vector | fill_en_vector_st1  ),

@@ -11,9 +11,9 @@
 ./rtl/common/onehot0_mux.sv
 ./rtl/common/rr_arb.sv
 ./rtl/common/syn_fifo.sv
-./rtl/common/tlb_fill_pointer.sv
 
 ./rtl/pa_in_range_match.sv
+./rtl/sdtlb/sdtlb_fill_pointer.sv
 ./rtl/sdtlb/sdtlb_tag_item.sv
 ./rtl/sdtlb/sdtlb_data_item.sv
 ./rtl/sdtlb/sdtlb_tag.sv

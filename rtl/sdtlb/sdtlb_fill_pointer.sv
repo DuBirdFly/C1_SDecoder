@@ -15,7 +15,7 @@
 //     (在不考虑综合器优化的情况下). 因为 first_free_vector 是 occupy_vector 找首 0 的组合
 //     逻辑的结果, first_free_vector 比 occupy_vector 多大概 8 层逻辑级数, 天然不利于时序收敛
 
-module tlb_fill_pointer #(
+module sdtlb_fill_pointer #(
     parameter TLB_ENTRY_NUMBER = 128   // >= 2 (拼接式轮转: N-2 >= 0)
 ) (
     input  logic                            clk,
