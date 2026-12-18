@@ -1,12 +1,13 @@
 `include "sdecoder_constants.svh"
 `include "sdecoder_pkg.svh"
+`include "sdior_pkg.svh"
 `default_nettype none
 
 // sdior: SDecoder 的 IO 寄存器 (IOR)
 //   首版不做 APB 从口, 寄存器由 ior_* 端口直接体现 (见设计方案 "寄存器配置接口");
 //   以后交付标准形态时在外面包一层 APB wrapper 即可, 寄存器语义不变.
-//   本模块实现 SDecoder 需要的 3 个寄存器, 地址是寄存器序号 (见 sdecoder_pkg 的 ADDR_*),
-//   寄存器字宽 64 (见 sdecoder_pkg 的 SDIOR_DATA_WIDTH):
+//   本模块实现 SDecoder 需要的 3 个寄存器, 地址是寄存器序号 (见 sdior_pkg 的 ADDR_*),
+//   寄存器字宽 64 (见 sdior_pkg 的 SDIOR_DATA_WIDTH):
 //     0: SDecoder_IA   volatile: 写该地址 (与写入值无关) 当拍发出 1 拍 flush_all (置无效全部条目), 读回 0
 //     1: SDecoder_IS   写即触发 + 存储: 写该地址当拍发出 1 拍 flush_sel (置无效指定条目),
 //                      字段 INV_SEL_PA[47:30] 在寄存器字的 [17:0], 存下来并可读回原值
@@ -18,6 +19,7 @@
 //   注: SDecoder_ES (异常统计) 暂不实现, 后续补的时候按设计方案 "异常统计接口" 加 W1C 寄存器.
 module sdior
 import sdecoder_pkg::*;
+import sdior_pkg::*;
 (
     input  logic                            clk,
     input  logic                            rst_n,

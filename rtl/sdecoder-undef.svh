@@ -17,3 +17,7 @@
 `ifdef _SDECODER_PKG_SVH_
   `undef _SDECODER_PKG_SVH_
 `endif
+
+`ifdef _SDIOR_PKG_SVH_
+  `undef _SDIOR_PKG_SVH_
+`endif

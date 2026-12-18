@@ -10,6 +10,7 @@
 //   tb 侧驱动统一用 vif.drv.*, 读信号统一用 vif.drv.* / vif.mon.*, 打拍用 @(vif.drv) / @(vif.mon)
 interface sdior_if
 import sdecoder_pkg::*;
+import sdior_pkg::*;
 (
     input  logic clk,
     input  logic rst_n

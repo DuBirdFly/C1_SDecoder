@@ -5,6 +5,7 @@ package sdior_env_pkg;
 
     import uvm_pkg::*;
     import sdecoder_pkg::*;
+    import sdior_pkg::*;
     import sdior_seq_pkg::*;
     import sdior_ral_pkg::*;
 

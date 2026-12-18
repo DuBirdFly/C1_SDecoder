@@ -5,6 +5,7 @@ package sdecoder_seq_pkg;
 
     import uvm_pkg::*;
     import sdecoder_pkg::*;
+    import sdior_pkg::*;
 
     typedef enum {
         SDIOR_WR,

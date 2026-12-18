@@ -107,18 +107,6 @@ package sdecoder_pkg;
     } SDMQ_ITEM_t;
     localparam SDMQ_ITEM_WIDTH = $bits(SDMQ_ITEM_t);
 
-
-    // =======================================================
-    localparam SDIOR_ADDR_WIDTH     = 4;
-    localparam SDIOR_DATA_WIDTH     = 64;
-
-    localparam SDIOR_IS_PA_LSB      = 0;
-    localparam SDIOR_PTBR_LSB       = 4;
-
-    localparam ADDR_SDECODER_IA     = 0;
-    localparam ADDR_SDECODER_IS     = 1;
-    localparam ADDR_SDECODER_PTBR   = 2;
-
 endpackage
 
 `endif // _SDECODER_PKG_SVH_

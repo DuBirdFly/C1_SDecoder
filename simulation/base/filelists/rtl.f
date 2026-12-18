@@ -1,4 +1,5 @@
 +incdir+./rtl
++incdir+./rtl/sdior
 
 ./rtl/common/age_matrix_find_oldest.sv
 ./rtl/common/age_matrix.sv
