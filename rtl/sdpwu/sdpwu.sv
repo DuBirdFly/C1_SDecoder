@@ -8,6 +8,7 @@
 
 module sdpwu
 import sdecoder_pkg::*;
+import sdpwu_pkg::*;
 #(
     parameter int unsigned PWU_ID = 0
 )(
@@ -31,15 +32,29 @@ import sdecoder_pkg::*;
     output logic                                pw_mem_rdata_ready,
 
     // start 握手
-    input  logic                                start_ready,
     output logic                                start_valid,
+    input  logic                                start_ready,
     input  SDPWU_START_t                        start_item,
 
     // finish 握手
-    output logic                                finish_valid,
     input  logic                                finish_ready,
+    output logic                                finish_valid,
     output SDPWU_FINISH_t                       finish_item
 );
+
+    SDPWU_PTE_L1_t pte_l1 [PTE_L1_NUM];
+    SDPWU_PTE_L2_t pte_l2 [PTE_L2_NUM];
+
+    genvar genvar_i;
+    genvar genvar_j;
+    generate
+        for (genvar_i = 0; genvar_i < PTE_L1_NUM; genvar_i++) begin : g_pte_l1
+            assign pte_l1[genvar_i] = pw_mem_rdata[genvar_i*PTE_L1_WIDTH +: PTE_L1_WIDTH];
+        end
+        for (genvar_j = 0; genvar_j < PTE_L2_NUM; genvar_j++) begin : g_pte_l2
+            assign pte_l2[genvar_j] = pw_mem_rdata[genvar_j*PTE_L2_WIDTH +: PTE_L2_WIDTH];
+        end
+    endgenerate
 
     typedef enum logic [2:0] {
         S_IDLE,
