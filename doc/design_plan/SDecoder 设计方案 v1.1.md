@@ -445,7 +445,9 @@ flowchart TD
 `pw_pte_invalid` 包含了以下情况
 
 - PTE 未建立 (Valid = 0), 此时属于缺页异常
-- PTE 已建立 (Valid = 1), 但是字段取值非法, 比如 `SEG_BASE + SEG_LEN > 31` 的情况
+- ~~PTE 已建立 (Valid = 1), 但是字段取值非法, 比如 `SEG_BASE + SEG_LEN > 31` 的情况~~
+
+注: 初版不把 `SEG_BASE + SEG_LEN > 31` 认为是 `pw_pte_invalid`, 需要软件自己保证不要写错
 
 注: SDT_L2_ITEM_CHK 目前不判断 PTE 是否存在字段取值非法的情况, 只判断 SDT_L2 的 PTE 的 valid 不是 0
 
@@ -1190,3 +1192,6 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 - [x] 把 `SDPWU_FINISH_t` 重置为 `tag_item`/`data_item`/`err`/`sdmq_start_vector`
 - [ ] 添加 FPGA/EMU 分支 (Latch 都改为 FF 的分支)
 - [ ] 缺 sdior 的时序图, 读是当拍读出, 写 IOR::SDecoder_PTBR.sdt_l1_base 是下一拍写入, flush 是当拍生效, 还是比较神奇的
+- [ ] 一级表的段类型名字叫 `type`, 但 `type` 是 SystemVerilog 的关键字, 建议重命名为 `type_bit` 或者 `seg_type`
+- [ ] 软件写了 `type` 为 "段式代换" 的合法一级 PTE, 但 "段式代换" 不命中, 这种情况下依然要去二级表查, 还是感觉怪怪的
+- [ ] 初版不考虑一级表条目

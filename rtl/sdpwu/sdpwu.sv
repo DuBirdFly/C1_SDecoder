@@ -42,19 +42,91 @@ import sdpwu_pkg::*;
     output SDPWU_FINISH_t                       finish_item
 );
 
-    SDPWU_PTE_L1_t pte_l1 [PTE_L1_NUM];
-    SDPWU_PTE_L2_t pte_l2 [PTE_L2_NUM];
+    // 读数据按 PW_RDATA_WIDTH 对界返回 (32B), 一条 PTE 可能位于其中任意一项,
+    // 用地址低位选择; 地址越界 (超出 PA_WIDTH) 时多算 1 位用于判定 oob
+    localparam int unsigned PTE_L1_BYTE_LSB = $clog2(PTE_L1_WIDTH / 8);
+    localparam int unsigned PTE_L2_BYTE_LSB = $clog2(PTE_L2_WIDTH / 8);
+    localparam int unsigned PTE_L1_SEL_WIDTH = $clog2(PTE_L1_NUM);
+    localparam int unsigned PTE_L2_SEL_WIDTH = $clog2(PTE_L2_NUM);
+    localparam int unsigned L1_INDEX_WIDTH = PA_WIDTH - 1 - PA_HIGH_LSB;    // 12, PA[46:35]
+
+    SDPWU_START_t start_item_r;
+
+    SDPWU_PTE_L1_t rdata_pte_l1 [PTE_L1_NUM];
+    SDPWU_PTE_L2_t rdata_pte_l2 [PTE_L2_NUM];
+
+    SDPWU_PTE_L1_t pte_l1;
+    SDPWU_PTE_L2_t pte_l2;
+
+    logic [PW_RDATA_ERR_WIDTH-1:0] pw_rdata_err_r;
+
+    // 一级表条目地址 = {sdt_l1_base[47:4], 4'h0} + PA[46:35] * 16
+    wire [PA_WIDTH:0] pte_l1_pa_sum =
+        {1'b0, sdt_l1_base[PA_WIDTH-1:PTE_L1_BYTE_LSB], {PTE_L1_BYTE_LSB{1'b0}}} +
+        {{(PA_WIDTH+1-L1_INDEX_WIDTH-PTE_L1_BYTE_LSB){1'b0}},
+         start_item_r.pa[PA_WIDTH-2:PA_HIGH_LSB], {PTE_L1_BYTE_LSB{1'b0}}};
+    wire [PA_WIDTH-1:0] pte_l1_pa = pte_l1_pa_sum[PA_WIDTH-1:0];
+
+    // 二级表条目地址 = {PTE.SDT_L2_BASE[47:3], 3'h0} + PA[34:30] * 8
+    wire [PA_WIDTH:0] pte_l2_pa_sum =
+        {1'b0, pte_l1.l2_base, {PTE_L2_BYTE_LSB{1'b0}}} +
+        {{(PA_WIDTH+1-PA_UP_WIDTH-PTE_L2_BYTE_LSB){1'b0}},
+         start_item_r.pa[PA_BASE_LSB +: PA_UP_WIDTH], {PTE_L2_BYTE_LSB{1'b0}}};
+    wire [PA_WIDTH-1:0] pte_l2_pa = pte_l2_pa_sum[PA_WIDTH-1:0];
 
     genvar genvar_i;
     genvar genvar_j;
     generate
         for (genvar_i = 0; genvar_i < PTE_L1_NUM; genvar_i++) begin : g_pte_l1
-            assign pte_l1[genvar_i] = pw_mem_rdata[genvar_i*PTE_L1_WIDTH +: PTE_L1_WIDTH];
+            assign rdata_pte_l1[genvar_i] = pw_mem_rdata[genvar_i*PTE_L1_WIDTH +: PTE_L1_WIDTH];
         end
         for (genvar_j = 0; genvar_j < PTE_L2_NUM; genvar_j++) begin : g_pte_l2
-            assign pte_l2[genvar_j] = pw_mem_rdata[genvar_j*PTE_L2_WIDTH +: PTE_L2_WIDTH];
+            assign rdata_pte_l2[genvar_j] = pw_mem_rdata[genvar_j*PTE_L2_WIDTH +: PTE_L2_WIDTH];
         end
     endgenerate
+
+    // 地址低位在 32B 读数据里选中本次要用的 PTE
+    wire [PTE_L1_SEL_WIDTH-1:0] pte_l1_sel = pte_l1_pa[PTE_L1_BYTE_LSB +: PTE_L1_SEL_WIDTH];
+    wire [PTE_L2_SEL_WIDTH-1:0] pte_l2_sel = pte_l2_pa[PTE_L2_BYTE_LSB +: PTE_L2_SEL_WIDTH];
+
+    logic pte_l1_illegal;
+    logic pte_l2_illegal;
+    logic pte_l1_hit;
+
+    logic [SDMQ_RSP_ERR_WIDTH-1:0] pte_l1_err;
+    logic [SDMQ_RSP_ERR_WIDTH-1:0] pte_l2_err;
+
+    wire pte_l1_oob = pte_l1_pa_sum[PA_WIDTH];
+    wire pte_l2_oob = pte_l2_pa_sum[PA_WIDTH];
+
+    wire [PA_UP_WIDTH-1:0] req_up = start_item_r.pa[PA_BASE_LSB +: PA_UP_WIDTH];
+    wire [PA_UP_WIDTH:0] pte_l1_seg_end = {1'b0, pte_l1.seg_base} + {1'b0, pte_l1.seg_len};
+
+    always_comb begin
+        pte_l1_err = '0;
+        pte_l1_err[SDMQ_RSP_ERR_CTRL_BIT]        = pw_rdata_err_r[PW_RDATA_ERR_CTRL_BIT];
+        pte_l1_err[SDMQ_RSP_ERR_ECC_BIT]         = pw_rdata_err_r[PW_RDATA_ERR_ECC_BIT];
+        pte_l1_err[SDMQ_RSP_ERR_OOB_BIT]         = pw_rdata_err_r[PW_RDATA_ERR_OOB_BIT] | pte_l1_oob;
+        pte_l1_err[SDMQ_RSP_ERR_PTE_INVALID_BIT] =
+            (pte_l1.valid != 1'b1) & (pw_rdata_err_r == '0) & ~pte_l1_oob;
+
+        pte_l2_err = '0;
+        pte_l2_err[SDMQ_RSP_ERR_CTRL_BIT]        = pw_rdata_err_r[PW_RDATA_ERR_CTRL_BIT];
+        pte_l2_err[SDMQ_RSP_ERR_ECC_BIT]         = pw_rdata_err_r[PW_RDATA_ERR_ECC_BIT];
+        pte_l2_err[SDMQ_RSP_ERR_OOB_BIT]         = pw_rdata_err_r[PW_RDATA_ERR_OOB_BIT] | pte_l2_oob;
+        pte_l2_err[SDMQ_RSP_ERR_PTE_INVALID_BIT] =
+            (pte_l2.valid != 1'b1) & (pw_rdata_err_r == '0) & ~pte_l2_oob;
+    end
+
+    // 读错误 / 地址越界 / PTE 无效 都算 PTE 结果非法
+    assign pte_l1_illegal = |pte_l1_err;
+    assign pte_l2_illegal = |pte_l2_err;
+
+    assign pte_l1_hit =
+        (pte_l1.valid == 1'b1) &
+        (pte_l1.type_bit == 1'b1) &
+        (pte_l1.seg_base <= req_up) &
+        ({1'b0, req_up} <= pte_l1_seg_end);
 
     typedef enum logic [2:0] {
         S_IDLE,
@@ -66,6 +138,173 @@ import sdpwu_pkg::*;
         S_SDT_L2_ITEM_CHK,
         S_FINISH
     } STATE_e;
+
+    STATE_e state_curr, state_next;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            state_curr <= S_IDLE;
+        end
+        else begin
+            state_curr <= state_next;
+        end
+    end
+
+    always_comb begin
+        state_next = S_IDLE;
+        case (state_curr)
+            S_IDLE: begin
+                if (start_valid & start_ready) begin
+                    state_next = S_SDT_L1_RD_ADDR;
+                end
+                else begin
+                    state_next = S_IDLE;
+                end
+            end
+            S_SDT_L1_RD_ADDR: begin
+                if (pw_mem_raddr_valid & pw_mem_raddr_ready) begin
+                    state_next = S_SDT_L1_RD_DATA;
+                end
+                else begin
+                    state_next = S_SDT_L1_RD_ADDR;
+                end
+            end
+            S_SDT_L1_RD_DATA: begin
+                if (pw_mem_rdata_valid & pw_mem_rdata_ready) begin
+                    state_next = S_SDT_L1_ITEM_CHK;
+                end
+                else begin
+                    state_next = S_SDT_L1_RD_DATA;
+                end
+            end
+            S_SDT_L1_ITEM_CHK: begin
+                if (pte_l1_illegal) begin
+                    state_next = S_FINISH;
+                end
+                else if (pte_l1_hit) begin
+                    state_next = S_FINISH;
+                end
+                else begin
+                    state_next = S_SDT_L2_RD_ADDR;
+                end
+            end
+            S_SDT_L2_RD_ADDR: begin
+                if (pw_mem_raddr_valid & pw_mem_raddr_ready) begin
+                    state_next = S_SDT_L2_RD_DATA;
+                end
+                else begin
+                    state_next = S_SDT_L2_RD_ADDR;
+                end
+            end
+            S_SDT_L2_RD_DATA: begin
+                if (pw_mem_rdata_valid & pw_mem_rdata_ready) begin
+                    state_next = S_SDT_L2_ITEM_CHK;
+                end
+                else begin
+                    state_next = S_SDT_L2_RD_DATA;
+                end
+            end
+            S_SDT_L2_ITEM_CHK: begin
+                // 二级表查完, 无论页式命中还是非法都结束 Page Walk
+                state_next = S_FINISH;
+            end
+            S_FINISH: begin
+                if (finish_valid & finish_ready) begin
+                    state_next = S_IDLE;
+                end
+                else begin
+                    state_next = S_FINISH;
+                end
+            end
+            default: begin
+                state_next = S_IDLE;
+            end
+        endcase
+    end
+
+    assign start_valid          = (state_curr == S_IDLE);
+    assign finish_valid         = (state_curr == S_FINISH);
+    assign pw_mem_raddr_id      = PW_ID_WIDTH'(PWU_ID);
+    assign pw_mem_raddr_valid   = (state_curr == S_SDT_L1_RD_ADDR) |
+                                  (state_curr == S_SDT_L2_RD_ADDR);
+    assign pw_mem_rdata_ready   = ((state_curr == S_SDT_L1_RD_DATA) |
+                                   (state_curr == S_SDT_L2_RD_DATA)) &
+                                  (pw_mem_rdata_id == PW_ID_WIDTH'(PWU_ID));
+
+    always_comb begin
+        pw_mem_raddr = '0;
+        case (state_curr)
+            S_SDT_L1_RD_ADDR: pw_mem_raddr = pte_l1_pa;
+            S_SDT_L2_RD_ADDR: pw_mem_raddr = pte_l2_pa;
+            default:          pw_mem_raddr = '0;
+        endcase
+    end
+
+    // 锁存 start 请求与读到的 PTE / 读错误
+    always_ff @(posedge clk) begin
+        if (start_valid & start_ready) begin
+            start_item_r <= start_item;
+        end
+    end
+
+    always_ff @(posedge clk) begin
+        if ((state_curr == S_SDT_L1_RD_DATA) & pw_mem_rdata_valid & pw_mem_rdata_ready) begin
+            pte_l1         <= rdata_pte_l1[pte_l1_sel];
+            pw_rdata_err_r <= pw_mem_rdata_err;
+        end
+        else if ((state_curr == S_SDT_L2_RD_DATA) & pw_mem_rdata_valid & pw_mem_rdata_ready) begin
+            pte_l2         <= rdata_pte_l2[pte_l2_sel];
+            pw_rdata_err_r <= pw_mem_rdata_err;
+        end
+    end
+
+    // Page Walk 结束时给出的 finish 边带
+    SDPWU_FINISH_t finish_item_d;
+
+    always_comb begin
+        finish_item_d                   = '0;
+        finish_item_d.sdmq_start_vector = start_item_r.sdmq_start_vector;
+
+        case (state_curr)
+            S_SDT_L1_ITEM_CHK: begin
+                if (pte_l1_illegal) begin
+                    finish_item_d.err = pte_l1_err;
+                end
+                else if (pte_l1_hit) begin
+                    finish_item_d.tag_item.pa_base = {start_item_r.pa[PA_WIDTH-1:PA_HIGH_LSB],
+                                                      pte_l1.seg_base};
+                    finish_item_d.tag_item.pa_up   = pte_l1_seg_end[PA_UP_WIDTH-1:0];
+                    finish_item_d.data_item.eid          = pte_l1.eid;
+                    finish_item_d.data_item.handle_id    = pte_l1.handle_id;
+                    finish_item_d.data_item.handle_value = pte_l1.handle_value;
+                    finish_item_d.data_item.s_pfn        = pte_l1.s_pfn;
+                end
+            end
+
+            S_SDT_L2_ITEM_CHK: begin
+                if (pte_l2_illegal) begin
+                    finish_item_d.err = pte_l2_err;
+                end
+                else begin
+                    finish_item_d.tag_item.pa_base = start_item_r.pa[PA_WIDTH-1:PA_BASE_LSB];
+                    finish_item_d.tag_item.pa_up   = req_up;
+                    finish_item_d.data_item.eid          = pte_l2.eid;
+                    finish_item_d.data_item.handle_id    = pte_l2.handle_id;
+                    finish_item_d.data_item.handle_value = pte_l2.handle_value;
+                    finish_item_d.data_item.s_pfn        = pte_l2.s_pfn;
+                end
+            end
+
+            default: ;
+        endcase
+    end
+
+    always_ff @(posedge clk) begin
+        if (((state_curr == S_SDT_L1_ITEM_CHK) || (state_curr == S_SDT_L2_ITEM_CHK)) &&
+            (state_next == S_FINISH)) begin
+            finish_item <= finish_item_d;
+        end
+    end
 
 endmodule
 

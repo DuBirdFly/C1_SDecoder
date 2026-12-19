@@ -21,7 +21,13 @@ package sdecoder_pkg;
     localparam SDTLB_ITEM_NUM = 128;
 
     localparam SDMQ_DEPTH = 16;
-    localparam SDMQ_RSP_ERR_WIDTH = 3;
+    localparam SDMQ_RSP_ERR_WIDTH = 4;
+
+    // sdmq_rsp_err 位域含义 (见设计方案)
+    localparam SDMQ_RSP_ERR_CTRL_BIT        = 3;
+    localparam SDMQ_RSP_ERR_ECC_BIT         = 2;
+    localparam SDMQ_RSP_ERR_OOB_BIT         = 1;
+    localparam SDMQ_RSP_ERR_PTE_INVALID_BIT = 0;
 
     typedef struct packed {
         logic [REQ_ID_WIDTH-1:0]        id;

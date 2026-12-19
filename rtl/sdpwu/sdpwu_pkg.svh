@@ -11,6 +11,11 @@ package sdpwu_pkg;
     localparam PW_RDATA_WIDTH = 256;
     localparam PW_RDATA_ERR_WIDTH = 3;
 
+    // pw_mem_rdata_err 位域含义 (见设计方案)
+    localparam PW_RDATA_ERR_CTRL_BIT = 2;
+    localparam PW_RDATA_ERR_ECC_BIT  = 1;
+    localparam PW_RDATA_ERR_OOB_BIT  = 0;
+
     localparam L2_BASE_WIDTH = PA_WIDTH - 3; // SDT_L2_BASE[47:3]
 
     // 注: 一级表条目固定 16B, 修改时注意不要溢出或是缺失
