@@ -45,45 +45,6 @@ import sdpwu_pkg::*;
 );
 
     // =========================================================================
-    // 一级表参数
-    // =========================================================================
-
-    // 一级表 PTE 的宽度, 目前固定为 128bit (16B)
-    // PTE_L1_WIDTH = 128
-    localparam PTE_L1_WIDTH = $bits(SDPWU_PTE_L1_t);
-
-    // 一次访存可以拿到的 PTE_L1 的数量
-    // PTE_L1_NUM = 256 / 128 = 2
-    localparam PTE_L1_NUM = PW_RDATA_WIDTH / PTE_L1_WIDTH;
-
-    // 一级表在访存总线 (通常访存每个 addr 都表示 1-Byte) 上对齐的宽度
-    // PTE_L1_BYTE_LSB = $clog2(128 / 8) = 4
-    localparam PTE_L1_BYTE_LSB = $clog2(PTE_L1_WIDTH / 8);
-
-    // 用于在一次访存拿到的 PTE_L1 中选出实际用到的 PTE_L1
-    // PTE_L1_SEL_WIDTH = $clog2(2) = 1
-    localparam PTE_L1_SEL_WIDTH = $clog2(PTE_L1_NUM);
-
-    // =========================================================================
-    // 二级表参数
-    // =========================================================================
-
-    // 二级表 PTE 的宽度, 目前固定为 64bit (8B)
-    // PTE_L2_WIDTH = 64
-    localparam PTE_L2_WIDTH = $bits(SDPWU_PTE_L2_t);
-
-    // 一次访存可以拿到的 PTE_L2 的数量
-    // PTE_L2_NUM = 256 / 64 = 4
-    localparam PTE_L2_NUM = PW_RDATA_WIDTH / PTE_L2_WIDTH;
-
-    // PTE_L2_BYTE_LSB = $clog2(64 / 8) = 3
-    localparam PTE_L2_BYTE_LSB = $clog2(PTE_L2_WIDTH / 8);
-
-    // 用于在一次访存拿到的 PTE_L2 中选出实际用到的 PTE_L2
-    // PTE_L2_SEL_WIDTH = $clog2(4) = 2
-    localparam PTE_L2_SEL_WIDTH = $clog2(PTE_L2_NUM);
-
-    // =========================================================================
     // 一级表/二级表的 PTE
     // =========================================================================
 
@@ -135,19 +96,15 @@ import sdpwu_pkg::*;
     wire [PA_UP_WIDTH:0] pte_l1_seg_end = {1'b0, rdata_pte_l1_r.seg_base} + {1'b0, rdata_pte_l1_r.seg_len};
 
     always_comb begin
-        pte_l1_err = '0;
-        pte_l1_err[SDMQ_RSP_ERR_CTRL_BIT]        = pw_mem_rdata_err_r[PW_RDATA_ERR_CTRL_BIT];
-        pte_l1_err[SDMQ_RSP_ERR_ECC_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_ECC_BIT];
-        pte_l1_err[SDMQ_RSP_ERR_OOB_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_OOB_BIT];
-        pte_l1_err[SDMQ_RSP_ERR_PTE_INVALID_BIT] =
-            (rdata_pte_l1_r.valid != 1'b1) & (pw_mem_rdata_err_r == '0);
+        pte_l1_err[PW_FINISH_ERR_CTRL_BIT]        = pw_mem_rdata_err_r[PW_RDATA_ERR_CTRL_BIT];
+        pte_l1_err[PW_FINISH_ERR_ECC_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_ECC_BIT];
+        pte_l1_err[PW_FINISH_ERR_OOB_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_OOB_BIT];
+        pte_l1_err[PW_FINISH_ERR_PTE_INVALID_BIT] = (rdata_pte_l1_r.valid != 1'b1);
 
-        pte_l2_err = '0;
-        pte_l2_err[SDMQ_RSP_ERR_CTRL_BIT]        = pw_mem_rdata_err_r[PW_RDATA_ERR_CTRL_BIT];
-        pte_l2_err[SDMQ_RSP_ERR_ECC_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_ECC_BIT];
-        pte_l2_err[SDMQ_RSP_ERR_OOB_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_OOB_BIT];
-        pte_l2_err[SDMQ_RSP_ERR_PTE_INVALID_BIT] =
-            (rdata_pte_l2_r.valid != 1'b1) & (pw_mem_rdata_err_r == '0);
+        pte_l2_err[PW_FINISH_ERR_CTRL_BIT]        = pw_mem_rdata_err_r[PW_RDATA_ERR_CTRL_BIT];
+        pte_l2_err[PW_FINISH_ERR_ECC_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_ECC_BIT];
+        pte_l2_err[PW_FINISH_ERR_OOB_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_OOB_BIT];
+        pte_l2_err[PW_FINISH_ERR_PTE_INVALID_BIT] = rdata_pte_l2_r.valid != 1'b1;
     end
 
     // 读错误 (含上游给出的访存越界) / PTE 无效 都算 PTE 结果非法

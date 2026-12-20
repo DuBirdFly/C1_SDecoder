@@ -446,6 +446,8 @@ flowchart TD
 | pw_oob_access | page walk out-of-bounds access, 页表地址越界 |
 | pw_pte_invalid | page walk 返回的 PTE 结果无效 |
 
+注: 错误位不互斥, 所以可以同时置起多个错误位
+
 `pw_pte_invalid` 包含了以下情况
 
 - PTE 未建立 (Valid = 0), 此时属于缺页异常
@@ -1016,6 +1018,8 @@ SDTLB 只允许硬件装填, 软件不可写入
 | `pw_data_ecc_err` | [2] | page walk 发生数据 ECC 多错 (multi-ecc error) |
 | `pw_oob_access` | [1] | page walk out-of-bounds access, 页表地址越界 |
 | `pw_pte_invalid` | [0] | page walk 返回的 PTE 结果非法 |
+
+注: 错误位不互斥, 可以同时置起多个错误位
 
 注: pw_oob_access 包含了以下情况
 
