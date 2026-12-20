@@ -83,39 +83,42 @@ import sdpwu_pkg::*;
     // PTE_L2_SEL_WIDTH = $clog2(4) = 2
     localparam PTE_L2_SEL_WIDTH = $clog2(PTE_L2_NUM);
 
-    SDPWU_START_t start_item_r;
+    // =========================================================================
+    // 一级表/二级表的 PTE
+    // =========================================================================
 
     SDPWU_PTE_L1_t rdata_pte_l1 [PTE_L1_NUM];
     SDPWU_PTE_L2_t rdata_pte_l2 [PTE_L2_NUM];
 
-    SDPWU_PTE_L1_t pte_l1;
-    SDPWU_PTE_L2_t pte_l2;
+    SDPWU_PTE_L1_t rdata_pte_l1_r;
+    SDPWU_PTE_L2_t rdata_pte_l2_r;
 
-    logic [PW_RDATA_ERR_WIDTH-1:0] pw_rdata_err_r;
-
-    // 一级表条目地址 = {sdt_l1_base[47:4], 4'h0} + PA[46:35] * 16
-    // 多算 1 位用于判定地址越界
-    wire [PA_WIDTH:0] pte_l1_pa_sum =
-        {1'b0, sdt_l1_base[47:4], 4'h0} +
-        {33'b0, start_item_r.pa[46:35], 4'h0};
-    wire [PA_WIDTH-1:0] pte_l1_pa = pte_l1_pa_sum[PA_WIDTH-1:0];
-
-    // 二级表条目地址 = {PTE.SDT_L2_BASE[47:3], 3'h0} + PA[34:30] * 8
-    wire [PA_WIDTH:0] pte_l2_pa_sum =
-        {1'b0, pte_l1.l2_base, 3'h0} +
-        {41'b0, start_item_r.pa[34:30], 3'h0};
-    wire [PA_WIDTH-1:0] pte_l2_pa = pte_l2_pa_sum[PA_WIDTH-1:0];
-
-    genvar genvar_i;
-    genvar genvar_j;
+    genvar genvar_i_pte_l1;
+    genvar genvar_i_pte_l2;
     generate
-        for (genvar_i = 0; genvar_i < PTE_L1_NUM; genvar_i++) begin : g_pte_l1
-            assign rdata_pte_l1[genvar_i] = pw_mem_rdata[genvar_i*PTE_L1_WIDTH +: PTE_L1_WIDTH];
+        for (genvar_i_pte_l1 = 0; genvar_i_pte_l1 < PTE_L1_NUM; genvar_i_pte_l1++) begin : g_pte_l1
+            assign rdata_pte_l1[genvar_i_pte_l1] = pw_mem_rdata[genvar_i_pte_l1*PTE_L1_WIDTH +: PTE_L1_WIDTH];
         end
-        for (genvar_j = 0; genvar_j < PTE_L2_NUM; genvar_j++) begin : g_pte_l2
-            assign rdata_pte_l2[genvar_j] = pw_mem_rdata[genvar_j*PTE_L2_WIDTH +: PTE_L2_WIDTH];
+        for (genvar_i_pte_l2 = 0; genvar_i_pte_l2 < PTE_L2_NUM; genvar_i_pte_l2++) begin : g_pte_l2
+            assign rdata_pte_l2[genvar_i_pte_l2] = pw_mem_rdata[genvar_i_pte_l2*PTE_L2_WIDTH +: PTE_L2_WIDTH];
         end
     endgenerate
+
+    // =========================================================================
+
+    SDPWU_START_t start_item_r;
+
+    logic [PW_RDATA_ERR_WIDTH-1:0] pw_mem_rdata_err_r;
+
+    // 一级表条目地址 = {sdt_l1_base[47:4], 4'h0} + PA[46:35] * 16
+    wire [PA_WIDTH-1:0] pte_l1_pa =
+        {sdt_l1_base[47:4], 4'h0} +
+        {32'b0, start_item_r.pa[46:35], 4'h0};
+
+    // 二级表条目地址 = {PTE.SDT_L2_BASE[47:3], 3'h0} + PA[34:30] * 8
+    wire [PA_WIDTH-1:0] pte_l2_pa =
+        {rdata_pte_l1_r.l2_base, 3'h0} +
+        {40'b0, start_item_r.pa[34:30], 3'h0};
 
     // 地址低位在 32B 读数据里选中本次要用的 PTE
     wire [PTE_L1_SEL_WIDTH-1:0] pte_l1_sel = pte_l1_pa[PTE_L1_BYTE_LSB +: PTE_L1_SEL_WIDTH];
@@ -128,36 +131,33 @@ import sdpwu_pkg::*;
     logic [SDMQ_RSP_ERR_WIDTH-1:0] pte_l1_err;
     logic [SDMQ_RSP_ERR_WIDTH-1:0] pte_l2_err;
 
-    wire pte_l1_oob = pte_l1_pa_sum[PA_WIDTH];
-    wire pte_l2_oob = pte_l2_pa_sum[PA_WIDTH];
-
     wire [PA_UP_WIDTH-1:0] req_up = start_item_r.pa[PA_BASE_LSB +: PA_UP_WIDTH];
-    wire [PA_UP_WIDTH:0] pte_l1_seg_end = {1'b0, pte_l1.seg_base} + {1'b0, pte_l1.seg_len};
+    wire [PA_UP_WIDTH:0] pte_l1_seg_end = {1'b0, rdata_pte_l1_r.seg_base} + {1'b0, rdata_pte_l1_r.seg_len};
 
     always_comb begin
         pte_l1_err = '0;
-        pte_l1_err[SDMQ_RSP_ERR_CTRL_BIT]        = pw_rdata_err_r[PW_RDATA_ERR_CTRL_BIT];
-        pte_l1_err[SDMQ_RSP_ERR_ECC_BIT]         = pw_rdata_err_r[PW_RDATA_ERR_ECC_BIT];
-        pte_l1_err[SDMQ_RSP_ERR_OOB_BIT]         = pw_rdata_err_r[PW_RDATA_ERR_OOB_BIT] | pte_l1_oob;
+        pte_l1_err[SDMQ_RSP_ERR_CTRL_BIT]        = pw_mem_rdata_err_r[PW_RDATA_ERR_CTRL_BIT];
+        pte_l1_err[SDMQ_RSP_ERR_ECC_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_ECC_BIT];
+        pte_l1_err[SDMQ_RSP_ERR_OOB_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_OOB_BIT];
         pte_l1_err[SDMQ_RSP_ERR_PTE_INVALID_BIT] =
-            (pte_l1.valid != 1'b1) & (pw_rdata_err_r == '0) & ~pte_l1_oob;
+            (rdata_pte_l1_r.valid != 1'b1) & (pw_mem_rdata_err_r == '0);
 
         pte_l2_err = '0;
-        pte_l2_err[SDMQ_RSP_ERR_CTRL_BIT]        = pw_rdata_err_r[PW_RDATA_ERR_CTRL_BIT];
-        pte_l2_err[SDMQ_RSP_ERR_ECC_BIT]         = pw_rdata_err_r[PW_RDATA_ERR_ECC_BIT];
-        pte_l2_err[SDMQ_RSP_ERR_OOB_BIT]         = pw_rdata_err_r[PW_RDATA_ERR_OOB_BIT] | pte_l2_oob;
+        pte_l2_err[SDMQ_RSP_ERR_CTRL_BIT]        = pw_mem_rdata_err_r[PW_RDATA_ERR_CTRL_BIT];
+        pte_l2_err[SDMQ_RSP_ERR_ECC_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_ECC_BIT];
+        pte_l2_err[SDMQ_RSP_ERR_OOB_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_OOB_BIT];
         pte_l2_err[SDMQ_RSP_ERR_PTE_INVALID_BIT] =
-            (pte_l2.valid != 1'b1) & (pw_rdata_err_r == '0) & ~pte_l2_oob;
+            (rdata_pte_l2_r.valid != 1'b1) & (pw_mem_rdata_err_r == '0);
     end
 
-    // 读错误 / 地址越界 / PTE 无效 都算 PTE 结果非法
+    // 读错误 (含上游给出的访存越界) / PTE 无效 都算 PTE 结果非法
     assign pte_l1_illegal = |pte_l1_err;
     assign pte_l2_illegal = |pte_l2_err;
 
     assign pte_l1_hit =
-        (pte_l1.valid == 1'b1) &
-        (pte_l1.type_bit == 1'b1) &
-        (pte_l1.seg_base <= req_up) &
+        (rdata_pte_l1_r.valid == 1'b1) &
+        (rdata_pte_l1_r.type_bit == 1'b1) &
+        (rdata_pte_l1_r.seg_base <= req_up) &
         ({1'b0, req_up} <= pte_l1_seg_end);
 
     typedef enum logic [2:0] {
@@ -281,12 +281,12 @@ import sdpwu_pkg::*;
 
     always_ff @(posedge clk) begin
         if ((state_curr == S_SDT_L1_RD_DATA) & pw_mem_rdata_valid & pw_mem_rdata_ready) begin
-            pte_l1         <= rdata_pte_l1[pte_l1_sel];
-            pw_rdata_err_r <= pw_mem_rdata_err;
+            rdata_pte_l1_r     <= rdata_pte_l1[pte_l1_sel];
+            pw_mem_rdata_err_r <= pw_mem_rdata_err;
         end
         else if ((state_curr == S_SDT_L2_RD_DATA) & pw_mem_rdata_valid & pw_mem_rdata_ready) begin
-            pte_l2         <= rdata_pte_l2[pte_l2_sel];
-            pw_rdata_err_r <= pw_mem_rdata_err;
+            rdata_pte_l2_r     <= rdata_pte_l2[pte_l2_sel];
+            pw_mem_rdata_err_r <= pw_mem_rdata_err;
         end
     end
 
@@ -304,12 +304,12 @@ import sdpwu_pkg::*;
                 end
                 else if (pte_l1_hit) begin
                     finish_item_d.tag_item.pa_base = {start_item_r.pa[PA_WIDTH-1:PA_HIGH_LSB],
-                                                      pte_l1.seg_base};
+                                                      rdata_pte_l1_r.seg_base};
                     finish_item_d.tag_item.pa_up   = pte_l1_seg_end[PA_UP_WIDTH-1:0];
-                    finish_item_d.data_item.eid          = pte_l1.eid;
-                    finish_item_d.data_item.handle_id    = pte_l1.handle_id;
-                    finish_item_d.data_item.handle_value = pte_l1.handle_value;
-                    finish_item_d.data_item.s_pfn        = pte_l1.s_pfn;
+                    finish_item_d.data_item.eid          = rdata_pte_l1_r.eid;
+                    finish_item_d.data_item.handle_id    = rdata_pte_l1_r.handle_id;
+                    finish_item_d.data_item.handle_value = rdata_pte_l1_r.handle_value;
+                    finish_item_d.data_item.s_pfn        = rdata_pte_l1_r.s_pfn;
                 end
             end
 
@@ -320,10 +320,10 @@ import sdpwu_pkg::*;
                 else begin
                     finish_item_d.tag_item.pa_base = start_item_r.pa[PA_WIDTH-1:PA_BASE_LSB];
                     finish_item_d.tag_item.pa_up   = req_up;
-                    finish_item_d.data_item.eid          = pte_l2.eid;
-                    finish_item_d.data_item.handle_id    = pte_l2.handle_id;
-                    finish_item_d.data_item.handle_value = pte_l2.handle_value;
-                    finish_item_d.data_item.s_pfn        = pte_l2.s_pfn;
+                    finish_item_d.data_item.eid          = rdata_pte_l2_r.eid;
+                    finish_item_d.data_item.handle_id    = rdata_pte_l2_r.handle_id;
+                    finish_item_d.data_item.handle_value = rdata_pte_l2_r.handle_value;
+                    finish_item_d.data_item.s_pfn        = rdata_pte_l2_r.s_pfn;
                 end
             end
 
@@ -339,9 +339,9 @@ import sdpwu_pkg::*;
     end
 
 `ifdef ASSERT_ON
-    // [TODO] 断言 sdt_l1_base[PA_WIDTH] 为 0
+    // [TODO] 断言 sdt_l1_base[PA_WIDTH] 为 1'b0
 
-    // [TODO] 断言 sdt_l1_base[3:0]
+    // [TODO] 断言 sdt_l1_base[max(PTE_L1_BYTE_LSB, PTE_L2_BYTE_LSB) - 1:0] 为 '0
 
 
 `endif

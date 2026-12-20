@@ -11,6 +11,12 @@ package sdpwu_pkg;
     localparam PW_RDATA_WIDTH = 256;
     localparam PW_RDATA_ERR_WIDTH = 3;
 
+    // sdmq_rsp_err 位域含义 (见设计方案)
+    localparam SDMQ_RSP_ERR_CTRL_BIT        = 3;
+    localparam SDMQ_RSP_ERR_ECC_BIT         = 2;
+    localparam SDMQ_RSP_ERR_OOB_BIT         = 1;
+    localparam SDMQ_RSP_ERR_PTE_INVALID_BIT = 0;
+
     // pw_mem_rdata_err 位域含义 (见设计方案)
     localparam PW_RDATA_ERR_CTRL_BIT = 2;
     localparam PW_RDATA_ERR_ECC_BIT  = 1;
@@ -31,9 +37,6 @@ package sdpwu_pkg;
         logic                           type_bit;
         logic                           valid;
     } SDPWU_PTE_L1_t;
-
-
-
 
     // 注: 二级表条目固定 8B, 修改时注意不要溢出或是缺失
     typedef struct packed {
