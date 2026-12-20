@@ -5,15 +5,16 @@
 ./rtl/common_unused/sdecoder_age_matrix_8x8_find_oldest.sv
 ./rtl/common_unused/sdecoder_lod.sv
 ./rtl/common_unused/sdecoder_lod_find_first_zero.sv
-./rtl/common_unused/sdecoder_bin2onehot.sv
 ./rtl/common_unused/sdecoder_onehot2bin.sv
 ./rtl/common_unused/sdecoder_rr_arb.sv
 ./rtl/common_unused/sdecoder_syn_fifo.sv
 
 ./rtl/common/sdecoder_age_matrix_find_oldest.sv
 ./rtl/common/sdecoder_age_matrix.sv
+./rtl/common/sdecoder_bin2onehot.sv
 ./rtl/common/sdecoder_find_first_zero.sv
 ./rtl/common/sdecoder_icg.sv
+./rtl/common/sdecoder_mux.sv
 ./rtl/common/sdecoder_mux_onehot0.sv
 
 ./rtl/pa_in_range_match.sv
