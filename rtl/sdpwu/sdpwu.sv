@@ -6,11 +6,13 @@
 //   IDLE -> L1_RD_ADDR -> L1_RD_DATA -> L1_CHK
 //        -> L2_RD_ADDR -> L2_RD_DATA -> L2_CHK -> FINISH -> IDLE
 
+// [WARN] 该版本先不做激进的参数化, 因为需要需要参数运算的地方实在是太多了, 人脑一下子处理不完这么多
+
 module sdpwu
 import sdecoder_pkg::*;
 import sdpwu_pkg::*;
 #(
-    parameter int unsigned PWU_ID = 0
+    parameter PWU_ID = 0
 )(
     input  logic                                clk,
     input  logic                                rst_n,
@@ -42,13 +44,44 @@ import sdpwu_pkg::*;
     output SDPWU_FINISH_t                       finish_item
 );
 
-    // 读数据按 PW_RDATA_WIDTH 对界返回 (32B), 一条 PTE 可能位于其中任意一项,
-    // 用地址低位选择; 地址越界 (超出 PA_WIDTH) 时多算 1 位用于判定 oob
-    localparam int unsigned PTE_L1_BYTE_LSB = $clog2(PTE_L1_WIDTH / 8);
-    localparam int unsigned PTE_L2_BYTE_LSB = $clog2(PTE_L2_WIDTH / 8);
-    localparam int unsigned PTE_L1_SEL_WIDTH = $clog2(PTE_L1_NUM);
-    localparam int unsigned PTE_L2_SEL_WIDTH = $clog2(PTE_L2_NUM);
-    localparam int unsigned L1_INDEX_WIDTH = PA_WIDTH - 1 - PA_HIGH_LSB;    // 12, PA[46:35]
+    // =========================================================================
+    // 一级表参数
+    // =========================================================================
+
+    // 一级表 PTE 的宽度, 目前固定为 128bit (16B)
+    // PTE_L1_WIDTH = 128
+    localparam PTE_L1_WIDTH = $bits(SDPWU_PTE_L1_t);
+
+    // 一次访存可以拿到的 PTE_L1 的数量
+    // PTE_L1_NUM = 256 / 128 = 2
+    localparam PTE_L1_NUM = PW_RDATA_WIDTH / PTE_L1_WIDTH;
+
+    // 一级表在访存总线 (通常访存每个 addr 都表示 1-Byte) 上对齐的宽度
+    // PTE_L1_BYTE_LSB = $clog2(128 / 8) = 4
+    localparam PTE_L1_BYTE_LSB = $clog2(PTE_L1_WIDTH / 8);
+
+    // 用于在一次访存拿到的 PTE_L1 中选出实际用到的 PTE_L1
+    // PTE_L1_SEL_WIDTH = $clog2(2) = 1
+    localparam PTE_L1_SEL_WIDTH = $clog2(PTE_L1_NUM);
+
+    // =========================================================================
+    // 二级表参数
+    // =========================================================================
+
+    // 二级表 PTE 的宽度, 目前固定为 64bit (8B)
+    // PTE_L2_WIDTH = 64
+    localparam PTE_L2_WIDTH = $bits(SDPWU_PTE_L2_t);
+
+    // 一次访存可以拿到的 PTE_L2 的数量
+    // PTE_L2_NUM = 256 / 64 = 4
+    localparam PTE_L2_NUM = PW_RDATA_WIDTH / PTE_L2_WIDTH;
+
+    // PTE_L2_BYTE_LSB = $clog2(64 / 8) = 3
+    localparam PTE_L2_BYTE_LSB = $clog2(PTE_L2_WIDTH / 8);
+
+    // 用于在一次访存拿到的 PTE_L2 中选出实际用到的 PTE_L2
+    // PTE_L2_SEL_WIDTH = $clog2(4) = 2
+    localparam PTE_L2_SEL_WIDTH = $clog2(PTE_L2_NUM);
 
     SDPWU_START_t start_item_r;
 
@@ -61,17 +94,16 @@ import sdpwu_pkg::*;
     logic [PW_RDATA_ERR_WIDTH-1:0] pw_rdata_err_r;
 
     // 一级表条目地址 = {sdt_l1_base[47:4], 4'h0} + PA[46:35] * 16
+    // 多算 1 位用于判定地址越界
     wire [PA_WIDTH:0] pte_l1_pa_sum =
-        {1'b0, sdt_l1_base[PA_WIDTH-1:PTE_L1_BYTE_LSB], {PTE_L1_BYTE_LSB{1'b0}}} +
-        {{(PA_WIDTH+1-L1_INDEX_WIDTH-PTE_L1_BYTE_LSB){1'b0}},
-         start_item_r.pa[PA_WIDTH-2:PA_HIGH_LSB], {PTE_L1_BYTE_LSB{1'b0}}};
+        {1'b0, sdt_l1_base[47:4], 4'h0} +
+        {33'b0, start_item_r.pa[46:35], 4'h0};
     wire [PA_WIDTH-1:0] pte_l1_pa = pte_l1_pa_sum[PA_WIDTH-1:0];
 
     // 二级表条目地址 = {PTE.SDT_L2_BASE[47:3], 3'h0} + PA[34:30] * 8
     wire [PA_WIDTH:0] pte_l2_pa_sum =
-        {1'b0, pte_l1.l2_base, {PTE_L2_BYTE_LSB{1'b0}}} +
-        {{(PA_WIDTH+1-PA_UP_WIDTH-PTE_L2_BYTE_LSB){1'b0}},
-         start_item_r.pa[PA_BASE_LSB +: PA_UP_WIDTH], {PTE_L2_BYTE_LSB{1'b0}}};
+        {1'b0, pte_l1.l2_base, 3'h0} +
+        {41'b0, start_item_r.pa[34:30], 3'h0};
     wire [PA_WIDTH-1:0] pte_l2_pa = pte_l2_pa_sum[PA_WIDTH-1:0];
 
     genvar genvar_i;
@@ -224,12 +256,12 @@ import sdpwu_pkg::*;
 
     assign start_valid          = (state_curr == S_IDLE);
     assign finish_valid         = (state_curr == S_FINISH);
-    assign pw_mem_raddr_id      = PW_ID_WIDTH'(PWU_ID);
+    assign pw_mem_raddr_id      = PWU_ID;
     assign pw_mem_raddr_valid   = (state_curr == S_SDT_L1_RD_ADDR) |
                                   (state_curr == S_SDT_L2_RD_ADDR);
     assign pw_mem_rdata_ready   = ((state_curr == S_SDT_L1_RD_DATA) |
                                    (state_curr == S_SDT_L2_RD_DATA)) &
-                                  (pw_mem_rdata_id == PW_ID_WIDTH'(PWU_ID));
+                                  (pw_mem_rdata_id == PWU_ID);
 
     always_comb begin
         pw_mem_raddr = '0;
@@ -305,6 +337,15 @@ import sdpwu_pkg::*;
             finish_item <= finish_item_d;
         end
     end
+
+`ifdef ASSERT_ON
+    // [TODO] 断言 sdt_l1_base[PA_WIDTH] 为 0
+
+    // [TODO] 断言 sdt_l1_base[3:0]
+
+
+`endif
+
 
 endmodule
 

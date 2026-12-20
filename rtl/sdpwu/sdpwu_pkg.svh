@@ -32,11 +32,8 @@ package sdpwu_pkg;
         logic                           valid;
     } SDPWU_PTE_L1_t;
 
-    // 一级表 PTE 的宽度, 目前固定为 16B (128bit)
-    localparam PTE_L1_WIDTH = $bits(SDPWU_PTE_L1_t);
 
-    // 一次访存可以拿到的 PTE_L1 的数量
-    localparam int unsigned PTE_L1_NUM   = PW_RDATA_WIDTH / PTE_L1_WIDTH;
+
 
     // 注: 二级表条目固定 8B, 修改时注意不要溢出或是缺失
     typedef struct packed {
@@ -48,11 +45,6 @@ package sdpwu_pkg;
         logic                           valid;
     } SDPWU_PTE_L2_t;
 
-    // 二级表 PTE 的宽度, 目前固定为 8B (64bit)
-    localparam PTE_L2_WIDTH = $bits(SDPWU_PTE_L2_t);
-
-    // 一次访存可以拿到的 PTE_L2 的数量
-    localparam int unsigned PTE_L2_NUM   = PW_RDATA_WIDTH / PTE_L2_WIDTH;
 
 
 endpackage
