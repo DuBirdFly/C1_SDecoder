@@ -11,14 +11,14 @@ package sdpwu_pkg;
     localparam PW_RDATA_WIDTH = 256;
     localparam PW_RDATA_ERR_WIDTH = 3;
 
-    localparam PW_FINISH_ERR_CTRL_BIT        = 3;
-    localparam PW_FINISH_ERR_ECC_BIT         = 2;
-    localparam PW_FINISH_ERR_OOB_BIT         = 1;
-    localparam PW_FINISH_ERR_PTE_INVALID_BIT = 0;
+    localparam PW_FINISH_ERR_BIT_CTRL        = 3;
+    localparam PW_FINISH_ERR_BIT_ECC         = 2;
+    localparam PW_FINISH_ERR_BIT_OOB         = 1;
+    localparam PW_FINISH_ERR_BIT_PTE_INVALID = 0;
 
-    localparam PW_RDATA_ERR_CTRL_BIT = 2;
-    localparam PW_RDATA_ERR_ECC_BIT  = 1;
-    localparam PW_RDATA_ERR_OOB_BIT  = 0;
+    localparam PW_RDATA_ERR_BIT_CTRL = 2;
+    localparam PW_RDATA_ERR_BIT_ECC  = 1;
+    localparam PW_RDATA_ERR_BIT_OOB  = 0;
 
     localparam L2_BASE_WIDTH = PA_WIDTH - 3; // SDT_L2_BASE[47:3]
 

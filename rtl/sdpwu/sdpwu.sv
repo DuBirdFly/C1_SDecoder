@@ -96,15 +96,15 @@ import sdpwu_pkg::*;
     wire [PA_UP_WIDTH:0] pte_l1_seg_end = {1'b0, rdata_pte_l1_r.seg_base} + {1'b0, rdata_pte_l1_r.seg_len};
 
     always_comb begin
-        pte_l1_err[PW_FINISH_ERR_CTRL_BIT]        = pw_mem_rdata_err_r[PW_RDATA_ERR_CTRL_BIT];
-        pte_l1_err[PW_FINISH_ERR_ECC_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_ECC_BIT];
-        pte_l1_err[PW_FINISH_ERR_OOB_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_OOB_BIT];
-        pte_l1_err[PW_FINISH_ERR_PTE_INVALID_BIT] = (rdata_pte_l1_r.valid != 1'b1);
+        pte_l1_err[PW_FINISH_ERR_BIT_CTRL]        = pw_mem_rdata_err_r[PW_RDATA_ERR_BIT_CTRL];
+        pte_l1_err[PW_FINISH_ERR_BIT_ECC]         = pw_mem_rdata_err_r[PW_RDATA_ERR_BIT_ECC];
+        pte_l1_err[PW_FINISH_ERR_BIT_OOB]         = pw_mem_rdata_err_r[PW_RDATA_ERR_BIT_OOB];
+        pte_l1_err[PW_FINISH_ERR_BIT_PTE_INVALID] = (rdata_pte_l1_r.valid != 1'b1);
 
-        pte_l2_err[PW_FINISH_ERR_CTRL_BIT]        = pw_mem_rdata_err_r[PW_RDATA_ERR_CTRL_BIT];
-        pte_l2_err[PW_FINISH_ERR_ECC_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_ECC_BIT];
-        pte_l2_err[PW_FINISH_ERR_OOB_BIT]         = pw_mem_rdata_err_r[PW_RDATA_ERR_OOB_BIT];
-        pte_l2_err[PW_FINISH_ERR_PTE_INVALID_BIT] = rdata_pte_l2_r.valid != 1'b1;
+        pte_l2_err[PW_FINISH_ERR_BIT_CTRL]        = pw_mem_rdata_err_r[PW_RDATA_ERR_BIT_CTRL];
+        pte_l2_err[PW_FINISH_ERR_BIT_ECC]         = pw_mem_rdata_err_r[PW_RDATA_ERR_BIT_ECC];
+        pte_l2_err[PW_FINISH_ERR_BIT_OOB]         = pw_mem_rdata_err_r[PW_RDATA_ERR_BIT_OOB];
+        pte_l2_err[PW_FINISH_ERR_BIT_PTE_INVALID] = rdata_pte_l2_r.valid != 1'b1;
     end
 
     // 读错误 (含上游给出的访存越界) / PTE 无效 都算 PTE 结果非法
