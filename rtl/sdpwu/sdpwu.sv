@@ -72,18 +72,18 @@ import sdpwu_pkg::*;
     logic [PW_RDATA_ERR_WIDTH-1:0] pw_mem_rdata_err_r;
 
     // 一级表条目地址 = {sdt_l1_base[47:4], 4'h0} + PA[46:35] * 16
-    wire [PA_WIDTH-1:0] pte_l1_pa =
+    wire [PA_WIDTH-1:0] pte_l1_addr =
         {sdt_l1_base[47:4], 4'h0} +
         {32'b0, start_item_r.pa[46:35], 4'h0};
 
     // 二级表条目地址 = {PTE.SDT_L2_BASE[47:3], 3'h0} + PA[34:30] * 8
-    wire [PA_WIDTH-1:0] pte_l2_pa =
+    wire [PA_WIDTH-1:0] pte_l2_addr =
         {rdata_pte_l1_r.l2_base, 3'h0} +
         {40'b0, start_item_r.pa[34:30], 3'h0};
 
     // 地址低位在 32B 读数据里选中本次要用的 PTE
-    wire [PTE_L1_SEL_WIDTH-1:0] pte_l1_sel = pte_l1_pa[PTE_L1_BYTE_LSB +: PTE_L1_SEL_WIDTH];
-    wire [PTE_L2_SEL_WIDTH-1:0] pte_l2_sel = pte_l2_pa[PTE_L2_BYTE_LSB +: PTE_L2_SEL_WIDTH];
+    wire [PTE_L1_SEL_WIDTH-1:0] pte_l1_sel = pte_l1_addr[PTE_L1_BYTE_LSB +: PTE_L1_SEL_WIDTH];
+    wire [PTE_L2_SEL_WIDTH-1:0] pte_l2_sel = pte_l2_addr[PTE_L2_BYTE_LSB +: PTE_L2_SEL_WIDTH];
 
     logic pte_l1_illegal;
     logic pte_l2_illegal;
@@ -223,8 +223,8 @@ import sdpwu_pkg::*;
     always_comb begin
         pw_mem_raddr = '0;
         case (state_curr)
-            S_SDT_L1_RD_ADDR: pw_mem_raddr = pte_l1_pa;
-            S_SDT_L2_RD_ADDR: pw_mem_raddr = pte_l2_pa;
+            S_SDT_L1_RD_ADDR: pw_mem_raddr = pte_l1_addr;
+            S_SDT_L2_RD_ADDR: pw_mem_raddr = pte_l2_addr;
             default:          pw_mem_raddr = '0;
         endcase
     end
@@ -298,8 +298,11 @@ import sdpwu_pkg::*;
 `ifdef ASSERT_ON
     // [TODO] 断言 sdt_l1_base[PA_WIDTH] 为 1'b0
 
-    // [TODO] 断言 sdt_l1_base[max(PTE_L1_BYTE_LSB, PTE_L2_BYTE_LSB) - 1:0] 为 '0
+    // [TODO] 断言 sdt_l1_base[PTE_L1_BYTE_LSB - 1:0] 为 '0
 
+    // [TODO] 断言 sdt_l2_base[PA_WIDTH] 为 1'b0
+
+    // [TODO] 断言 sdt_l1_base[PTE_L2_BYTE_LSB - 1:0] 为 '0
 
 `endif
 
