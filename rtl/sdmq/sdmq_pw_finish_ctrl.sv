@@ -42,7 +42,7 @@ import sdecoder_pkg::*;
     // =====================================================================
     // 获取发起 Page Walk 的 SDMQ 条目的内容
     // =====================================================================
-    sdecoder_onehot0_mux #(
+    sdecoder_mux_onehot0 #(
         .N     (SDMQ_DEPTH     ),
         .WIDTH (SDMQ_ITEM_WIDTH)
     ) u_onehot0_mux (

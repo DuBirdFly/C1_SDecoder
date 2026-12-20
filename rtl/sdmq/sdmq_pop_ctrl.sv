@@ -50,7 +50,7 @@ import sdecoder_pkg::*;
         .oldest_vec (pop_oldest_vector )
     );
 
-    sdecoder_onehot0_mux #(
+    sdecoder_mux_onehot0 #(
         .N     (SDMQ_DEPTH     ),
         .WIDTH (SDMQ_ITEM_WIDTH)
     ) u_onehot0_mux (

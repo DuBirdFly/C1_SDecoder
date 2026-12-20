@@ -337,7 +337,7 @@ import sdecoder_pkg::*;
         .data_item          (data_item          )
     );
 
-    sdecoder_onehot0_mux #(
+    sdecoder_mux_onehot0 #(
         .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_TAG_ITEM_WIDTH)
     ) u_onehot0_mux_tag0 (
@@ -346,7 +346,7 @@ import sdecoder_pkg::*;
         .dout   (cam0_hit_tag_item_st0)
     );
 
-    sdecoder_onehot0_mux #(
+    sdecoder_mux_onehot0 #(
         .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_TAG_ITEM_WIDTH)
     ) u_onehot0_mux_tag1 (
@@ -355,7 +355,7 @@ import sdecoder_pkg::*;
         .dout   (cam1_hit_tag_item_st0)
     );
 
-    sdecoder_onehot0_mux #(
+    sdecoder_mux_onehot0 #(
         .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_DATA_ITEM_WIDTH)
     ) u_onehot0_mux_data0 (
@@ -364,7 +364,7 @@ import sdecoder_pkg::*;
         .dout   (cam0_hit_data_item_st1)
     );
 
-    sdecoder_onehot0_mux #(
+    sdecoder_mux_onehot0 #(
         .N      (SDTLB_ITEM_NUM),
         .WIDTH  (SDTLB_DATA_ITEM_WIDTH)
     ) u_onehot0_mux_data1 (

@@ -14,7 +14,7 @@
 ./rtl/common/sdecoder_age_matrix.sv
 ./rtl/common/sdecoder_find_first_zero.sv
 ./rtl/common/sdecoder_icg.sv
-./rtl/common/sdecoder_onehot0_mux.sv
+./rtl/common/sdecoder_mux_onehot0.sv
 
 ./rtl/pa_in_range_match.sv
 

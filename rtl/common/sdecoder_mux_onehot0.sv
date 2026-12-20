@@ -1,6 +1,6 @@
 `default_nettype none
 
-module sdecoder_onehot0_mux #(
+module sdecoder_mux_onehot0 #(
     parameter int unsigned N     = 128,     // 输入路数 (>= 1)
     parameter int unsigned WIDTH = 8        // 每路数据位宽 (>= 1)
 ) (
