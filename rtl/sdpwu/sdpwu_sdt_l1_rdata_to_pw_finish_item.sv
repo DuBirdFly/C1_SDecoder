@@ -18,7 +18,7 @@ import sdpwu_pkg::*;
     genvar genvar_i;
     generate
         for (genvar_i = 0; genvar_i < PTE_L1_NUM; genvar_i++) begin : g_pte_l1
-            assign rdata_pte_l1[genvar_i] = pw_mem_rdata[genvar_i*PTE_L1_WIDTH +: PTE_L1_WIDTH];
+            assign rdata_pte_l1[genvar_i] = pw_mem_rdata[genvar_i*PTE_L1_BIT_WIDTH +: PTE_L1_BIT_WIDTH];
 
             always_comb begin
                 pw_finish_item[genvar_i] = '0;

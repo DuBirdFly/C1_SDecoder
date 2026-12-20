@@ -54,17 +54,21 @@ package sdpwu_pkg;
     // 一级表参数
     // =========================================================================
 
-    // 一级表 PTE 的宽度, 目前固定为 128bit (16B)
-    // PTE_L1_WIDTH = 128
-    localparam PTE_L1_WIDTH = $bits(SDPWU_PTE_L1_t);
+    // 一级表 PTE 的位宽, 目前固定为 128bit (16B)
+    // PTE_L1_BIT_WIDTH = 128
+    localparam PTE_L1_BIT_WIDTH = $bits(SDPWU_PTE_L1_t);
+
+    // 一级表 PTE 的字节宽度
+    // PTE_L1_BYTE_WIDTH = 128 / 8 = 16
+    localparam PTE_L1_BYTE_WIDTH = PTE_L1_BIT_WIDTH / 8;
 
     // 一次访存可以拿到的 PTE_L1 的数量
     // PTE_L1_NUM = 256 / 128 = 2
-    localparam PTE_L1_NUM = PW_RDATA_WIDTH / PTE_L1_WIDTH;
+    localparam PTE_L1_NUM = PW_RDATA_WIDTH / PTE_L1_BIT_WIDTH;
 
     // 一级表在访存总线 (通常访存每个 addr 都表示 1-Byte) 上对齐的宽度
-    // PTE_L1_BYTE_LSB = $clog2(128 / 8) = 4
-    localparam PTE_L1_BYTE_LSB = $clog2(PTE_L1_WIDTH / 8);
+    // PTE_L1_BYTE_LSB = $clog2(16) = 4
+    localparam PTE_L1_BYTE_LSB = $clog2(PTE_L1_BYTE_WIDTH);
 
     // 用于在一次访存拿到的 PTE_L1 中选出实际用到的 PTE_L1
     // PTE_L1_SEL_WIDTH = $clog2(2) = 1
@@ -74,16 +78,20 @@ package sdpwu_pkg;
     // 二级表参数
     // =========================================================================
 
-    // 二级表 PTE 的宽度, 目前固定为 64bit (8B)
-    // PTE_L2_WIDTH = 64
-    localparam PTE_L2_WIDTH = $bits(SDPWU_PTE_L2_t);
+    // 二级表 PTE 的位宽, 目前固定为 64bit (8B)
+    // PTE_L2_BIT_WIDTH = 64
+    localparam PTE_L2_BIT_WIDTH = $bits(SDPWU_PTE_L2_t);
+
+    // 二级表 PTE 的字节宽度
+    // PTE_L2_BYTE_WIDTH = 64 / 8 = 8
+    localparam PTE_L2_BYTE_WIDTH = PTE_L2_BIT_WIDTH / 8;
 
     // 一次访存可以拿到的 PTE_L2 的数量
     // PTE_L2_NUM = 256 / 64 = 4
-    localparam PTE_L2_NUM = PW_RDATA_WIDTH / PTE_L2_WIDTH;
+    localparam PTE_L2_NUM = PW_RDATA_WIDTH / PTE_L2_BIT_WIDTH;
 
-    // PTE_L2_BYTE_LSB = $clog2(64 / 8) = 3
-    localparam PTE_L2_BYTE_LSB = $clog2(PTE_L2_WIDTH / 8);
+    // PTE_L2_BYTE_LSB = $clog2(8) = 3
+    localparam PTE_L2_BYTE_LSB = $clog2(PTE_L2_BYTE_WIDTH);
 
     // 用于在一次访存拿到的 PTE_L2 中选出实际用到的 PTE_L2
     // PTE_L2_SEL_WIDTH = $clog2(4) = 2

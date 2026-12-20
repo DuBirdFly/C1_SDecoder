@@ -58,10 +58,10 @@ import sdpwu_pkg::*;
     genvar genvar_i_pte_l2;
     generate
         for (genvar_i_pte_l1 = 0; genvar_i_pte_l1 < PTE_L1_NUM; genvar_i_pte_l1++) begin : g_pte_l1
-            assign rdata_pte_l1[genvar_i_pte_l1] = pw_mem_rdata[genvar_i_pte_l1*PTE_L1_WIDTH +: PTE_L1_WIDTH];
+            assign rdata_pte_l1[genvar_i_pte_l1] = pw_mem_rdata[genvar_i_pte_l1*PTE_L1_BIT_WIDTH +: PTE_L1_BIT_WIDTH];
         end
         for (genvar_i_pte_l2 = 0; genvar_i_pte_l2 < PTE_L2_NUM; genvar_i_pte_l2++) begin : g_pte_l2
-            assign rdata_pte_l2[genvar_i_pte_l2] = pw_mem_rdata[genvar_i_pte_l2*PTE_L2_WIDTH +: PTE_L2_WIDTH];
+            assign rdata_pte_l2[genvar_i_pte_l2] = pw_mem_rdata[genvar_i_pte_l2*PTE_L2_BIT_WIDTH +: PTE_L2_BIT_WIDTH];
         end
     endgenerate
 
