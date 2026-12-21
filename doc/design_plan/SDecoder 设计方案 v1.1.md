@@ -411,7 +411,8 @@ SDPWU 的开始和结束都用 valid+ready 握手
 ```mermaid
 flowchart TD
     IDLE
-    IDLE -->|"pw_start_valid & pw_start_ready"| SDT_L1_RD_ADDR
+    IDLE -->|"pw_start_valid & pw_start_ready"| START
+    START --> SDT_L1_RD_ADDR
     SDT_L1_RD_ADDR --> SDT_L1_RD_DATA
     SDT_L1_RD_DATA --> SDT_L1_ITEM_CHK
     SDT_L1_ITEM_CHK -->|"illegal"| FINISH
@@ -428,7 +429,8 @@ flowchart TD
 
 状态说明:
 
-- `IDLE`: 空闲, 拉高 `pw_start_valid` 向 SDPWU_CTRL 申请新的未命中请求; 在 SDPWU_CTRL 拉高 `pw_start_ready` 完成握手后, 进入 Page Walk
+- `IDLE`: 空闲, 拉高 `pw_start_valid` 向 SDPWU_CTRL 申请新的未命中请求; 在 SDPWU_CTRL 拉高 `pw_start_ready` 完成握手后, 进入 `START`
+- `START`: 寄存 `pw_start_item` 信号, 用寄存后的 `pw_start_item_r` 信号 计算一级表表项的读地址
 - `SDT_L1_RD_ADDR`/`SDT_L1_RD_DATA`: 访问一级表, 读一级表表项
 - `SDT_L1_ITEM_CHK`: 根据一级表表项判定 `illegal` 与段式命中 (详细状态转移关系见后面的状态转移表)
 - `SDT_L2_RD_ADDR`/`SDT_L2_RD_DATA`: 访问二级表, 读二级表表项
