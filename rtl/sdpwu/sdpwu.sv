@@ -46,13 +46,12 @@ import sdpwu_pkg::*;
 
     logic [PW_RDATA_WIDTH-1:0]     pw_mem_rdata_r;
     logic [PW_RDATA_ERR_WIDTH-1:0] pw_mem_rdata_err_r;
-    logic [PA_WIDTH-1:0]           pw_mem_raddr_r;
-
-    SDPWU_FINISH_t pw_finish_item_l1;
-    SDPWU_FINISH_t pw_finish_item_l2;
 
     SDPWU_PTE_L1_t pte_l1;
     SDPWU_PTE_L2_t pte_l2;
+
+    SDPWU_FINISH_t pw_finish_item_l1;
+    SDPWU_FINISH_t pw_finish_item_l2;
 
     wire pte_l1_illegal;
     wire pte_l1_hit;
@@ -229,14 +228,12 @@ import sdpwu_pkg::*;
 
     always_ff @(posedge clk) begin
         if (state_curr == S_START) begin
-            pw_mem_raddr_r <= pte_l1_addr;
+            pw_mem_raddr <= pte_l1_addr;
         end
         else if (state_curr == S_SDT_L1_ITEM_CHK) begin
-            pw_mem_raddr_r <= pte_l2_addr;
+            pw_mem_raddr <= pte_l2_addr;
         end
     end
-
-    assign pw_mem_raddr = pw_mem_raddr_r;
 
     always_ff @(posedge clk) begin
         if (pw_start_valid & pw_start_ready) begin
