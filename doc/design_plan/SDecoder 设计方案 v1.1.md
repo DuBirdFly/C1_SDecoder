@@ -1178,6 +1178,7 @@ SDecoder 一级代换表基地址, 指定 SDecoder 一级表在主存 (本地的
 - [x] `REQ_ID_WIDTH` 可能改成 4 比较好, 一般不会有那么多在途请求
 - [x] 给每个 latch 都配一个 sdecoder_icg (当前), 还是生成 1 个 sdecoder_icg 给所有 latch 用还是
   - [x] 已完成讨论, 李涛: 核内是生成了 1 位的 icg, 然后 `{128{icg}}`
+- [ ] 待讨论, 新需求, 用上 PA[47], 当 PA[47] 为 1 时, 只做 input::A3_ID[2:0] 到 output::GUID 的转换 (独立通路), 会有一个 IOR::A3_ID_to_GUID 寄存器, 其他更多细节待讨论
 
 **待做的未完成项**
 
