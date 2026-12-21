@@ -1,0 +1,114 @@
+{
+    "head": {
+        "text": "sdpwu (假设访问二级表)",
+        "tock": 0,
+        "every": 1
+    },
+    "signal": [
+        {
+            "name": "clk",
+            "wave": "p.....................",
+            "period": 1
+        },
+        {
+            "name": "state_curr",
+            "wave": "=.53|.3|.34|.4|.45|.=.",
+            "data": [
+                "IDLE",
+                "STRT",
+                "L1_ADDR",
+                "L1_DATA",
+                "CHK",
+                "L2_ADDR",
+                "L2_DATA",
+                "CHK",
+                "FINISH",
+                "IDLE"
+            ]
+        },
+        {},
+        [
+            "start",
+            {
+                "name": "(input) pw_start_item",
+                "wave": "x5x...................",
+                "over": ".30...................",
+                "under": "1.0.................1."
+            },
+            {
+                "name": "(ff) pw_start_item_r",
+                "wave": "x.5..................."
+            }
+        ],
+        {},
+        [
+            "raddr",
+            {
+                "name": "(comb) pte_l1_pa",
+                "wave": "x.3..................."
+            },
+            {
+                "name": "(comb) pte_l2_pa",
+                "wave": "x.4..................."
+            },
+            {
+                "name": "(output) (ff) pw_mem_raddr",
+                "wave": "x..3......4...........",
+                "over": "0....30.....30........",
+                "under": "0..1..0...1..0........"
+            }
+        ],
+        {},
+        [
+            "rdata",
+            {
+                "name": "(input) pw_mem_rdata",
+                "wave": "x.......3x.....4x.....",
+                "over": "0.......30.....30.....",
+                "under": "0.....1..0...1..0....."
+            },
+            [
+                "l1",
+                {
+                    "name": "(ff) pw_mem_rdata_l1(_err)_r",
+                    "wave": "x........3............"
+                },
+                {
+                    "name": "(mux-comb) pte_l1",
+                    "wave": "x........3............"
+                },
+                {
+                    "name": "(comb) pw_finish_item_l1",
+                    "wave": "x........3............"
+                }
+            ],
+            [
+                "l2",
+                {
+                    "name": "(ff) pw_mem_rdata_l2(_err)_r",
+                    "wave": "x...............4....."
+                },
+                {
+                    "name": "(mux-comb) pte_l2",
+                    "wave": "x...............4....."
+                },
+                {
+                    "name": "(comb) pw_finish_item_l2",
+                    "wave": "x...............4....."
+                }
+            ],
+            {
+                "name": "(output) (ff) pw_finish_item",
+                "wave": "x................4....",
+                "over": "0..................30.",
+                "under": "0................1..0."
+            }
+        ]
+    ],
+    "gaps": "",
+    "edge": [],
+    "config": {
+        "hscale": 1,
+        "skin": "default"
+    }
+}
