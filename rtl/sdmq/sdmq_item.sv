@@ -206,6 +206,10 @@ import sdecoder_pkg::*;
     `assert_clk(a_pop_on_valid, (pop_en |-> item.valid))
     `assert_clk(a_pw_finish_mark_self_on_valid, ((pw_finish_mark_en & pw_finish_mark_self) |-> item.valid))
 
+    // [TODO] 断言发起 Page Walk 的 SDMQ 条目在收到 pw_finish_item 时, 如果 pw_finish_item 没有 err,
+    //        则 req_pa 一定在 pa_base 和 pa_up 的范围内
+
+
     // =====================================================================
     // Page Walk 状态一致性
     // =====================================================================
