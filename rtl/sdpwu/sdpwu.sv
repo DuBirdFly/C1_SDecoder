@@ -56,54 +56,60 @@ import sdpwu_pkg::*;
     SDPWU_PTE_L1_t pte_l1_r;
     SDPWU_PTE_L2_t pte_l2;
 
+    wire pte_l1_illegal;
+    wire pte_l1_hit;
+    wire pte_l1_range_match;
+
     wire [PA_WIDTH-1:0]         pte_l1_addr;
     wire [PTE_L1_SEL_WIDTH-1:0] pte_l1_sel;
     wire [PA_WIDTH-1:0]         pte_l2_addr;
     wire [PTE_L2_SEL_WIDTH-1:0] pte_l2_sel;
 
+    wire [PA_WIDTH-1:0] sdt_l2_base;
+
+    assign pte_l1_illegal = |pw_finish_item_l1.err;
+
+    assign sdt_l2_base = {pte_l1_r.l2_base, {PTE_L2_BYTE_LSB{1'b0}}};
+
     sdpwu_pte_l1_addr u_pte_l1_addr (
-        .sdt_l1_base (sdt_l1_base    ),
-        .pw_start_pa (pw_start_item_r.pa),
-        .pte_l1_addr (pte_l1_addr    ),
-        .pte_l1_sel  (pte_l1_sel     )
+        .sdt_l1_base        (sdt_l1_base        ),
+        .pw_start_pa        (pw_start_item_r.pa ),
+        .pte_l1_addr        (pte_l1_addr        ),
+        .pte_l1_sel         (pte_l1_sel         )
     );
 
     sdpwu_pte_l2_addr u_pte_l2_addr (
-        .sdt_l2_base ({pte_l1_r.l2_base, 3'h0}      ),
-        .pw_start_pa (pw_start_item_r.pa            ),
-        .pte_l2_addr (pte_l2_addr                   ),
-        .pte_l2_sel  (pte_l2_sel                    )
+        .sdt_l2_base        (sdt_l2_base        ),
+        .pw_start_pa        (pw_start_item_r.pa ),
+        .pte_l2_addr        (pte_l2_addr        ),
+        .pte_l2_sel         (pte_l2_sel         )
     );
 
     sdpwu_sdt_l1_rdata_to_pte u_sdt_l1_rdata_to_pte (
-        .pw_mem_rdata (pw_mem_rdata_r),
-        .pte_l1_sel   (pte_l1_sel    ),
-        .pte_l1       (pte_l1        )
+        .pw_mem_rdata       (pw_mem_rdata_r     ),
+        .pte_l1_sel         (pte_l1_sel         ),
+        .pte_l1             (pte_l1             )
     );
 
     sdpwu_sdt_l1_pte_to_pw_finish_item u_sdt_l1_pte_to_pw_finish_item (
-        .pte_l1           (pte_l1            ),
-        .pw_mem_rdata_err (pw_mem_rdata_err_r),
-        .pw_start_item    (pw_start_item_r   ),
-        .pw_finish_item   (pw_finish_item_l1 )
+        .pte_l1             (pte_l1             ),
+        .pw_mem_rdata_err   (pw_mem_rdata_err_r ),
+        .pw_start_item      (pw_start_item_r    ),
+        .pw_finish_item     (pw_finish_item_l1  )
     );
 
     sdpwu_sdt_l2_rdata_to_pte u_sdt_l2_rdata_to_pte (
-        .pw_mem_rdata (pw_mem_rdata_r),
-        .pte_l2_sel   (pte_l2_sel    ),
-        .pte_l2       (pte_l2        )
+        .pw_mem_rdata       (pw_mem_rdata_r     ),
+        .pte_l2_sel         (pte_l2_sel         ),
+        .pte_l2             (pte_l2             )
     );
 
     sdpwu_sdt_l2_pte_to_pw_finish_item u_sdt_l2_pte_to_pw_finish_item (
-        .pte_l2           (pte_l2            ),
-        .pw_mem_rdata_err (pw_mem_rdata_err_r),
-        .pw_start_item    (pw_start_item_r   ),
-        .pw_finish_item   (pw_finish_item_l2 )
+        .pte_l2             (pte_l2             ),
+        .pw_mem_rdata_err   (pw_mem_rdata_err_r ),
+        .pw_start_item      (pw_start_item_r    ),
+        .pw_finish_item     (pw_finish_item_l2  )
     );
-
-    wire pte_l1_illegal = |pw_finish_item_l1.err;
-    wire pte_l1_hit;
-    wire pte_l1_range_match;
 
     pa_in_range_match u_pte_l1_range_match (
         .pa_base (pw_finish_item_l1.tag_item.pa_base),
