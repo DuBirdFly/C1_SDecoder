@@ -49,8 +49,8 @@ import sdpwu_pkg::*;
     logic [PW_RDATA_WIDTH-1:0]     pw_mem_rdata_r;
     logic [PW_RDATA_ERR_WIDTH-1:0] pw_mem_rdata_err_r;
 
-    SDPWU_FINISH_t l1_finish_item;
-    SDPWU_FINISH_t l2_finish_item;
+    SDPWU_FINISH_t pw_finish_item_l1;
+    SDPWU_FINISH_t pw_finish_item_l2;
 
     SDPWU_PTE_L1_t pte_l1;
     SDPWU_PTE_L1_t pte_l1_r;
@@ -85,7 +85,7 @@ import sdpwu_pkg::*;
         .pte_l1           (pte_l1            ),
         .pw_mem_rdata_err (pw_mem_rdata_err_r),
         .pw_start_item    (pw_start_item_r   ),
-        .pw_finish_item   (l1_finish_item    )
+        .pw_finish_item   (pw_finish_item_l1 )
     );
 
     sdpwu_sdt_l2_rdata_to_pte u_sdt_l2_rdata_to_pte (
@@ -98,20 +98,24 @@ import sdpwu_pkg::*;
         .pte_l2           (pte_l2            ),
         .pw_mem_rdata_err (pw_mem_rdata_err_r),
         .pw_start_item    (pw_start_item_r   ),
-        .pw_finish_item   (l2_finish_item    )
+        .pw_finish_item   (pw_finish_item_l2 )
     );
 
-    wire pte_l1_illegal = |l1_finish_item.err;
+    wire pte_l1_illegal = |pw_finish_item_l1.err;
     wire pte_l1_hit;
+    wire pte_l1_range_match;
 
-    wire [PA_UP_WIDTH-1:0] req_up = pw_start_item_r.pa[PA_BASE_LSB +: PA_UP_WIDTH];
-    wire [PA_UP_WIDTH:0] pte_l1_seg_end = {1'b0, pte_l1.seg_base} + {1'b0, pte_l1.seg_len};
+    pa_in_range_match u_pte_l1_range_match (
+        .pa_base (pw_finish_item_l1.tag_item.pa_base),
+        .pa_up   (pw_finish_item_l1.tag_item.pa_up  ),
+        .pa      (pw_start_item_r.pa[PA_WIDTH-1:PA_BASE_LSB]),
+        .match   (pte_l1_range_match)
+    );
 
     assign pte_l1_hit =
         (pte_l1.valid == 1'b1) &
         (pte_l1.type_bit == 1'b1) &
-        (pte_l1.seg_base <= req_up) &
-        ({1'b0, req_up} <= pte_l1_seg_end);
+        pte_l1_range_match;
 
     typedef enum logic [2:0] {
         S_IDLE,
@@ -246,10 +250,10 @@ import sdpwu_pkg::*;
     // 注: pw_finish_item.err 只要有任意 1 位为 1, 则 pw_finish_item 除 err 的其他字段都不可信
     always_ff @(posedge clk) begin
         if (state_curr == S_SDT_L1_ITEM_CHK && state_next == S_FINISH) begin
-            pw_finish_item <= l1_finish_item;
+            pw_finish_item <= pw_finish_item_l1;
         end
         else if (state_curr == S_SDT_L2_ITEM_CHK && state_next == S_FINISH) begin
-            pw_finish_item <= l2_finish_item;
+            pw_finish_item <= pw_finish_item_l2;
         end
     end
 
