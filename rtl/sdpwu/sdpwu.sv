@@ -46,7 +46,9 @@ import sdpwu_pkg::*;
 
     SDPWU_START_t start_item_r;
 
-    SDPWU_FINISH_t finish_item_r;
+    logic [PW_RDATA_WIDTH-1:0]     pw_mem_rdata_r;
+    logic [PW_RDATA_ERR_WIDTH-1:0] pw_mem_rdata_err_r;
+
     SDPWU_FINISH_t l1_finish_item;
     SDPWU_FINISH_t l2_finish_item;
 
@@ -74,42 +76,41 @@ import sdpwu_pkg::*;
     );
 
     sdpwu_sdt_l1_rdata_to_pte u_sdt_l1_rdata_to_pte (
-        .pw_mem_rdata (pw_mem_rdata),
+        .pw_mem_rdata (pw_mem_rdata_r),
         .pte_l1_sel   (pte_l1_sel  ),
         .pte_l1       (rdata_pte_l1)
     );
 
     sdpwu_sdt_l1_pte_to_pw_finish_item u_sdt_l1_pte_to_pw_finish_item (
         .rdata_pte_l1     (rdata_pte_l1    ),
-        .pw_mem_rdata_err (pw_mem_rdata_err),
+        .pw_mem_rdata_err (pw_mem_rdata_err_r),
         .pw_start_item    (start_item_r    ),
         .pw_finish_item   (l1_finish_item  )
     );
 
     sdpwu_sdt_l2_rdata_to_pte u_sdt_l2_rdata_to_pte (
-        .pw_mem_rdata (pw_mem_rdata),
+        .pw_mem_rdata (pw_mem_rdata_r),
         .pte_l2_sel   (pte_l2_sel  ),
         .pte_l2       (rdata_pte_l2)
     );
 
     sdpwu_sdt_l2_pte_to_pw_finish_item u_sdt_l2_pte_to_pw_finish_item (
         .rdata_pte_l2     (rdata_pte_l2    ),
-        .pw_mem_rdata_err (pw_mem_rdata_err),
+        .pw_mem_rdata_err (pw_mem_rdata_err_r),
         .pw_start_item    (start_item_r    ),
         .pw_finish_item   (l2_finish_item  )
     );
 
-    wire pte_l1_illegal = |finish_item_r.err;
-    wire pte_l2_illegal = |finish_item_r.err;
+    wire pte_l1_illegal = |l1_finish_item.err;
     wire pte_l1_hit;
 
     wire [PA_UP_WIDTH-1:0] req_up = start_item_r.pa[PA_BASE_LSB +: PA_UP_WIDTH];
-    wire [PA_UP_WIDTH:0] pte_l1_seg_end = {1'b0, rdata_pte_l1_r.seg_base} + {1'b0, rdata_pte_l1_r.seg_len};
+    wire [PA_UP_WIDTH:0] pte_l1_seg_end = {1'b0, rdata_pte_l1.seg_base} + {1'b0, rdata_pte_l1.seg_len};
 
     assign pte_l1_hit =
-        (rdata_pte_l1_r.valid == 1'b1) &
-        (rdata_pte_l1_r.type_bit == 1'b1) &
-        (rdata_pte_l1_r.seg_base <= req_up) &
+        (rdata_pte_l1.valid == 1'b1) &
+        (rdata_pte_l1.type_bit == 1'b1) &
+        (rdata_pte_l1.seg_base <= req_up) &
         ({1'b0, req_up} <= pte_l1_seg_end);
 
     typedef enum logic [2:0] {
@@ -230,19 +231,25 @@ import sdpwu_pkg::*;
     end
 
     always_ff @(posedge clk) begin
-        if ((state_curr == S_SDT_L1_RD_DATA) & pw_mem_rdata_valid & pw_mem_rdata_ready) begin
-            rdata_pte_l1_r <= rdata_pte_l1;
-            finish_item_r  <= l1_finish_item;
+        if (pw_mem_rdata_valid & pw_mem_rdata_ready) begin
+            pw_mem_rdata_r     <= pw_mem_rdata;
+            pw_mem_rdata_err_r <= pw_mem_rdata_err;
         end
-        else if ((state_curr == S_SDT_L2_RD_DATA) & pw_mem_rdata_valid & pw_mem_rdata_ready) begin
-            finish_item_r  <= l2_finish_item;
+    end
+
+    always_ff @(posedge clk) begin
+        if (state_curr == S_SDT_L1_ITEM_CHK) begin
+            rdata_pte_l1_r <= rdata_pte_l1;
         end
     end
 
     // 注: finish_item.err 只要有任意 1 位为 1, 则 finish_item 除 err 的其他字段都不可信
     always_ff @(posedge clk) begin
-        if ((state_curr == S_SDT_L1_ITEM_CHK || state_curr == S_SDT_L2_ITEM_CHK) && state_next == S_FINISH) begin
-            finish_item <= finish_item_r;
+        if (state_curr == S_SDT_L1_ITEM_CHK && state_next == S_FINISH) begin
+            finish_item <= l1_finish_item;
+        end
+        else if (state_curr == S_SDT_L2_ITEM_CHK && state_next == S_FINISH) begin
+            finish_item <= l2_finish_item;
         end
     end
 
