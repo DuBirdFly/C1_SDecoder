@@ -45,10 +45,14 @@ import sdpwu_pkg::*;
 );
 
     SDPWU_START_t start_item_r;
+
     SDPWU_FINISH_t finish_item_r;
+    SDPWU_FINISH_t l1_finish_item;
+    SDPWU_FINISH_t l2_finish_item;
 
     SDPWU_PTE_L1_t rdata_pte_l1;
     SDPWU_PTE_L1_t rdata_pte_l1_r;
+    SDPWU_PTE_L2_t rdata_pte_l2;
 
     wire [PA_WIDTH-1:0] pte_l1_addr;
     wire [PTE_L1_SEL_WIDTH-1:0] pte_l1_sel;
@@ -69,15 +73,11 @@ import sdpwu_pkg::*;
         .pte_l2_sel  (pte_l2_sel                    )
     );
 
-    // 一级表 PTE (用于段式命中判定)
     sdpwu_sdt_l1_rdata_to_pte u_sdt_l1_rdata_to_pte (
         .pw_mem_rdata (pw_mem_rdata),
         .pte_l1_sel   (pte_l1_sel  ),
         .pte_l1       (rdata_pte_l1)
     );
-
-    // 一级表 PTE -> finish_item
-    SDPWU_FINISH_t l1_finish_item;
 
     sdpwu_sdt_l1_pte_to_pw_finish_item u_sdt_l1_pte_to_pw_finish_item (
         .rdata_pte_l1     (rdata_pte_l1    ),
@@ -86,24 +86,17 @@ import sdpwu_pkg::*;
         .pw_finish_item   (l1_finish_item  )
     );
 
-    // 二级表读数据 -> finish_item 候选
-    SDPWU_FINISH_t rdata_finish_item_l2 [PTE_L2_NUM];
-    SDPWU_FINISH_t rdata_finish_item_l2_sel;
-
-    sdpwu_sdt_l2_rdata_to_pw_finish_item u_sdt_l2_rdata_to_pw_finish_item (
-        .pw_mem_rdata     (pw_mem_rdata          ),
-        .pw_mem_rdata_err (pw_mem_rdata_err      ),
-        .pw_start_item    (start_item_r          ),
-        .pw_finish_item   (rdata_finish_item_l2  )
+    sdpwu_sdt_l2_rdata_to_pte u_sdt_l2_rdata_to_pte (
+        .pw_mem_rdata (pw_mem_rdata),
+        .pte_l2_sel   (pte_l2_sel  ),
+        .pte_l2       (rdata_pte_l2)
     );
 
-    sdecoder_mux #(
-        .N     (PTE_L2_NUM           ),
-        .WIDTH ($bits(SDPWU_FINISH_t))
-    ) u_mux_finish_item_l2 (
-        .sel  (pte_l2_sel             ),
-        .din  (rdata_finish_item_l2   ),
-        .dout (rdata_finish_item_l2_sel)
+    sdpwu_sdt_l2_pte_to_pw_finish_item u_sdt_l2_pte_to_pw_finish_item (
+        .rdata_pte_l2     (rdata_pte_l2    ),
+        .pw_mem_rdata_err (pw_mem_rdata_err),
+        .pw_start_item    (start_item_r    ),
+        .pw_finish_item   (l2_finish_item  )
     );
 
     wire pte_l1_illegal = |finish_item_r.err;
@@ -242,46 +235,14 @@ import sdpwu_pkg::*;
             finish_item_r  <= l1_finish_item;
         end
         else if ((state_curr == S_SDT_L2_RD_DATA) & pw_mem_rdata_valid & pw_mem_rdata_ready) begin
-            finish_item_r  <= rdata_finish_item_l2_sel;
+            finish_item_r  <= l2_finish_item;
         end
     end
 
-    // Page Walk 结束时给出的 finish 边带信息
-    SDPWU_FINISH_t finish_item_d;
-
-    always_comb begin
-        finish_item_d                   = '0;
-        finish_item_d.sdmq_start_vector = start_item_r.sdmq_start_vector;
-
-        case (state_curr)
-            S_SDT_L1_ITEM_CHK: begin
-                if (pte_l1_illegal) begin
-                    finish_item_d.err = finish_item_r.err;
-                end
-                else if (pte_l1_hit) begin
-                    finish_item_d.tag_item  = finish_item_r.tag_item;
-                    finish_item_d.data_item = finish_item_r.data_item;
-                end
-            end
-
-            S_SDT_L2_ITEM_CHK: begin
-                if (pte_l2_illegal) begin
-                    finish_item_d.err = finish_item_r.err;
-                end
-                else begin
-                    finish_item_d.tag_item  = finish_item_r.tag_item;
-                    finish_item_d.data_item = finish_item_r.data_item;
-                end
-            end
-
-            default: ;
-        endcase
-    end
-
+    // 注: finish_item.err 只要有任意 1 位为 1, 则 finish_item 除 err 的其他字段都不可信
     always_ff @(posedge clk) begin
-        if (((state_curr == S_SDT_L1_ITEM_CHK) || (state_curr == S_SDT_L2_ITEM_CHK)) &&
-            (state_next == S_FINISH)) begin
-            finish_item <= finish_item_d;
+        if ((state_curr == S_SDT_L1_ITEM_CHK || state_curr == S_SDT_L2_ITEM_CHK) && state_next == S_FINISH) begin
+            finish_item <= finish_item_r;
         end
     end
 
