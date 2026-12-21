@@ -60,9 +60,9 @@ import sdpwu_pkg::*;
     wire pte_l1_hit;
     wire pte_l1_range_match;
 
-    wire [PA_WIDTH-1:0]         pte_l1_addr;
+    wire [PA_WIDTH-1:0]         pte_l1_pa;
     wire [PTE_L1_SEL_WIDTH-1:0] pte_l1_sel;
-    wire [PA_WIDTH-1:0]         pte_l2_addr;
+    wire [PA_WIDTH-1:0]         pte_l2_pa;
     wire [PTE_L2_SEL_WIDTH-1:0] pte_l2_sel;
 
     wire [PA_WIDTH-1:0] sdt_l2_base;
@@ -71,17 +71,17 @@ import sdpwu_pkg::*;
 
     assign sdt_l2_base = {pte_l1.l2_base, {PTE_L2_BYTE_LSB{1'b0}}};
 
-    sdpwu_pte_l1_addr u_pte_l1_addr (
+    sdpwu_sdt_l1_pte_pa u_sdt_l1_pte_pa (
         .sdt_l1_base        (sdt_l1_base        ),
         .pw_start_pa        (pw_start_item_r.pa ),
-        .pte_l1_addr        (pte_l1_addr        ),
+        .pte_l1_pa          (pte_l1_pa          ),
         .pte_l1_sel         (pte_l1_sel         )
     );
 
-    sdpwu_pte_l2_addr u_pte_l2_addr (
+    sdpwu_sdt_l2_pte_pa u_sdt_l2_pte_pa (
         .sdt_l2_base        (sdt_l2_base        ),
         .pw_start_pa        (pw_start_item_r.pa ),
-        .pte_l2_addr        (pte_l2_addr        ),
+        .pte_l2_pa          (pte_l2_pa          ),
         .pte_l2_sel         (pte_l2_sel         )
     );
 
@@ -231,10 +231,10 @@ import sdpwu_pkg::*;
 
     always_ff @(posedge clk) begin
         if (state_curr == S_START) begin
-            pw_mem_raddr <= pte_l1_addr;
+            pw_mem_raddr <= pte_l1_pa;
         end
         else if (state_curr == S_SDT_L1_ITEM_CHK) begin
-            pw_mem_raddr <= pte_l2_addr;
+            pw_mem_raddr <= pte_l2_pa;
         end
     end
 
