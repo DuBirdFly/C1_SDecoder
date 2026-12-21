@@ -6,8 +6,6 @@
 //   IDLE -> L1_RD_ADDR -> L1_RD_DATA -> L1_CHK
 //        -> L2_RD_ADDR -> L2_RD_DATA -> L2_CHK -> FINISH -> IDLE
 
-// [WARN] 该版本先不做激进的参数化, 因为需要需要参数运算的地方实在是太多了, 人脑一下子处理不完这么多
-
 module sdpwu
 import sdecoder_pkg::*;
 import sdpwu_pkg::*;
@@ -48,12 +46,12 @@ import sdpwu_pkg::*;
 
     logic [PW_RDATA_WIDTH-1:0]     pw_mem_rdata_r;
     logic [PW_RDATA_ERR_WIDTH-1:0] pw_mem_rdata_err_r;
+    logic [PA_WIDTH-1:0]           pw_mem_raddr_r;
 
     SDPWU_FINISH_t pw_finish_item_l1;
     SDPWU_FINISH_t pw_finish_item_l2;
 
     SDPWU_PTE_L1_t pte_l1;
-    SDPWU_PTE_L1_t pte_l1_r;
     SDPWU_PTE_L2_t pte_l2;
 
     wire pte_l1_illegal;
@@ -66,21 +64,22 @@ import sdpwu_pkg::*;
     wire [PTE_L2_SEL_WIDTH-1:0] pte_l2_sel;
 
     wire [PA_WIDTH-1:0] sdt_l2_base;
+    wire [PA_WIDTH-1:0] pw_start_pa_for_addr;
 
     assign pte_l1_illegal = |pw_finish_item_l1.err;
 
-    assign sdt_l2_base = {pte_l1_r.l2_base, {PTE_L2_BYTE_LSB{1'b0}}};
+    assign sdt_l2_base = {pte_l1.l2_base, {PTE_L2_BYTE_LSB{1'b0}}};
 
     sdpwu_pte_l1_addr u_pte_l1_addr (
         .sdt_l1_base        (sdt_l1_base        ),
-        .pw_start_pa        (pw_start_item_r.pa ),
+        .pw_start_pa        (pw_start_pa_for_addr),
         .pte_l1_addr        (pte_l1_addr        ),
         .pte_l1_sel         (pte_l1_sel         )
     );
 
     sdpwu_pte_l2_addr u_pte_l2_addr (
         .sdt_l2_base        (sdt_l2_base        ),
-        .pw_start_pa        (pw_start_item_r.pa ),
+        .pw_start_pa        (pw_start_pa_for_addr),
         .pte_l2_addr        (pte_l2_addr        ),
         .pte_l2_sel         (pte_l2_sel         )
     );
@@ -135,6 +134,10 @@ import sdpwu_pkg::*;
     } STATE_e;
 
     STATE_e state_curr, state_next;
+
+    // IDLE 握手当拍使用输入请求的 PA 计算 L1 地址, 握手后使用锁存的请求
+    assign pw_start_pa_for_addr = (state_curr == S_IDLE) ? pw_start_item.pa
+                                                        : pw_start_item_r.pa;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -225,14 +228,16 @@ import sdpwu_pkg::*;
                                    (state_curr == S_SDT_L2_RD_DATA)) &
                                   (pw_mem_rdata_id == PWU_ID);
 
-    always_comb begin
-        pw_mem_raddr = '0;
-        case (state_curr)
-            S_SDT_L1_RD_ADDR: pw_mem_raddr = pte_l1_addr;
-            S_SDT_L2_RD_ADDR: pw_mem_raddr = pte_l2_addr;
-            default:          pw_mem_raddr = '0;
-        endcase
+    always_ff @(posedge clk) begin
+        if (pw_start_valid & pw_start_ready) begin
+            pw_mem_raddr_r <= pte_l1_addr;
+        end
+        else if (state_curr == S_SDT_L1_ITEM_CHK) begin
+            pw_mem_raddr_r <= pte_l2_addr;
+        end
     end
+
+    assign pw_mem_raddr = pw_mem_raddr_r;
 
     always_ff @(posedge clk) begin
         if (pw_start_valid & pw_start_ready) begin
@@ -247,12 +252,6 @@ import sdpwu_pkg::*;
         end
     end
 
-    always_ff @(posedge clk) begin
-        if (state_curr == S_SDT_L1_ITEM_CHK) begin
-            pte_l1_r <= pte_l1;
-        end
-    end
-
     // 注: pw_finish_item.err 只要有任意 1 位为 1, 则 pw_finish_item 除 err 的其他字段都不可信
     always_ff @(posedge clk) begin
         if (state_curr == S_SDT_L1_ITEM_CHK && state_next == S_FINISH) begin
@@ -264,6 +263,15 @@ import sdpwu_pkg::*;
     end
 
 `ifdef ASSERT_ON
+
+    // =====================================================================
+    // valid / ready 握手协议
+    // =====================================================================
+
+
+
+
+    // =====================================================================
     // [TODO] 断言 sdt_l1_base[PA_WIDTH] 为 1'b0
 
     // [TODO] 断言 sdt_l1_base[PTE_L1_BYTE_LSB - 1:0] 为 '0
