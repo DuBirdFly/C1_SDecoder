@@ -3,7 +3,7 @@
 // SDPWU: 单个 Page Walk 子状态机 (见设计方案 "SDPWU" 一节)
 //   一次处理一个未命中请求, 最多访存 2 次: 先读一级表, 段式命中就结束; 否则再读二级表
 //
-//   IDLE -> L1_RD_ADDR -> L1_RD_DATA -> L1_CHK
+//   IDLE -> START -> L1_RD_ADDR -> L1_RD_DATA -> L1_CHK
 //        -> L2_RD_ADDR -> L2_RD_DATA -> L2_CHK -> FINISH -> IDLE
 
 module sdpwu
@@ -64,7 +64,6 @@ import sdpwu_pkg::*;
     wire [PTE_L2_SEL_WIDTH-1:0] pte_l2_sel;
 
     wire [PA_WIDTH-1:0] sdt_l2_base;
-    wire [PA_WIDTH-1:0] pw_start_pa_for_addr;
 
     assign pte_l1_illegal = |pw_finish_item_l1.err;
 
@@ -72,14 +71,14 @@ import sdpwu_pkg::*;
 
     sdpwu_pte_l1_addr u_pte_l1_addr (
         .sdt_l1_base        (sdt_l1_base        ),
-        .pw_start_pa        (pw_start_pa_for_addr),
+        .pw_start_pa        (pw_start_item_r.pa ),
         .pte_l1_addr        (pte_l1_addr        ),
         .pte_l1_sel         (pte_l1_sel         )
     );
 
     sdpwu_pte_l2_addr u_pte_l2_addr (
         .sdt_l2_base        (sdt_l2_base        ),
-        .pw_start_pa        (pw_start_pa_for_addr),
+        .pw_start_pa        (pw_start_item_r.pa ),
         .pte_l2_addr        (pte_l2_addr        ),
         .pte_l2_sel         (pte_l2_sel         )
     );
@@ -122,8 +121,9 @@ import sdpwu_pkg::*;
         (pte_l1.type_bit == 1'b1) &
         pte_l1_range_match;
 
-    typedef enum logic [2:0] {
+    typedef enum logic [3:0] {
         S_IDLE,
+        S_START,
         S_SDT_L1_RD_ADDR,
         S_SDT_L1_RD_DATA,
         S_SDT_L1_ITEM_CHK,
@@ -134,10 +134,6 @@ import sdpwu_pkg::*;
     } STATE_e;
 
     STATE_e state_curr, state_next;
-
-    // IDLE 握手当拍使用输入请求的 PA 计算 L1 地址, 握手后使用锁存的请求
-    assign pw_start_pa_for_addr = (state_curr == S_IDLE) ? pw_start_item.pa
-                                                        : pw_start_item_r.pa;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -153,11 +149,14 @@ import sdpwu_pkg::*;
         case (state_curr)
             S_IDLE: begin
                 if (pw_start_valid & pw_start_ready) begin
-                    state_next = S_SDT_L1_RD_ADDR;
+                    state_next = S_START;
                 end
                 else begin
                     state_next = S_IDLE;
                 end
+            end
+            S_START: begin
+                state_next = S_SDT_L1_RD_ADDR;
             end
             S_SDT_L1_RD_ADDR: begin
                 if (pw_mem_raddr_valid & pw_mem_raddr_ready) begin
@@ -229,7 +228,7 @@ import sdpwu_pkg::*;
                                   (pw_mem_rdata_id == PWU_ID);
 
     always_ff @(posedge clk) begin
-        if (pw_start_valid & pw_start_ready) begin
+        if (state_curr == S_START) begin
             pw_mem_raddr_r <= pte_l1_addr;
         end
         else if (state_curr == S_SDT_L1_ITEM_CHK) begin
