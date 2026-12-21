@@ -45,71 +45,99 @@ import sdpwu_pkg::*;
 );
 
     // =========================================================================
-    // 一级表/二级表的 PTE
+    // 一级表 PTE (用于段式命中判定)
     // =========================================================================
 
     SDPWU_PTE_L1_t rdata_pte_l1 [PTE_L1_NUM];
-    SDPWU_PTE_L2_t rdata_pte_l2 [PTE_L2_NUM];
-
+    SDPWU_PTE_L1_t rdata_pte_l1_sel;
     SDPWU_PTE_L1_t rdata_pte_l1_r;
-    SDPWU_PTE_L2_t rdata_pte_l2_r;
 
     genvar genvar_i_pte_l1;
-    genvar genvar_i_pte_l2;
     generate
         for (genvar_i_pte_l1 = 0; genvar_i_pte_l1 < PTE_L1_NUM; genvar_i_pte_l1++) begin : g_pte_l1
             assign rdata_pte_l1[genvar_i_pte_l1] = pw_mem_rdata[genvar_i_pte_l1*PTE_L1_BIT_WIDTH +: PTE_L1_BIT_WIDTH];
-        end
-        for (genvar_i_pte_l2 = 0; genvar_i_pte_l2 < PTE_L2_NUM; genvar_i_pte_l2++) begin : g_pte_l2
-            assign rdata_pte_l2[genvar_i_pte_l2] = pw_mem_rdata[genvar_i_pte_l2*PTE_L2_BIT_WIDTH +: PTE_L2_BIT_WIDTH];
         end
     endgenerate
 
     // =========================================================================
 
     SDPWU_START_t start_item_r;
+    SDPWU_FINISH_t finish_item_r;
 
-    logic [PW_RDATA_ERR_WIDTH-1:0] pw_mem_rdata_err_r;
+    wire [PA_WIDTH-1:0] pte_l1_addr;
+    wire [PTE_L1_SEL_WIDTH-1:0] pte_l1_sel;
+    wire [PA_WIDTH-1:0] pte_l2_addr;
+    wire [PTE_L2_SEL_WIDTH-1:0] pte_l2_sel;
 
-    // 一级表条目地址 = {sdt_l1_base[47:4], 4'h0} + PA[46:35] * 16
-    wire [PA_WIDTH-1:0] pte_l1_addr =
-        {sdt_l1_base[47:4], 4'h0} +
-        {32'b0, start_item_r.pa[46:35], 4'h0};
+    sdpwu_pte_l1_addr u_pte_l1_addr (
+        .sdt_l1_base (sdt_l1_base    ),
+        .pw_start_pa (start_item_r.pa),
+        .pte_l1_addr (pte_l1_addr    ),
+        .pte_l1_sel  (pte_l1_sel     )
+    );
 
-    // 二级表条目地址 = {PTE.SDT_L2_BASE[47:3], 3'h0} + PA[34:30] * 8
-    wire [PA_WIDTH-1:0] pte_l2_addr =
-        {rdata_pte_l1_r.l2_base, 3'h0} +
-        {40'b0, start_item_r.pa[34:30], 3'h0};
+    sdpwu_pte_l2_addr u_pte_l2_addr (
+        .sdt_l2_base ({rdata_pte_l1_r.l2_base, 3'h0}),
+        .pw_start_pa (start_item_r.pa               ),
+        .pte_l2_addr (pte_l2_addr                   ),
+        .pte_l2_sel  (pte_l2_sel                    )
+    );
 
-    // 地址低位在 32B 读数据里选中本次要用的 PTE
-    wire [PTE_L1_SEL_WIDTH-1:0] pte_l1_sel = pte_l1_addr[PTE_L1_BYTE_LSB +: PTE_L1_SEL_WIDTH];
-    wire [PTE_L2_SEL_WIDTH-1:0] pte_l2_sel = pte_l2_addr[PTE_L2_BYTE_LSB +: PTE_L2_SEL_WIDTH];
+    sdecoder_mux #(
+        .N     (PTE_L1_NUM      ),
+        .WIDTH (PTE_L1_BIT_WIDTH)
+    ) u_mux_pte_l1 (
+        .sel  (pte_l1_sel      ),
+        .din  (rdata_pte_l1    ),
+        .dout (rdata_pte_l1_sel)
+    );
 
-    logic pte_l1_illegal;
-    logic pte_l2_illegal;
-    logic pte_l1_hit;
+    // 一级表读数据 -> finish_item 候选
+    SDPWU_FINISH_t rdata_finish_item_l1 [PTE_L1_NUM];
+    SDPWU_FINISH_t rdata_finish_item_l1_sel;
 
-    logic [SDMQ_RSP_ERR_WIDTH-1:0] pte_l1_err;
-    logic [SDMQ_RSP_ERR_WIDTH-1:0] pte_l2_err;
+    sdpwu_sdt_l1_rdata_to_pw_finish_item u_sdt_l1_rdata_to_pw_finish_item (
+        .pw_mem_rdata     (pw_mem_rdata          ),
+        .pw_mem_rdata_err (pw_mem_rdata_err      ),
+        .pw_start_item    (start_item_r          ),
+        .pw_finish_item   (rdata_finish_item_l1  )
+    );
+
+    sdecoder_mux #(
+        .N     (PTE_L1_NUM           ),
+        .WIDTH ($bits(SDPWU_FINISH_t))
+    ) u_mux_finish_item_l1 (
+        .sel  (pte_l1_sel             ),
+        .din  (rdata_finish_item_l1   ),
+        .dout (rdata_finish_item_l1_sel)
+    );
+
+    // 二级表读数据 -> finish_item 候选
+    SDPWU_FINISH_t rdata_finish_item_l2 [PTE_L2_NUM];
+    SDPWU_FINISH_t rdata_finish_item_l2_sel;
+
+    sdpwu_sdt_l2_rdata_to_pw_finish_item u_sdt_l2_rdata_to_pw_finish_item (
+        .pw_mem_rdata     (pw_mem_rdata          ),
+        .pw_mem_rdata_err (pw_mem_rdata_err      ),
+        .pw_start_item    (start_item_r          ),
+        .pw_finish_item   (rdata_finish_item_l2  )
+    );
+
+    sdecoder_mux #(
+        .N     (PTE_L2_NUM           ),
+        .WIDTH ($bits(SDPWU_FINISH_t))
+    ) u_mux_finish_item_l2 (
+        .sel  (pte_l2_sel             ),
+        .din  (rdata_finish_item_l2   ),
+        .dout (rdata_finish_item_l2_sel)
+    );
+
+    wire pte_l1_illegal = |finish_item_r.err;
+    wire pte_l2_illegal = |finish_item_r.err;
+    wire pte_l1_hit;
 
     wire [PA_UP_WIDTH-1:0] req_up = start_item_r.pa[PA_BASE_LSB +: PA_UP_WIDTH];
     wire [PA_UP_WIDTH:0] pte_l1_seg_end = {1'b0, rdata_pte_l1_r.seg_base} + {1'b0, rdata_pte_l1_r.seg_len};
-
-    always_comb begin
-        pte_l1_err[PW_FINISH_ERR_BIT_CTRL]        = pw_mem_rdata_err_r[PW_RDATA_ERR_BIT_CTRL];
-        pte_l1_err[PW_FINISH_ERR_BIT_ECC]         = pw_mem_rdata_err_r[PW_RDATA_ERR_BIT_ECC];
-        pte_l1_err[PW_FINISH_ERR_BIT_OOB]         = pw_mem_rdata_err_r[PW_RDATA_ERR_BIT_OOB];
-        pte_l1_err[PW_FINISH_ERR_BIT_PTE_INVALID] = (rdata_pte_l1_r.valid != 1'b1);
-
-        pte_l2_err[PW_FINISH_ERR_BIT_CTRL]        = pw_mem_rdata_err_r[PW_RDATA_ERR_BIT_CTRL];
-        pte_l2_err[PW_FINISH_ERR_BIT_ECC]         = pw_mem_rdata_err_r[PW_RDATA_ERR_BIT_ECC];
-        pte_l2_err[PW_FINISH_ERR_BIT_OOB]         = pw_mem_rdata_err_r[PW_RDATA_ERR_BIT_OOB];
-        pte_l2_err[PW_FINISH_ERR_BIT_PTE_INVALID] = rdata_pte_l2_r.valid != 1'b1;
-    end
-
-    // 读错误 (含上游给出的访存越界) / PTE 无效 都算 PTE 结果非法
-    assign pte_l1_illegal = |pte_l1_err;
-    assign pte_l2_illegal = |pte_l2_err;
 
     assign pte_l1_hit =
         (rdata_pte_l1_r.valid == 1'b1) &
@@ -194,7 +222,6 @@ import sdpwu_pkg::*;
                 end
             end
             S_SDT_L2_ITEM_CHK: begin
-                // 二级表查完, 无论页式命中还是非法都结束 Page Walk
                 state_next = S_FINISH;
             end
             S_FINISH: begin
@@ -229,7 +256,6 @@ import sdpwu_pkg::*;
         endcase
     end
 
-    // 锁存 start 请求与读到的 PTE / 读错误
     always_ff @(posedge clk) begin
         if (start_valid & start_ready) begin
             start_item_r <= start_item;
@@ -238,16 +264,15 @@ import sdpwu_pkg::*;
 
     always_ff @(posedge clk) begin
         if ((state_curr == S_SDT_L1_RD_DATA) & pw_mem_rdata_valid & pw_mem_rdata_ready) begin
-            rdata_pte_l1_r     <= rdata_pte_l1[pte_l1_sel];
-            pw_mem_rdata_err_r <= pw_mem_rdata_err;
+            rdata_pte_l1_r <= rdata_pte_l1_sel;
+            finish_item_r  <= rdata_finish_item_l1_sel;
         end
         else if ((state_curr == S_SDT_L2_RD_DATA) & pw_mem_rdata_valid & pw_mem_rdata_ready) begin
-            rdata_pte_l2_r     <= rdata_pte_l2[pte_l2_sel];
-            pw_mem_rdata_err_r <= pw_mem_rdata_err;
+            finish_item_r  <= rdata_finish_item_l2_sel;
         end
     end
 
-    // Page Walk 结束时给出的 finish 边带
+    // Page Walk 结束时给出的 finish 边带信息
     SDPWU_FINISH_t finish_item_d;
 
     always_comb begin
@@ -257,30 +282,21 @@ import sdpwu_pkg::*;
         case (state_curr)
             S_SDT_L1_ITEM_CHK: begin
                 if (pte_l1_illegal) begin
-                    finish_item_d.err = pte_l1_err;
+                    finish_item_d.err = finish_item_r.err;
                 end
                 else if (pte_l1_hit) begin
-                    finish_item_d.tag_item.pa_base = {start_item_r.pa[PA_WIDTH-1:PA_HIGH_LSB],
-                                                      rdata_pte_l1_r.seg_base};
-                    finish_item_d.tag_item.pa_up   = pte_l1_seg_end[PA_UP_WIDTH-1:0];
-                    finish_item_d.data_item.eid          = rdata_pte_l1_r.eid;
-                    finish_item_d.data_item.handle_id    = rdata_pte_l1_r.handle_id;
-                    finish_item_d.data_item.handle_value = rdata_pte_l1_r.handle_value;
-                    finish_item_d.data_item.s_pfn        = rdata_pte_l1_r.s_pfn;
+                    finish_item_d.tag_item  = finish_item_r.tag_item;
+                    finish_item_d.data_item = finish_item_r.data_item;
                 end
             end
 
             S_SDT_L2_ITEM_CHK: begin
                 if (pte_l2_illegal) begin
-                    finish_item_d.err = pte_l2_err;
+                    finish_item_d.err = finish_item_r.err;
                 end
                 else begin
-                    finish_item_d.tag_item.pa_base = start_item_r.pa[PA_WIDTH-1:PA_BASE_LSB];
-                    finish_item_d.tag_item.pa_up   = req_up;
-                    finish_item_d.data_item.eid          = rdata_pte_l2_r.eid;
-                    finish_item_d.data_item.handle_id    = rdata_pte_l2_r.handle_id;
-                    finish_item_d.data_item.handle_value = rdata_pte_l2_r.handle_value;
-                    finish_item_d.data_item.s_pfn        = rdata_pte_l2_r.s_pfn;
+                    finish_item_d.tag_item  = finish_item_r.tag_item;
+                    finish_item_d.data_item = finish_item_r.data_item;
                 end
             end
 
