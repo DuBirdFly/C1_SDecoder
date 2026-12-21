@@ -44,8 +44,11 @@ import sdpwu_pkg::*;
 
     SDPWU_START_t pw_start_item_r;
 
-    logic [PW_RDATA_WIDTH-1:0]     pw_mem_rdata_r;
-    logic [PW_RDATA_ERR_WIDTH-1:0] pw_mem_rdata_err_r;
+    logic [PW_RDATA_WIDTH-1:0]     pw_mem_rdata_l1_r;
+    logic [PW_RDATA_ERR_WIDTH-1:0] pw_mem_rdata_l1_err_r;
+
+    logic [PW_RDATA_WIDTH-1:0]     pw_mem_rdata_l2_r;
+    logic [PW_RDATA_ERR_WIDTH-1:0] pw_mem_rdata_l2_err_r;
 
     SDPWU_PTE_L1_t pte_l1;
     SDPWU_PTE_L2_t pte_l2;
@@ -83,29 +86,29 @@ import sdpwu_pkg::*;
     );
 
     sdpwu_sdt_l1_rdata_to_pte u_sdt_l1_rdata_to_pte (
-        .pw_mem_rdata       (pw_mem_rdata_r     ),
-        .pte_l1_sel         (pte_l1_sel         ),
-        .pte_l1             (pte_l1             )
+        .pw_mem_rdata       (pw_mem_rdata_l1_r    ),
+        .pte_l1_sel         (pte_l1_sel           ),
+        .pte_l1             (pte_l1               )
     );
 
     sdpwu_sdt_l1_pte_to_pw_finish_item u_sdt_l1_pte_to_pw_finish_item (
-        .pte_l1             (pte_l1             ),
-        .pw_mem_rdata_err   (pw_mem_rdata_err_r ),
-        .pw_start_item      (pw_start_item_r    ),
-        .pw_finish_item     (pw_finish_item_l1  )
+        .pte_l1             (pte_l1               ),
+        .pw_mem_rdata_err   (pw_mem_rdata_l1_err_r),
+        .pw_start_item      (pw_start_item_r      ),
+        .pw_finish_item     (pw_finish_item_l1    )
     );
 
     sdpwu_sdt_l2_rdata_to_pte u_sdt_l2_rdata_to_pte (
-        .pw_mem_rdata       (pw_mem_rdata_r     ),
-        .pte_l2_sel         (pte_l2_sel         ),
-        .pte_l2             (pte_l2             )
+        .pw_mem_rdata       (pw_mem_rdata_l2_r    ),
+        .pte_l2_sel         (pte_l2_sel           ),
+        .pte_l2             (pte_l2               )
     );
 
     sdpwu_sdt_l2_pte_to_pw_finish_item u_sdt_l2_pte_to_pw_finish_item (
-        .pte_l2             (pte_l2             ),
-        .pw_mem_rdata_err   (pw_mem_rdata_err_r ),
-        .pw_start_item      (pw_start_item_r    ),
-        .pw_finish_item     (pw_finish_item_l2  )
+        .pte_l2             (pte_l2               ),
+        .pw_mem_rdata_err   (pw_mem_rdata_l2_err_r),
+        .pw_start_item      (pw_start_item_r      ),
+        .pw_finish_item     (pw_finish_item_l2    )
     );
 
     pa_in_range_match u_pte_l1_range_match (
@@ -243,8 +246,14 @@ import sdpwu_pkg::*;
 
     always_ff @(posedge clk) begin
         if (pw_mem_rdata_valid & pw_mem_rdata_ready) begin
-            pw_mem_rdata_r     <= pw_mem_rdata;
-            pw_mem_rdata_err_r <= pw_mem_rdata_err;
+            if (state_curr == S_SDT_L1_RD_DATA) begin
+                pw_mem_rdata_l1_r     <= pw_mem_rdata;
+                pw_mem_rdata_l1_err_r <= pw_mem_rdata_err;
+            end
+            else if (state_curr == S_SDT_L2_RD_DATA) begin
+                pw_mem_rdata_l2_r     <= pw_mem_rdata;
+                pw_mem_rdata_l2_err_r <= pw_mem_rdata_err;
+            end
         end
     end
 
