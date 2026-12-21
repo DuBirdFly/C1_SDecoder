@@ -44,6 +44,11 @@ import sdpwu_pkg::*;
 
     SDPWU_START_t pw_start_item_r;
 
+    wire [PA_WIDTH-1:0]         pte_l1_pa;
+    wire [PTE_L1_SEL_WIDTH-1:0] pte_l1_sel;
+    wire [PA_WIDTH-1:0]         pte_l2_pa;
+    wire [PTE_L2_SEL_WIDTH-1:0] pte_l2_sel;
+
     logic [PW_RDATA_WIDTH-1:0]     pw_mem_rdata_l1_r;
     logic [PW_RDATA_ERR_WIDTH-1:0] pw_mem_rdata_l1_err_r;
 
@@ -59,11 +64,6 @@ import sdpwu_pkg::*;
     wire pte_l1_illegal;
     wire pte_l1_hit;
     wire pte_l1_range_match;
-
-    wire [PA_WIDTH-1:0]         pte_l1_pa;
-    wire [PTE_L1_SEL_WIDTH-1:0] pte_l1_sel;
-    wire [PA_WIDTH-1:0]         pte_l2_pa;
-    wire [PTE_L2_SEL_WIDTH-1:0] pte_l2_sel;
 
     wire [PA_WIDTH-1:0] sdt_l2_base;
 
