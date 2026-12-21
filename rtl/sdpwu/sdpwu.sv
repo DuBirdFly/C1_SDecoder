@@ -44,25 +44,11 @@ import sdpwu_pkg::*;
     output SDPWU_FINISH_t                       finish_item
 );
 
-    // =========================================================================
-    // 一级表 PTE (用于段式命中判定)
-    // =========================================================================
-
-    SDPWU_PTE_L1_t rdata_pte_l1 [PTE_L1_NUM];
-    SDPWU_PTE_L1_t rdata_pte_l1_sel;
-    SDPWU_PTE_L1_t rdata_pte_l1_r;
-
-    genvar genvar_i_pte_l1;
-    generate
-        for (genvar_i_pte_l1 = 0; genvar_i_pte_l1 < PTE_L1_NUM; genvar_i_pte_l1++) begin : g_pte_l1
-            assign rdata_pte_l1[genvar_i_pte_l1] = pw_mem_rdata[genvar_i_pte_l1*PTE_L1_BIT_WIDTH +: PTE_L1_BIT_WIDTH];
-        end
-    endgenerate
-
-    // =========================================================================
-
     SDPWU_START_t start_item_r;
     SDPWU_FINISH_t finish_item_r;
+
+    SDPWU_PTE_L1_t rdata_pte_l1;
+    SDPWU_PTE_L1_t rdata_pte_l1_r;
 
     wire [PA_WIDTH-1:0] pte_l1_addr;
     wire [PTE_L1_SEL_WIDTH-1:0] pte_l1_sel;
@@ -83,33 +69,21 @@ import sdpwu_pkg::*;
         .pte_l2_sel  (pte_l2_sel                    )
     );
 
-    sdecoder_mux #(
-        .N     (PTE_L1_NUM      ),
-        .WIDTH (PTE_L1_BIT_WIDTH)
-    ) u_mux_pte_l1 (
-        .sel  (pte_l1_sel      ),
-        .din  (rdata_pte_l1    ),
-        .dout (rdata_pte_l1_sel)
+    // 一级表 PTE (用于段式命中判定)
+    sdpwu_sdt_l1_rdata_to_pte u_sdt_l1_rdata_to_pte (
+        .pw_mem_rdata (pw_mem_rdata),
+        .pte_l1_sel   (pte_l1_sel  ),
+        .pte_l1       (rdata_pte_l1)
     );
 
-    // 一级表读数据 -> finish_item 候选
-    SDPWU_FINISH_t rdata_finish_item_l1 [PTE_L1_NUM];
-    SDPWU_FINISH_t rdata_finish_item_l1_sel;
+    // 一级表 PTE -> finish_item
+    SDPWU_FINISH_t l1_finish_item;
 
-    sdpwu_sdt_l1_rdata_to_pw_finish_item u_sdt_l1_rdata_to_pw_finish_item (
-        .pw_mem_rdata     (pw_mem_rdata          ),
-        .pw_mem_rdata_err (pw_mem_rdata_err      ),
-        .pw_start_item    (start_item_r          ),
-        .pw_finish_item   (rdata_finish_item_l1  )
-    );
-
-    sdecoder_mux #(
-        .N     (PTE_L1_NUM           ),
-        .WIDTH ($bits(SDPWU_FINISH_t))
-    ) u_mux_finish_item_l1 (
-        .sel  (pte_l1_sel             ),
-        .din  (rdata_finish_item_l1   ),
-        .dout (rdata_finish_item_l1_sel)
+    sdpwu_sdt_l1_pte_to_pw_finish_item u_sdt_l1_pte_to_pw_finish_item (
+        .rdata_pte_l1     (rdata_pte_l1    ),
+        .pw_mem_rdata_err (pw_mem_rdata_err),
+        .pw_start_item    (start_item_r    ),
+        .pw_finish_item   (l1_finish_item  )
     );
 
     // 二级表读数据 -> finish_item 候选
@@ -264,8 +238,8 @@ import sdpwu_pkg::*;
 
     always_ff @(posedge clk) begin
         if ((state_curr == S_SDT_L1_RD_DATA) & pw_mem_rdata_valid & pw_mem_rdata_ready) begin
-            rdata_pte_l1_r <= rdata_pte_l1_sel;
-            finish_item_r  <= rdata_finish_item_l1_sel;
+            rdata_pte_l1_r <= rdata_pte_l1;
+            finish_item_r  <= l1_finish_item;
         end
         else if ((state_curr == S_SDT_L2_RD_DATA) & pw_mem_rdata_valid & pw_mem_rdata_ready) begin
             finish_item_r  <= rdata_finish_item_l2_sel;
