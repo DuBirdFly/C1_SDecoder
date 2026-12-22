@@ -342,7 +342,7 @@ import sdecoder_pkg::*;
 
     sdecoder_mux_onehot0 #(
         .N      (SDTLB_ITEM_NUM),
-        .WIDTH  (SDTLB_TAG_ITEM_WIDTH)
+        .WIDTH  ($bits(SDTLB_TAG_ITEM_t))
     ) u_onehot0_mux_tag0 (
         .sel    (cam0_hit_vector_st0),
         .din    (tag_item),
@@ -351,7 +351,7 @@ import sdecoder_pkg::*;
 
     sdecoder_mux_onehot0 #(
         .N      (SDTLB_ITEM_NUM),
-        .WIDTH  (SDTLB_TAG_ITEM_WIDTH)
+        .WIDTH  ($bits(SDTLB_TAG_ITEM_t))
     ) u_onehot0_mux_tag1 (
         .sel    (cam1_hit_vector_st0),
         .din    (tag_item),
@@ -360,7 +360,7 @@ import sdecoder_pkg::*;
 
     sdecoder_mux_onehot0 #(
         .N      (SDTLB_ITEM_NUM),
-        .WIDTH  (SDTLB_DATA_ITEM_WIDTH)
+        .WIDTH  ($bits(SDTLB_DATA_ITEM_t))
     ) u_onehot0_mux_data0 (
         .sel    (cam0_hit_vector_st1),
         .din    (data_item),
@@ -369,7 +369,7 @@ import sdecoder_pkg::*;
 
     sdecoder_mux_onehot0 #(
         .N      (SDTLB_ITEM_NUM),
-        .WIDTH  (SDTLB_DATA_ITEM_WIDTH)
+        .WIDTH  ($bits(SDTLB_DATA_ITEM_t))
     ) u_onehot0_mux_data1 (
         .sel    (cam1_hit_vector_st1),
         .din    (data_item),

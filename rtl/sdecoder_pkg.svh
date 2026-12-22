@@ -32,7 +32,6 @@ package sdecoder_pkg;
         logic [PA_BASE_WIDTH-1:0]       pa_base;
         logic [PA_UP_WIDTH-1:0]         pa_up;
     } SDTLB_TAG_ITEM_t;
-    localparam SDTLB_TAG_ITEM_WIDTH = $bits(SDTLB_TAG_ITEM_t);
 
     typedef struct packed {
         logic [EID_WIDTH-1:0]           eid;
@@ -40,7 +39,6 @@ package sdecoder_pkg;
         logic [HANDLE_VALUE_WIDTH-1:0]  handle_value;
         logic [S_PFN_WIDTH-1:0]         s_pfn;
     } SDTLB_DATA_ITEM_t;
-    localparam SDTLB_DATA_ITEM_WIDTH = $bits(SDTLB_DATA_ITEM_t);
 
     typedef struct packed {
         logic [PA_WIDTH-1:0]            pa;
