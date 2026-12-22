@@ -111,6 +111,8 @@ import sdpwu_pkg::*;
     logic [PWU_NUM-1:0] pw_finish_arb_req;
 
     assign pw_finish_arb_req = pw_finish_lock ? pw_finish_lock_sel : pw_finish_valid_vector;
+    assign pw_finish_valid = |pw_finish_grant;
+    assign pw_finish_ready_vector = pw_finish_ready ? pw_finish_grant : '0;
 
     sdecoder_rr_arb #(
         .N (PWU_NUM)
@@ -122,8 +124,6 @@ import sdpwu_pkg::*;
         .grant              (pw_finish_grant   )
     );
 
-    assign pw_finish_valid = |pw_finish_grant;
-
     sdecoder_mux_onehot0 #(
         .N     (PWU_NUM               ),
         .WIDTH ($bits(SDPWU_FINISH_t) )
@@ -132,8 +132,6 @@ import sdpwu_pkg::*;
         .din  (pw_finish_item_group ),
         .dout (pw_finish_item       )
     );
-
-    assign pw_finish_ready_vector = pw_finish_ready ? pw_finish_grant : '0;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -161,6 +159,8 @@ import sdpwu_pkg::*;
     logic [PWU_NUM-1:0] pw_mem_raddr_arb_req;
 
     assign pw_mem_raddr_arb_req = pw_mem_raddr_lock ? pw_mem_raddr_lock_sel : pw_mem_raddr_valid_vector;
+    assign pw_mem_raddr_valid = |pw_mem_raddr_grant;
+    assign pw_mem_raddr_ready_vector = pw_mem_raddr_ready ? pw_mem_raddr_grant : '0;
 
     sdecoder_rr_arb #(
         .N (PWU_NUM)
@@ -171,8 +171,6 @@ import sdpwu_pkg::*;
         .req                (pw_mem_raddr_arb_req ),
         .grant              (pw_mem_raddr_grant   )
     );
-
-    assign pw_mem_raddr_valid = |pw_mem_raddr_grant;
 
     sdecoder_mux_onehot0 #(
         .N     (PWU_NUM  ),
@@ -191,8 +189,6 @@ import sdpwu_pkg::*;
         .din  (pw_mem_raddr_id_group ),
         .dout (pw_mem_raddr_id       )
     );
-
-    assign pw_mem_raddr_ready_vector = pw_mem_raddr_ready ? pw_mem_raddr_grant : '0;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
