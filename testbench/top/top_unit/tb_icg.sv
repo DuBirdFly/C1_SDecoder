@@ -19,7 +19,7 @@ module tb_icg;
     logic E;
     logic Q;
 
-    crg #(
+    crg_model #(
         .CLK_FREQ ( 100 )           // 10 ns 周期, 波形好认
     ) u_crg (
         .clk   (CP  ),

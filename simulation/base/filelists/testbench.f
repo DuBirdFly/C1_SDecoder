@@ -35,15 +35,17 @@
 ./testbench/env/sdtlb/sdtlb_env_pkg.svh
 ./testbench/test/test_pkg.svh
 
-// Testbench top files
-./testbench/top/crg.sv
-./testbench/top/tb_sdtlb.sv
-./testbench/top/tb_sdecoder.sv
-./testbench/top/tb_sdtlb_tag_item.sv
-./testbench/top/tb_sdior.sv
-./testbench/top/tb_age_matrix.sv
-./testbench/top/tb_rr_arb.sv
-./testbench/top/tb_icg.sv
-./testbench/top/tb_sdtlb_cam.sv
-./testbench/top/tb_sdmq_item.sv
-./testbench/top/tb_sdmq.sv
+// Testbench model / top files
+./testbench/top/model/crg_model.sv
+./testbench/top/top_uvm/tb_uvm_sdtlb.sv
+./testbench/top/top_uvm/tb_uvm_sdecoder.sv
+./testbench/top/top_unit/tb_sdtlb_tag_item.sv
+./testbench/top/top_uvm/tb_uvm_sdior.sv
+./testbench/top/top_unit/tb_age_matrix.sv
+./testbench/top/top_unit/tb_rr_arb.sv
+./testbench/top/top_unit/tb_icg.sv
+./testbench/top/top_unit/tb_sdtlb_cam.sv
+./testbench/top/top_unit/tb_sdmq_item.sv
+./testbench/top/top_unit/tb_sdmq.sv
+./testbench/top/top_unit/tb_sdpwu.sv
+./testbench/top/top_unit/tb_sdpwu_top.sv

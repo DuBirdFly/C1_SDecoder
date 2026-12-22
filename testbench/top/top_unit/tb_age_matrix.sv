@@ -12,7 +12,7 @@ module tb_age_matrix;
     // 上一拍刚写进去的位, 所以空闲位置和判满都基于这个影子累加
     logic [ITEM_DEPTH-1:0] valid_shadow = '0;
 
-    crg u_crg (
+    crg_model u_crg (
         .clk     (clk      ),
         .rst_n   (         )
     );

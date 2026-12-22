@@ -26,8 +26,8 @@ make -C simulation_agent all
 
 | 变量 | 默认 | 作用 |
 | --- | --- | --- |
-| `TB_TOP` | `tb_sdtlb` | 仿真的顶层. 单元自检用 `tb_sdtlb_tag_item` / `tb_age_matrix`; UVM 顶层是 `tb_sdtlb` (SDTLB) / `tb_sdior` (sdior) / `tb_sdecoder` (SDecoder, 顶层 RTL 未实现, 目前只跑空骨架) |
-| `TESTNAME` | `SDecoderTestBase` (tb_sdior 为 `SdiorTestBase`) | UVM 的 `+UVM_TESTNAME`;单元自检 tb 用不到, 只参与运行目录命名 |
+| `TB_TOP` | `tb_uvm_sdtlb` | 仿真的顶层. 单元自检用 `tb_sdtlb_tag_item` / `tb_age_matrix`; UVM 顶层是 `tb_uvm_sdtlb` (SDTLB) / `tb_uvm_sdior` (sdior) / `tb_uvm_sdecoder` (SDecoder, 顶层 RTL 未实现, 目前只跑空骨架) |
+| `TESTNAME` | `SDecoderTestBase` (tb_uvm_sdtlb 为 `SdtlbTestBase`, tb_uvm_sdior 为 `SdiorTestBase`) | UVM 的 `+UVM_TESTNAME`;单元自检 tb 用不到, 只参与运行目录命名 |
 | `DUMP_WAVE` | `1` | 1 = 出 FSDB 波形 (目前 tb 体量小, 默认出);0 = 不出 |
 
 常用目标: `all` (编译 + 仿真 + 收尾清软链), `vcs` (只编译 / elaborate), `simv_only` (只跑已编译
@@ -59,6 +59,6 @@ flowchart LR
   `make -C simulation_agent verdi` 打开. 回归由 [script/regression_run.py](../script/regression_run.py)
   驱动, 那里显式 `DUMP_WAVE=0` (回归不存波形), 排查问题按单测跑并开波形
 - **写 tb 的时序口径**: SDecoder 是单时钟域时序模块, tb 内不出现 `#NUM` 延时 —— 时钟与复位由
-  [testbench/top/crg.sv](../testbench/top/crg.sv) 生成, 同步等时钟块事件 (如 `@(sdtlb_if.drv)`)
+  [testbench/top/model/crg_model.sv](../testbench/top/model/crg_model.sv) 生成, 同步等时钟块事件 (如 `@(sdtlb_if.drv)`)
   或时钟沿, 组合量的稳定靠"隔一个事件"而不是延时. 波形 dump 用的 `$fsdbDumpvars(..., "+all")`
   不受此限

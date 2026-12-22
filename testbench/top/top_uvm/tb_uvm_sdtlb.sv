@@ -1,9 +1,9 @@
 `timescale 1ns/1ps
 
-// SDTLB 的 UVM 顶层: crg + sdtlb_if + sdtlb + run_test
-//   用例名由 +UVM_TESTNAME 决定 (Makefile 里 TB_TOP=tb_sdtlb 时默认 SdtlbTestBase)
+// SDTLB 的 UVM 顶层: crg_model + sdtlb_if + sdtlb + run_test
+//   用例名由 +UVM_TESTNAME 决定 (Makefile 里 TB_TOP=tb_uvm_sdtlb 时默认 SdtlbTestBase)
 //   DUT 直接连接口 (不再有 wrapper 打拍): 三个接口都是 valid / ready 握手
-module tb_sdtlb;
+module tb_uvm_sdtlb;
 
     import uvm_pkg::*;
     import test_pkg::*;
@@ -11,8 +11,8 @@ module tb_sdtlb;
     logic clk;
     logic rst_n;
 
-    // 时钟与复位由 crg 生成
-    crg #(
+    // 时钟与复位由 crg_model 生成
+    crg_model #(
         .CLK_FREQ ( 2_500 )
     ) u_crg (
         .clk     (clk      ),
@@ -56,7 +56,7 @@ module tb_sdtlb;
         $display("===============================================");
         $display("Dumping FSDB waveforms");
         $fsdbAutoSwitchDumpfile(dump_wave_pkg::FSDB_LIMIT_SIZE, dump_wave_pkg::FSDB_FILENAME, dump_wave_pkg::FSDB_FILE_AMOUNT);
-        $fsdbDumpvars(0, tb_sdtlb, "+all");
+        $fsdbDumpvars(0, tb_uvm_sdtlb, "+all");
         $display("===============================================");
     end
 `endif
@@ -65,7 +65,7 @@ module tb_sdtlb;
     initial begin
         $display("===============================================");
         $display("Dumping FSDB SVA");
-        $fsdbDumpSVA(0, tb_sdtlb);
+        $fsdbDumpSVA(0, tb_uvm_sdtlb);
         $display("===============================================");
     end
 `endif
@@ -74,7 +74,7 @@ module tb_sdtlb;
         uvm_config_db#(virtual sdtlb_if)::set(null, "*", "vif", sdtlb_if);
         // monitor 看的是 bind 到 sdtlb 模块上的探针 (DUT 引脚)
         uvm_config_db#(virtual sdtlb_if_probe)::set(
-            null, "*", "mon_vif", tb_sdtlb.dut.u_sdtlb_if_probe_bind
+            null, "*", "mon_vif", tb_uvm_sdtlb.dut.u_sdtlb_if_probe_bind
         );
         run_test();
     end

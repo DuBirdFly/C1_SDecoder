@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 
 // SDecoder 的 UVM 顶层 (骨架)
-//   写法参考 backup/testbench/tb_sdecoder.sv: crg + 接口 + DUT + config_db + run_test.
+//   写法参考 backup/testbench/tb_sdecoder.sv: crg_model + 接口 + DUT + config_db + run_test.
 //
 //   注: rtl/ 下还没有 SDecoder 顶层, 所以 DUT 例化先注释掉. 顶层实现后按设计方案
 //   "接口信号" 一节接线:
@@ -12,7 +12,7 @@
 //     ior (wen / waddr / wdata / raddr / rdata)
 //     异常统计 (pw_ctrl_err / pw_data_ecc_err / pw_oob_access / pw_pte_malformed /
 //       pw_pte_page_fault / tlb_multi_hit)
-module tb_sdecoder;
+module tb_uvm_sdecoder;
 
     import uvm_pkg::*;
     import test_pkg::*;
@@ -20,8 +20,8 @@ module tb_sdecoder;
     logic clk;
     logic rst_n;
 
-    // 时钟与复位由 crg 生成
-    crg #(
+    // 时钟与复位由 crg_model 生成
+    crg_model #(
         .CLK_FREQ ( 2_500 )
     ) u_crg (
         .clk     (clk      ),
@@ -44,7 +44,7 @@ module tb_sdecoder;
         $display("===============================================");
         $display("Dumping FSDB waveforms");
         $fsdbAutoSwitchDumpfile(dump_wave_pkg::FSDB_LIMIT_SIZE, dump_wave_pkg::FSDB_FILENAME, dump_wave_pkg::FSDB_FILE_AMOUNT);
-        $fsdbDumpvars(0, tb_sdecoder, "+all");
+        $fsdbDumpvars(0, tb_uvm_sdecoder, "+all");
         $display("===============================================");
     end
 `endif
@@ -53,7 +53,7 @@ module tb_sdecoder;
     initial begin
         $display("===============================================");
         $display("Dumping FSDB SVA");
-        $fsdbDumpSVA(0, tb_sdecoder);
+        $fsdbDumpSVA(0, tb_uvm_sdecoder);
         $display("===============================================");
     end
 `endif

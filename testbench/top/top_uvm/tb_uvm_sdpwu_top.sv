@@ -1,8 +1,8 @@
 `timescale 1ns/1ps
 
-// SDPWU_TOP 的 UVM 顶层: crg + sdpwu_if + sdpwu_top + run_test
-//   用例名由 +UVM_TESTNAME 决定 (Makefile 里 TB_TOP=tb_sdpwu_top 时默认 SdpwuTestBase)
-module tb_sdpwu_top;
+// SDPWU_TOP 的 UVM 顶层: crg_model + sdpwu_if + sdpwu_top + run_test
+//   用例名由 +UVM_TESTNAME 决定 (Makefile 里 TB_TOP=tb_uvm_sdpwu_top 时默认 SdpwuTestBase)
+module tb_uvm_sdpwu_top;
 
     import uvm_pkg::*;
     import test_pkg::*;
@@ -10,7 +10,7 @@ module tb_sdpwu_top;
     logic clk;
     logic rst_n;
 
-    crg #(
+    crg_model #(
         .CLK_FREQ ( 2_500 )
     ) u_crg (
         .clk     (clk      ),
@@ -70,7 +70,7 @@ module tb_sdpwu_top;
         $display("===============================================");
         $display("Dumping FSDB waveforms");
         $fsdbAutoSwitchDumpfile(dump_wave_pkg::FSDB_LIMIT_SIZE, dump_wave_pkg::FSDB_FILENAME, dump_wave_pkg::FSDB_FILE_AMOUNT);
-        $fsdbDumpvars(0, tb_sdpwu_top, "+all");
+        $fsdbDumpvars(0, tb_uvm_sdpwu_top, "+all");
         $display("===============================================");
     end
 `endif
@@ -79,7 +79,7 @@ module tb_sdpwu_top;
     initial begin
         $display("===============================================");
         $display("Dumping FSDB SVA");
-        $fsdbDumpSVA(0, tb_sdpwu_top);
+        $fsdbDumpSVA(0, tb_uvm_sdpwu_top);
         $display("===============================================");
     end
 `endif

@@ -1,8 +1,8 @@
 `timescale 1ns/1ps
 
-// sdior 的 UVM 顶层: crg + sdior_if + sdior + run_test
-//   用例名由 +UVM_TESTNAME 决定 (Makefile 里 TB_TOP=tb_sdior 时默认 SdiorTestBase)
-module tb_sdior;
+// sdior 的 UVM 顶层: crg_model + sdior_if + sdior + run_test
+//   用例名由 +UVM_TESTNAME 决定 (Makefile 里 TB_TOP=tb_uvm_sdior 时默认 SdiorTestBase)
+module tb_uvm_sdior;
 
     import uvm_pkg::*;
     import test_pkg::*;
@@ -10,8 +10,8 @@ module tb_sdior;
     logic clk;
     logic rst_n;
 
-    // 时钟与复位由 crg 生成
-    crg #(
+    // 时钟与复位由 crg_model 生成
+    crg_model #(
         .CLK_FREQ ( 2_500 )
     ) u_crg (
         .clk     (clk      ),
@@ -43,7 +43,7 @@ module tb_sdior;
         $display("===============================================");
         $display("Dumping FSDB waveforms");
         $fsdbAutoSwitchDumpfile(dump_wave_pkg::FSDB_LIMIT_SIZE, dump_wave_pkg::FSDB_FILENAME, dump_wave_pkg::FSDB_FILE_AMOUNT);
-        $fsdbDumpvars(0, tb_sdior, "+all");
+        $fsdbDumpvars(0, tb_uvm_sdior, "+all");
         $display("===============================================");
     end
 `endif
@@ -52,7 +52,7 @@ module tb_sdior;
     initial begin
         $display("===============================================");
         $display("Dumping FSDB SVA");
-        $fsdbDumpSVA(0, tb_sdior);
+        $fsdbDumpSVA(0, tb_uvm_sdior);
         $display("===============================================");
     end
 `endif

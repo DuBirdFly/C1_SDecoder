@@ -97,7 +97,7 @@ module tb_sdtlb_cam;
     logic [REQ_ID_WIDTH-1:0] stim_id [NSTIM];
     logic                stim_hit [NSTIM];      // 期望这一笔命中
 
-    crg #(
+    crg_model #(
         .CLK_FREQ ( 100 )                       // 10 ns 周期
     ) u_crg (
         .clk   (clk  ),

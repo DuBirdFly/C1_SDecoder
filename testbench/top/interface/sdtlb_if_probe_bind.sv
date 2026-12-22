@@ -1,5 +1,5 @@
 // 把探针接口绑到 sdtlb 模块上: 每个 sdtlb 实例内部会多出 u_sdtlb_if_probe_bind
-// (tb_sdtlb 里路径是 dut.u_sdtlb_if_probe_bind; 以后 SDecoder 里是它自己实例化路径 + .u_sdtlb_if_probe_bind)
+// (tb_uvm_sdtlb 里路径是 dut.u_sdtlb_if_probe_bind; 以后 SDecoder 里是它自己实例化路径 + .u_sdtlb_if_probe_bind)
 //
 // 只做观测, 不影响 RTL.
 bind sdtlb sdtlb_if_probe u_sdtlb_if_probe_bind (

@@ -36,4 +36,14 @@
 ./rtl/sdmq/sdmq_pw_finish_ctrl.sv
 ./rtl/sdmq/sdmq.sv
 
+./rtl/sdpwu/sdpwu_pkg.svh
+./rtl/sdpwu/sdpwu_sdt_l1_pte_pa.sv
+./rtl/sdpwu/sdpwu_sdt_l2_pte_pa.sv
+./rtl/sdpwu/sdpwu_sdt_l1_rdata_to_pte.sv
+./rtl/sdpwu/sdpwu_sdt_l1_pte_to_pw_finish_item.sv
+./rtl/sdpwu/sdpwu_sdt_l2_rdata_to_pte.sv
+./rtl/sdpwu/sdpwu_sdt_l2_pte_to_pw_finish_item.sv
+./rtl/sdpwu/sdpwu.sv
+./rtl/sdpwu/sdpwu_top.sv
+
 ./rtl/sdecoder-undef.svh

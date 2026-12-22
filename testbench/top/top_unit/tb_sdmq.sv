@@ -76,7 +76,7 @@ module tb_sdmq;
     // 当前场景号: 场景之间打空拍时停在上一场景号上, 波形上便于定位
     int scenario_num;
 
-    crg #(
+    crg_model #(
         .CLK_FREQ ( 100 )
     ) u_crg (
         .clk   (clk  ),

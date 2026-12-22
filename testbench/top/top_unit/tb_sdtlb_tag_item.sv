@@ -44,7 +44,7 @@ module tb_sdtlb_tag_item;
     int unsigned checks = 0;
     int unsigned errors = 0;
 
-    crg #(
+    crg_model #(
         .CLK_FREQ ( 2_500 )
     ) u_crg (
         .clk     (clk      ),

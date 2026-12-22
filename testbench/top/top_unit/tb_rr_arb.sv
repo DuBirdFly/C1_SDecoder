@@ -37,7 +37,7 @@ module tb_rr_arb;
     // 参考模型: 本拍的最高优先级路号 (行为口径, 与 RTL 的 mask 实现无关)
     int unsigned    ptr_exp = 0;
 
-    crg u_crg (
+    crg_model u_crg (
         .clk   (clk  ),
         .rst_n (rst_n)
     );
