@@ -105,105 +105,105 @@ import sdpwu_pkg::*;
     // =====================================================================
     // finish: N 个 SDPWU 轮转仲裁, 等待握手期间保持当前选择和荷载不变
     // =====================================================================
-    logic [PWU_NUM-1:0] pw_finish_grant;
-    logic [PWU_NUM-1:0] pw_finish_lock_sel;
-    logic               pw_finish_lock;
     logic [PWU_NUM-1:0] pw_finish_arb_req;
+    logic [PWU_NUM-1:0] pw_finish_arb_grant;
+    logic               pw_finish_lock;
+    logic [PWU_NUM-1:0] pw_finish_lock_arb_grant;
 
-    assign pw_finish_arb_req = pw_finish_lock ? pw_finish_lock_sel : pw_finish_valid_vector;
-    assign pw_finish_valid = |pw_finish_grant;
-    assign pw_finish_ready_vector = pw_finish_ready ? pw_finish_grant : '0;
+    assign pw_finish_arb_req = pw_finish_lock ? pw_finish_lock_arb_grant : pw_finish_valid_vector;
+    assign pw_finish_valid = |pw_finish_arb_grant;
+    assign pw_finish_ready_vector = pw_finish_ready ? pw_finish_arb_grant : '0;
 
     sdecoder_rr_arb #(
         .N (PWU_NUM)
     ) u_finish_arb (
-        .clk                (clk               ),
-        .rst_n              (rst_n             ),
-        .en                 (1'b1              ),
-        .req                (pw_finish_arb_req ),
-        .grant              (pw_finish_grant   )
+        .clk                (clk                 ),
+        .rst_n              (rst_n               ),
+        .en                 (1'b1                ),
+        .req                (pw_finish_arb_req   ),
+        .grant              (pw_finish_arb_grant )
     );
 
     sdecoder_mux_onehot0 #(
         .N     (PWU_NUM               ),
         .WIDTH ($bits(SDPWU_FINISH_t) )
     ) u_finish_item_mux (
-        .sel  (pw_finish_grant      ),
+        .sel  (pw_finish_arb_grant  ),
         .din  (pw_finish_item_group ),
         .dout (pw_finish_item       )
     );
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            pw_finish_lock     <= 1'b0;
-            pw_finish_lock_sel <= '0;
+            pw_finish_lock           <= 1'b0;
+            pw_finish_lock_arb_grant <= '0;
         end
         else if (pw_finish_lock) begin
             if (pw_finish_ready) begin
-                pw_finish_lock     <= 1'b0;
-                pw_finish_lock_sel <= '0;
+                pw_finish_lock           <= 1'b0;
+                pw_finish_lock_arb_grant <= '0;
             end
         end
-        else if ((|pw_finish_grant) && !pw_finish_ready) begin
-            pw_finish_lock     <= 1'b1;
-            pw_finish_lock_sel <= pw_finish_grant;
+        else if ((|pw_finish_arb_grant) && !pw_finish_ready) begin
+            pw_finish_lock           <= 1'b1;
+            pw_finish_lock_arb_grant <= pw_finish_arb_grant;
         end
     end
 
     // =====================================================================
     // 访存读地址: N 个 SDPWU 轮转仲裁, 等待握手期间保持当前选择和地址不变
     // =====================================================================
-    logic [PWU_NUM-1:0] pw_mem_raddr_grant;
-    logic [PWU_NUM-1:0] pw_mem_raddr_lock_sel;
-    logic               pw_mem_raddr_lock;
     logic [PWU_NUM-1:0] pw_mem_raddr_arb_req;
+    logic [PWU_NUM-1:0] pw_mem_raddr_arb_grant;
+    logic               pw_mem_raddr_lock;
+    logic [PWU_NUM-1:0] pw_mem_raddr_lock_arb_grant;
 
-    assign pw_mem_raddr_arb_req = pw_mem_raddr_lock ? pw_mem_raddr_lock_sel : pw_mem_raddr_valid_vector;
-    assign pw_mem_raddr_valid = |pw_mem_raddr_grant;
-    assign pw_mem_raddr_ready_vector = pw_mem_raddr_ready ? pw_mem_raddr_grant : '0;
+    assign pw_mem_raddr_arb_req = pw_mem_raddr_lock ? pw_mem_raddr_lock_arb_grant : pw_mem_raddr_valid_vector;
+    assign pw_mem_raddr_valid = |pw_mem_raddr_arb_grant;
+    assign pw_mem_raddr_ready_vector = pw_mem_raddr_ready ? pw_mem_raddr_arb_grant : '0;
 
     sdecoder_rr_arb #(
         .N (PWU_NUM)
     ) u_mem_raddr_arb (
-        .clk                (clk                  ),
-        .rst_n              (rst_n                ),
-        .en                 (1'b1                 ),
-        .req                (pw_mem_raddr_arb_req ),
-        .grant              (pw_mem_raddr_grant   )
+        .clk                (clk                    ),
+        .rst_n              (rst_n                  ),
+        .en                 (1'b1                   ),
+        .req                (pw_mem_raddr_arb_req   ),
+        .grant              (pw_mem_raddr_arb_grant )
     );
 
     sdecoder_mux_onehot0 #(
         .N     (PWU_NUM  ),
         .WIDTH (PA_WIDTH )
     ) u_mem_raddr_mux (
-        .sel  (pw_mem_raddr_grant ),
-        .din  (pw_mem_raddr_group ),
-        .dout (pw_mem_raddr       )
+        .sel  (pw_mem_raddr_arb_grant ),
+        .din  (pw_mem_raddr_group     ),
+        .dout (pw_mem_raddr           )
     );
 
     sdecoder_mux_onehot0 #(
         .N     (PWU_NUM     ),
         .WIDTH (PW_ID_WIDTH )
     ) u_mem_raddr_id_mux (
-        .sel  (pw_mem_raddr_grant    ),
-        .din  (pw_mem_raddr_id_group ),
-        .dout (pw_mem_raddr_id       )
+        .sel  (pw_mem_raddr_arb_grant ),
+        .din  (pw_mem_raddr_id_group  ),
+        .dout (pw_mem_raddr_id        )
     );
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            pw_mem_raddr_lock     <= 1'b0;
-            pw_mem_raddr_lock_sel <= '0;
+            pw_mem_raddr_lock           <= 1'b0;
+            pw_mem_raddr_lock_arb_grant <= '0;
         end
         else if (pw_mem_raddr_lock) begin
             if (pw_mem_raddr_ready) begin
-                pw_mem_raddr_lock     <= 1'b0;
-                pw_mem_raddr_lock_sel <= '0;
+                pw_mem_raddr_lock           <= 1'b0;
+                pw_mem_raddr_lock_arb_grant <= '0;
             end
         end
-        else if ((|pw_mem_raddr_grant) && !pw_mem_raddr_ready) begin
-            pw_mem_raddr_lock     <= 1'b1;
-            pw_mem_raddr_lock_sel <= pw_mem_raddr_grant;
+        else if ((|pw_mem_raddr_arb_grant) && !pw_mem_raddr_ready) begin
+            pw_mem_raddr_lock           <= 1'b1;
+            pw_mem_raddr_lock_arb_grant <= pw_mem_raddr_arb_grant;
         end
     end
 
@@ -228,16 +228,16 @@ import sdpwu_pkg::*;
     `assert_clk(a_start_grant_onehot0, ($onehot0(pw_start_ready_vector)))
     `assert_clk(a_start_grant_from_valid, ((pw_start_ready_vector & ~pw_start_valid_vector) == '0))
 
-    `assert_clk(a_finish_grant_onehot0, ($onehot0(pw_finish_grant)))
-    `assert_clk(a_finish_grant_from_valid, ((pw_finish_grant & ~pw_finish_valid_vector) == '0))
+    `assert_clk(a_finish_grant_onehot0, ($onehot0(pw_finish_arb_grant)))
+    `assert_clk(a_finish_grant_from_valid, ((pw_finish_arb_grant & ~pw_finish_valid_vector) == '0))
     `assert_clk(a_pw_finish_valid_hold,
                 ((pw_finish_valid & !pw_finish_ready) |=> pw_finish_valid))
     `assert_clk(a_pw_finish_item_stable,
                 ((pw_finish_valid & !pw_finish_ready) |=> $stable(pw_finish_item)))
 
-    `assert_clk(a_mem_raddr_grant_onehot0, ($onehot0(pw_mem_raddr_grant)))
+    `assert_clk(a_mem_raddr_grant_onehot0, ($onehot0(pw_mem_raddr_arb_grant)))
     `assert_clk(a_mem_raddr_grant_from_valid,
-                ((pw_mem_raddr_grant & ~pw_mem_raddr_valid_vector) == '0))
+                ((pw_mem_raddr_arb_grant & ~pw_mem_raddr_valid_vector) == '0))
     `assert_clk(a_pw_mem_raddr_valid_hold,
                 ((pw_mem_raddr_valid & !pw_mem_raddr_ready) |=> pw_mem_raddr_valid))
     `assert_clk(a_pw_mem_raddr_stable,
