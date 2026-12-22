@@ -1,3 +1,5 @@
+`include "sdecoder_constants.svh"
+`include "sdecoder_pkg.svh"
 `default_nettype none
 
 // SDPWU: 单个 Page Walk 子状态机 (见设计方案 "SDPWU" 一节)
@@ -272,18 +274,44 @@ import sdpwu_pkg::*;
     // =====================================================================
     // valid / ready 握手协议
     // =====================================================================
+    // start: valid 拉高后到握手前不撤销; 荷载由 SDMQ 作为 ready 方给出, 允许中途变化
+    `assert_clk(a_pw_start_valid_hold,
+                ((pw_start_valid & !pw_start_ready) |=> pw_start_valid))
 
+    // 访存读地址: valid 拉高后到握手前不撤销, 地址保持不变
+    `assert_clk(a_pw_mem_raddr_valid_hold,
+                ((pw_mem_raddr_valid & !pw_mem_raddr_ready) |=> pw_mem_raddr_valid))
+    `assert_clk(a_pw_mem_raddr_stable,
+                ((pw_mem_raddr_valid & !pw_mem_raddr_ready) |=> $stable(pw_mem_raddr)))
+    `assert_clk(a_pw_mem_raddr_id,
+                (pw_mem_raddr_valid |-> (pw_mem_raddr_id == PWU_ID)))
 
+    // finish: valid 拉高后到握手前不撤销, 荷载保持不变
+    `assert_clk(a_pw_finish_valid_hold,
+                ((pw_finish_valid & !pw_finish_ready) |=> pw_finish_valid))
+    `assert_clk(a_pw_finish_item_stable,
+                ((pw_finish_valid & !pw_finish_ready) |=> $stable(pw_finish_item)))
 
+    // 读数据 ready 只在 id 匹配时拉高
+    `assert_clk(a_pw_mem_rdata_ready_id,
+                (pw_mem_rdata_ready |-> (pw_mem_rdata_id == PWU_ID)))
 
     // =====================================================================
-    // [TODO] 断言 sdt_l1_base[PA_WIDTH] 为 1'b0
+    // 页表基地址约束
+    // =====================================================================
+    // SDecoder 只处理 Mem 空间 (PA[47] = 0)
+    `assert_clk(a_sdt_l1_base_msb_zero,
+                (!sdt_l1_base[PA_WIDTH-1]))
+    `assert_clk(a_sdt_l1_base_aligned,
+                (sdt_l1_base[PTE_L1_BYTE_LSB-1:0] == '0))
 
-    // [TODO] 断言 sdt_l1_base[PTE_L1_BYTE_LSB - 1:0] 为 '0
-
-    // [TODO] 断言 sdt_l2_base[PA_WIDTH] 为 1'b0
-
-    // [TODO] 断言 sdt_l1_base[PTE_L2_BYTE_LSB - 1:0] 为 '0
+    // 只在真正去读二级表时检查二级表基地址, 避免一级表无效时 PTE 字段为无关值
+    `assert_clk(a_sdt_l2_base_msb_zero,
+                (((state_curr == S_SDT_L1_ITEM_CHK) && (state_next == S_SDT_L2_RD_ADDR))
+                 |-> (!sdt_l2_base[PA_WIDTH-1])))
+    `assert_clk(a_sdt_l2_base_aligned,
+                (((state_curr == S_SDT_L1_ITEM_CHK) && (state_next == S_SDT_L2_RD_ADDR))
+                 |-> (sdt_l2_base[PTE_L2_BYTE_LSB-1:0] == '0)))
 
 `endif
 
