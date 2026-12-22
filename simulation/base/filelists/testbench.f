@@ -45,6 +45,7 @@
 ./testbench/top/top_unit/tb_rr_arb.sv
 ./testbench/top/top_unit/tb_icg.sv
 ./testbench/top/top_unit/tb_sdtlb_cam.sv
+./testbench/top/top_unit/tb_slmd_calc.sv
 ./testbench/top/top_unit/tb_sdmq_item.sv
 ./testbench/top/top_unit/tb_sdmq.sv
 ./testbench/top/top_unit/tb_sdpwu.sv

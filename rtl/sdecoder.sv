@@ -94,25 +94,17 @@ import sdior_pkg::*;
 );
 
     // =====================================================================
-    // CAM 响应在途容量: 与 SLMD_CALC_CAM 的流水级数一致
+    // CAM 命中响应浅 FIFO: 存储项数 (另有 1 项输出寄存)
     // =====================================================================
-    localparam CAM_SLMD_PIPE_STAGES = 2;
-    localparam CAM_RSP_CREDIT_MAX   = CAM_SLMD_PIPE_STAGES;
-    localparam CAM_RSP_CREDIT_WIDTH = $clog2(CAM_RSP_CREDIT_MAX + 1);
+    localparam CAM_SLMD_FIFO_DEPTH = 3;
 
     // =====================================================================
     // SDTLB 互连
     // =====================================================================
     SDTLB_REQ_ITEM_t                            cam0_req_item;
     SDTLB_REQ_ITEM_t                            cam1_req_item;
-    logic                                       cam0_req_allow;
-    logic                                       cam1_req_allow;
-    logic                                       cam0_req_en;
-    logic                                       cam1_req_en;
-    logic                                       cam0_rsp_en;
-    logic                                       cam1_rsp_en;
-    logic [CAM_RSP_CREDIT_WIDTH-1:0]            cam0_rsp_credit;
-    logic [CAM_RSP_CREDIT_WIDTH-1:0]            cam1_rsp_credit;
+    logic                                       cam0_req_ready_en;
+    logic                                       cam1_req_ready_en;
 
     logic                                       cam0_hit_en;
     SDTLB_REQ_ITEM_t                            cam0_hit_req_item;
@@ -165,37 +157,57 @@ import sdior_pkg::*;
     // =====================================================================
     logic                                       cam0_slmd_in_ready;
     logic                                       cam1_slmd_in_ready;
+    logic                                       cam0_slmd_almost_full;
+    logic                                       cam1_slmd_almost_full;
 
     // =====================================================================
-    // CAM 请求: 组装 SDTLB 请求, 并用响应在途容量 / SDMQ 将满反压
+    // SLMD_CALC 输入 / 输出 item
+    // =====================================================================
+    SDTLB_REQ_ITEM_t                            sdmq_slmd_in_req_item;
+    SDTLB_TAG_ITEM_t                            sdmq_slmd_in_tag_item;
+    SDTLB_DATA_ITEM_t                           sdmq_slmd_in_data_item;
+    SDTLB_REQ_ITEM_t                            sdmq_slmd_out_req_item;
+    SDTLB_DATA_ITEM_t                           sdmq_slmd_out_data_item;
+
+    SDTLB_REQ_ITEM_t                            cam0_slmd_out_req_item;
+    SDTLB_DATA_ITEM_t                           cam0_slmd_out_data_item;
+    SDTLB_REQ_ITEM_t                            cam1_slmd_out_req_item;
+    SDTLB_DATA_ITEM_t                           cam1_slmd_out_data_item;
+
+    // =====================================================================
+    // CAM 请求: 组装 SDTLB 请求, 并用响应浅 FIFO 将满 / SDMQ 将满反压
     // =====================================================================
     assign cam0_req_item.id = cam0_req_id;
     assign cam0_req_item.pa = cam0_req_pa;
     assign cam1_req_item.id = cam1_req_id;
     assign cam1_req_item.pa = cam1_req_pa;
 
-    assign cam0_req_en = cam0_req_valid && cam0_req_ready;
-    assign cam1_req_en = cam1_req_valid && cam1_req_ready;
-    assign cam0_rsp_en = cam0_rsp_valid && cam0_rsp_ready;
-    assign cam1_rsp_en = cam1_rsp_valid && cam1_rsp_ready;
+    assign cam0_req_ready_en = !cam0_slmd_almost_full && !sdmq_almost_full;
+    assign cam1_req_ready_en = !cam1_slmd_almost_full && !sdmq_almost_full;
 
-    // 未命中 / 响应握手当拍释放的名额可以立刻给新的请求使用 (与 FIFO 同拍读写一致)
-    assign cam0_req_allow = ((cam0_rsp_credit != '0) || cam0_miss_en || cam0_rsp_en) &&
-                            !sdmq_almost_full;
-    assign cam1_req_allow = ((cam1_rsp_credit != '0) || cam1_miss_en || cam1_rsp_en) &&
-                            !sdmq_almost_full;
+    // SDMQ 响应拼成 SLMD_CALC 的 req/tag/data item
+    assign sdmq_slmd_in_req_item.id            = sdmq_pop_item.req_id;
+    assign sdmq_slmd_in_req_item.pa            = sdmq_pop_item.req_pa;
+    assign sdmq_slmd_in_tag_item.pa_base       = sdmq_pop_item.pw_pa_base;
+    assign sdmq_slmd_in_tag_item.pa_up         = '0; // SDMQ 条目未保存 pa_up, SLA 计算不需要
+    assign sdmq_slmd_in_data_item.eid          = sdmq_pop_item.pw_eid;
+    assign sdmq_slmd_in_data_item.handle_id    = sdmq_pop_item.pw_handle_id;
+    assign sdmq_slmd_in_data_item.handle_value = sdmq_pop_item.pw_handle_value;
+    assign sdmq_slmd_in_data_item.s_pfn        = sdmq_pop_item.pw_s_pfn;
 
-    // 请求握手时占用 1 个在途名额; 未命中在 miss 拍归还, 命中在响应握手拍归还
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            cam0_rsp_credit <= CAM_RSP_CREDIT_MAX;
-            cam1_rsp_credit <= CAM_RSP_CREDIT_MAX;
-        end
-        else begin
-            cam0_rsp_credit <= cam0_rsp_credit - cam0_req_en + cam0_miss_en + cam0_rsp_en;
-            cam1_rsp_credit <= cam1_rsp_credit - cam1_req_en + cam1_miss_en + cam1_rsp_en;
-        end
-    end
+    // SLMD_CALC 输出 item 拼成响应接口字段
+    assign cam0_rsp_id           = cam0_slmd_out_req_item.id;
+    assign cam0_rsp_eid          = cam0_slmd_out_data_item.eid;
+    assign cam0_rsp_handle_id    = cam0_slmd_out_data_item.handle_id;
+    assign cam0_rsp_handle_value = cam0_slmd_out_data_item.handle_value;
+    assign cam1_rsp_id           = cam1_slmd_out_req_item.id;
+    assign cam1_rsp_eid          = cam1_slmd_out_data_item.eid;
+    assign cam1_rsp_handle_id    = cam1_slmd_out_data_item.handle_id;
+    assign cam1_rsp_handle_value = cam1_slmd_out_data_item.handle_value;
+    assign sdmq_rsp_id           = sdmq_slmd_out_req_item.id;
+    assign sdmq_rsp_eid          = sdmq_slmd_out_data_item.eid;
+    assign sdmq_rsp_handle_id    = sdmq_slmd_out_data_item.handle_id;
+    assign sdmq_rsp_handle_value = sdmq_slmd_out_data_item.handle_value;
 
     // =====================================================================
     // SDTLB
@@ -204,7 +216,7 @@ import sdior_pkg::*;
         .clk                (clk                        ),
         .rst_n              (rst_n                      ),
 
-        .cam0_req_ready_en  (cam0_req_allow             ),
+        .cam0_req_ready_en  (cam0_req_ready_en          ),
         .cam0_req_valid     (cam0_req_valid             ),
         .cam0_req_ready     (cam0_req_ready             ),
         .cam0_req_item      (cam0_req_item              ),
@@ -215,7 +227,7 @@ import sdior_pkg::*;
         .cam0_miss_en       (cam0_miss_en               ),
         .cam0_miss_item     (cam0_miss_item             ),
 
-        .cam1_req_ready_en  (cam1_req_allow             ),
+        .cam1_req_ready_en  (cam1_req_ready_en          ),
         .cam1_req_valid     (cam1_req_valid             ),
         .cam1_req_ready     (cam1_req_ready             ),
         .cam1_req_item      (cam1_req_item              ),
@@ -329,29 +341,25 @@ import sdior_pkg::*;
     // SLMD_CALC_CAM[0]
     // =====================================================================
     slmd_calc #(
-        .PIPE_STAGES    (CAM_SLMD_PIPE_STAGES       )
+        .FIFO_DEPTH     (CAM_SLMD_FIFO_DEPTH        )
     ) u_slmd_calc_cam0 (
         .clk            (clk                        ),
         .rst_n          (rst_n                      ),
 
         .in_valid       (cam0_hit_en                ),
         .in_ready       (cam0_slmd_in_ready         ),
-        .in_id          (cam0_hit_req_item.id       ),
-        .in_pa          (cam0_hit_req_item.pa       ),
-        .in_pa_base     (cam0_hit_tag_item.pa_base  ),
-        .in_eid         (cam0_hit_data_item.eid     ),
-        .in_handle_id   (cam0_hit_data_item.handle_id   ),
-        .in_handle_value(cam0_hit_data_item.handle_value),
-        .in_s_pfn       (cam0_hit_data_item.s_pfn   ),
+        .almost_full    (cam0_slmd_almost_full      ),
+        .in_req_item    (cam0_hit_req_item          ),
+        .in_tag_item    (cam0_hit_tag_item          ),
+        .in_data_item   (cam0_hit_data_item         ),
         .in_err         ('0                         ),
         .in_flushed     (1'b0                       ),
 
         .out_valid      (cam0_rsp_valid             ),
         .out_ready      (cam0_rsp_ready             ),
-        .out_id         (cam0_rsp_id                ),
-        .out_eid        (cam0_rsp_eid               ),
-        .out_handle_id  (cam0_rsp_handle_id         ),
-        .out_handle_value(cam0_rsp_handle_value     ),
+        .out_req_item   (cam0_slmd_out_req_item     ),
+        .out_tag_item   (                           ),
+        .out_data_item  (cam0_slmd_out_data_item    ),
         .out_sla        (cam0_rsp_sla               ),
         .out_err        (                           ),
         .out_flushed    (                           )
@@ -361,29 +369,25 @@ import sdior_pkg::*;
     // SLMD_CALC_CAM[1]
     // =====================================================================
     slmd_calc #(
-        .PIPE_STAGES    (CAM_SLMD_PIPE_STAGES       )
+        .FIFO_DEPTH     (CAM_SLMD_FIFO_DEPTH        )
     ) u_slmd_calc_cam1 (
         .clk            (clk                        ),
         .rst_n          (rst_n                      ),
 
         .in_valid       (cam1_hit_en                ),
         .in_ready       (cam1_slmd_in_ready         ),
-        .in_id          (cam1_hit_req_item.id       ),
-        .in_pa          (cam1_hit_req_item.pa       ),
-        .in_pa_base     (cam1_hit_tag_item.pa_base  ),
-        .in_eid         (cam1_hit_data_item.eid     ),
-        .in_handle_id   (cam1_hit_data_item.handle_id   ),
-        .in_handle_value(cam1_hit_data_item.handle_value),
-        .in_s_pfn       (cam1_hit_data_item.s_pfn   ),
+        .almost_full    (cam1_slmd_almost_full      ),
+        .in_req_item    (cam1_hit_req_item          ),
+        .in_tag_item    (cam1_hit_tag_item          ),
+        .in_data_item   (cam1_hit_data_item         ),
         .in_err         ('0                         ),
         .in_flushed     (1'b0                       ),
 
         .out_valid      (cam1_rsp_valid             ),
         .out_ready      (cam1_rsp_ready             ),
-        .out_id         (cam1_rsp_id                ),
-        .out_eid        (cam1_rsp_eid               ),
-        .out_handle_id  (cam1_rsp_handle_id         ),
-        .out_handle_value(cam1_rsp_handle_value     ),
+        .out_req_item   (cam1_slmd_out_req_item     ),
+        .out_tag_item   (                           ),
+        .out_data_item  (cam1_slmd_out_data_item    ),
         .out_sla        (cam1_rsp_sla               ),
         .out_err        (                           ),
         .out_flushed    (                           )
@@ -393,29 +397,25 @@ import sdior_pkg::*;
     // SLMD_CALC_SDMQ
     // =====================================================================
     slmd_calc #(
-        .PIPE_STAGES    (1                          )
+        .FIFO_DEPTH     (0                          )
     ) u_slmd_calc_sdmq (
         .clk            (clk                        ),
         .rst_n          (rst_n                      ),
 
         .in_valid       (sdmq_pop_valid             ),
         .in_ready       (sdmq_pop_ready             ),
-        .in_id          (sdmq_pop_item.req_id       ),
-        .in_pa          (sdmq_pop_item.req_pa       ),
-        .in_pa_base     (sdmq_pop_item.pw_pa_base   ),
-        .in_eid         (sdmq_pop_item.pw_eid       ),
-        .in_handle_id   (sdmq_pop_item.pw_handle_id ),
-        .in_handle_value(sdmq_pop_item.pw_handle_value),
-        .in_s_pfn       (sdmq_pop_item.pw_s_pfn     ),
+        .almost_full    (                           ),
+        .in_req_item    (sdmq_slmd_in_req_item      ),
+        .in_tag_item    (sdmq_slmd_in_tag_item      ),
+        .in_data_item   (sdmq_slmd_in_data_item     ),
         .in_err         (sdmq_pop_item.pw_err       ),
         .in_flushed     (sdmq_pop_item.flushed      ),
 
         .out_valid      (sdmq_rsp_valid             ),
         .out_ready      (sdmq_rsp_ready             ),
-        .out_id         (sdmq_rsp_id                ),
-        .out_eid        (sdmq_rsp_eid               ),
-        .out_handle_id  (sdmq_rsp_handle_id         ),
-        .out_handle_value(sdmq_rsp_handle_value     ),
+        .out_req_item   (sdmq_slmd_out_req_item     ),
+        .out_tag_item   (                           ),
+        .out_data_item  (sdmq_slmd_out_data_item    ),
         .out_sla        (sdmq_rsp_sla               ),
         .out_err        (sdmq_rsp_err               ),
         .out_flushed    (sdmq_rsp_flushed           )
@@ -425,14 +425,12 @@ import sdior_pkg::*;
     // =====================================================================
     // CAM 请求 / 响应
     // =====================================================================
-    `assert_clk(a_cam0_req_credit,
-                (cam0_req_en |-> ((cam0_rsp_credit != '0) || cam0_miss_en || cam0_rsp_en)))
-    `assert_clk(a_cam1_req_credit,
-                (cam1_req_en |-> ((cam1_rsp_credit != '0) || cam1_miss_en || cam1_rsp_en)))
-    `assert_clk(a_cam0_credit_range, (cam0_rsp_credit <= CAM_RSP_CREDIT_MAX))
-    `assert_clk(a_cam1_credit_range, (cam1_rsp_credit <= CAM_RSP_CREDIT_MAX))
     `assert_clk(a_cam0_hit_accept, (cam0_hit_en |-> cam0_slmd_in_ready))
     `assert_clk(a_cam1_hit_accept, (cam1_hit_en |-> cam1_slmd_in_ready))
+
+    // 响应浅 FIFO 将满时反压请求
+    `assert_clk(a_cam0_fifo_almost_full_blocks, (cam0_slmd_almost_full |-> !cam0_req_ready))
+    `assert_clk(a_cam1_fifo_almost_full_blocks, (cam1_slmd_almost_full |-> !cam1_req_ready))
 
     // SDMQ 将满时两路 CAM 请求都不应被接收
     `assert_clk(a_almost_full_blocks_cam0, (sdmq_almost_full |-> !cam0_req_ready))

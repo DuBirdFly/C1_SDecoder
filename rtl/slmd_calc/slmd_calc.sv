@@ -2,133 +2,172 @@
 `include "sdecoder_pkg.svh"
 `default_nettype none
 
-// SLMD 计算与输出流水
+// SLMD 计算与输出缓存
+//   - 输入用 SDTLB 的 req/tag/data item
 //   - 用 PA、PA_Base、S_PFN 计算 SLA
-//   - 把响应字段拼成 SLMD, 经过 PIPE_STAGES 级弹性流水后输出
-//   - PIPE_STAGES 级流水同时提供 PIPE_STAGES 个在途容量, 调用方用 in_ready 反压
+//   - FIFO_DEPTH > 0: 输出端带浅 FIFO (FIFO_DEPTH 项存储 + 1 项输出寄存)
+//       用于缓存在途、响应端暂时取不走的数据; almost_full 供顶层反压请求
+//   - FIFO_DEPTH == 0: 只保留 1 项输出寄存 (SDMQ 响应通路)
 
 module slmd_calc
 import sdecoder_pkg::*;
 #(
-    parameter PIPE_STAGES = 1
+    parameter FIFO_DEPTH = 0
 )(
     input  logic                                clk,
     input  logic                                rst_n,
 
     input  logic                                in_valid,
     output logic                                in_ready,
-    input  logic [REQ_ID_WIDTH-1:0]             in_id,
-    input  logic [PA_WIDTH-1:0]                 in_pa,
-    input  logic [PA_BASE_WIDTH-1:0]            in_pa_base,
-    input  logic [EID_WIDTH-1:0]                in_eid,
-    input  logic [HANDLE_ID_WIDTH-1:0]          in_handle_id,
-    input  logic [HANDLE_VALUE_WIDTH-1:0]       in_handle_value,
-    input  logic [S_PFN_WIDTH-1:0]              in_s_pfn,
+    output logic                                almost_full,
+    input  SDTLB_REQ_ITEM_t                     in_req_item,
+    input  SDTLB_TAG_ITEM_t                     in_tag_item,
+    input  SDTLB_DATA_ITEM_t                    in_data_item,
     input  logic [SDMQ_RSP_ERR_WIDTH-1:0]       in_err,
     input  logic                                in_flushed,
 
     output logic                                out_valid,
     input  logic                                out_ready,
-    output logic [REQ_ID_WIDTH-1:0]             out_id,
-    output logic [EID_WIDTH-1:0]                out_eid,
-    output logic [HANDLE_ID_WIDTH-1:0]          out_handle_id,
-    output logic [HANDLE_VALUE_WIDTH-1:0]       out_handle_value,
+    output SDTLB_REQ_ITEM_t                     out_req_item,
+    output SDTLB_TAG_ITEM_t                     out_tag_item,
+    output SDTLB_DATA_ITEM_t                    out_data_item,
     output logic [SLA_WIDTH-1:0]                out_sla,
     output logic [SDMQ_RSP_ERR_WIDTH-1:0]       out_err,
     output logic                                out_flushed
 );
 
     typedef struct packed {
-        logic [REQ_ID_WIDTH-1:0]        id;
-        logic [EID_WIDTH-1:0]           eid;
-        logic [HANDLE_ID_WIDTH-1:0]     handle_id;
-        logic [HANDLE_VALUE_WIDTH-1:0]  handle_value;
+        SDTLB_REQ_ITEM_t                req_item;
+        SDTLB_TAG_ITEM_t                tag_item;
+        SDTLB_DATA_ITEM_t               data_item;
         logic [SLA_WIDTH-1:0]           sla;
         logic [SDMQ_RSP_ERR_WIDTH-1:0]  err;
         logic                           flushed;
     } SLMD_CALC_ITEM_t;
 
+    localparam FIFO_PTR_WIDTH   = (FIFO_DEPTH > 1) ? $clog2(FIFO_DEPTH) : 1;
+    localparam FIFO_COUNT_WIDTH = (FIFO_DEPTH > 0) ? $clog2(FIFO_DEPTH + 2) : 1;
+    localparam FIFO_MEM_DEPTH   = (FIFO_DEPTH > 0) ? FIFO_DEPTH : 1;
+
     SLMD_CALC_ITEM_t                in_item;
-    SLMD_CALC_ITEM_t                pipe_item [PIPE_STAGES];
-    logic [PIPE_STAGES-1:0]         pipe_valid;
-    logic [PIPE_STAGES-1:0]         pipe_ready;
+    SLMD_CALC_ITEM_t                out_item_q;
+    SLMD_CALC_ITEM_t                fifo_mem [FIFO_MEM_DEPTH];
+    logic                           out_valid_q;
 
     wire [S_PFN_WIDTH-1:0]          sla_base;
     wire [SLA_WIDTH-1:0]            sla;
 
     // SLA[52:30] = S_PFN[52:30] + (PA[34:30] - PA_Base[34:30])
     // SLA[29:0]  = PA[29:0]
-    assign sla_base = in_s_pfn + in_pa[PA_BASE_LSB +: PA_UP_WIDTH] - in_pa_base[PA_UP_WIDTH-1:0];
-    assign sla      = {sla_base, in_pa[PA_BASE_LSB-1:0]};
+    assign sla_base = in_data_item.s_pfn + in_req_item.pa[PA_BASE_LSB +: PA_UP_WIDTH] - in_tag_item.pa_base[PA_UP_WIDTH-1:0];
+    assign sla      = {sla_base, in_req_item.pa[PA_BASE_LSB-1:0]};
 
     always_comb begin
-        in_item.id           = in_id;
-        in_item.eid          = in_eid;
-        in_item.handle_id    = in_handle_id;
-        in_item.handle_value = in_handle_value;
-        in_item.sla          = sla;
-        in_item.err          = in_err;
-        in_item.flushed      = in_flushed;
+        in_item.req_item  = in_req_item;
+        in_item.tag_item  = in_tag_item;
+        in_item.data_item = in_data_item;
+        in_item.sla       = sla;
+        in_item.err       = in_err;
+        in_item.flushed   = in_flushed;
     end
 
-    // 弹性流水: 从输出端向输入端逐级给出 ready
-    assign pipe_ready[PIPE_STAGES-1] = ~pipe_valid[PIPE_STAGES-1] | out_ready;
-    for (genvar genvar_i = 0; genvar_i < PIPE_STAGES - 1; genvar_i++) begin : g_ready
-        assign pipe_ready[genvar_i] = ~pipe_valid[genvar_i] | pipe_ready[genvar_i+1];
-    end
+    assign out_valid      = out_valid_q;
+    assign out_req_item   = out_item_q.req_item;
+    assign out_tag_item   = out_item_q.tag_item;
+    assign out_data_item  = out_item_q.data_item;
+    assign out_sla        = out_item_q.sla;
+    assign out_err        = out_item_q.err;
+    assign out_flushed    = out_item_q.flushed;
 
-    assign in_ready = pipe_ready[0];
+    generate
+        if (FIFO_DEPTH == 0) begin : g_no_fifo
+            // 只有 1 项输出寄存: 输入握手当拍写入, 下一拍输出
+            assign in_ready    = ~out_valid_q | out_ready;
+            assign almost_full = 1'b0;
 
-    assign out_valid      = pipe_valid[PIPE_STAGES-1];
-    assign out_id         = pipe_item[PIPE_STAGES-1].id;
-    assign out_eid        = pipe_item[PIPE_STAGES-1].eid;
-    assign out_handle_id  = pipe_item[PIPE_STAGES-1].handle_id;
-    assign out_handle_value = pipe_item[PIPE_STAGES-1].handle_value;
-    assign out_sla        = pipe_item[PIPE_STAGES-1].sla;
-    assign out_err        = pipe_item[PIPE_STAGES-1].err;
-    assign out_flushed    = pipe_item[PIPE_STAGES-1].flushed;
-
-    for (genvar genvar_i = 0; genvar_i < PIPE_STAGES; genvar_i++) begin : g_pipe
-        if (genvar_i == 0) begin : g_first
             always_ff @(posedge clk or negedge rst_n) begin
                 if (!rst_n) begin
-                    pipe_valid[genvar_i] <= 1'b0;
+                    out_valid_q <= 1'b0;
                 end
-                else if (pipe_ready[genvar_i]) begin
-                    pipe_valid[genvar_i] <= in_valid;
+                else if (in_valid && in_ready) begin
+                    out_valid_q <= 1'b1;
+                end
+                else if (out_ready) begin
+                    out_valid_q <= 1'b0;
                 end
             end
 
             always_ff @(posedge clk) begin
-                if (pipe_ready[genvar_i] && in_valid) begin
-                    pipe_item[genvar_i] <= in_item;
+                if (in_valid && in_ready) begin
+                    out_item_q <= in_item;
                 end
             end
         end
-        else begin : g_next
+        else begin : g_fifo
+            // 浅 FIFO: FIFO_DEPTH 项存储 + 1 项输出寄存
+            // 写入 FIFO 后下一拍搬到输出寄存, 无阻塞时从输入到输出固定 2 拍
+            logic [FIFO_PTR_WIDTH-1:0]      wr_ptr;
+            logic [FIFO_PTR_WIDTH-1:0]      rd_ptr;
+            logic [FIFO_COUNT_WIDTH-1:0]    fifo_count;
+            logic [FIFO_COUNT_WIDTH-1:0]    occupancy;
+            logic                           read_en;
+            logic                           write_en;
+
+            assign occupancy   = fifo_count + out_valid_q;
+            assign almost_full = (occupancy >= FIFO_DEPTH);
+            assign read_en     = (~out_valid_q | out_ready) && (fifo_count != '0);
+            assign in_ready    = (fifo_count < FIFO_DEPTH);
+            assign write_en    = in_valid && in_ready;
+
             always_ff @(posedge clk or negedge rst_n) begin
                 if (!rst_n) begin
-                    pipe_valid[genvar_i] <= 1'b0;
+                    wr_ptr     <= '0;
+                    rd_ptr     <= '0;
+                    fifo_count <= '0;
                 end
-                else if (pipe_ready[genvar_i]) begin
-                    pipe_valid[genvar_i] <= pipe_valid[genvar_i-1];
+                else begin
+                    if (write_en) begin
+                        wr_ptr <= (wr_ptr == FIFO_DEPTH - 1) ? '0 : wr_ptr + 1'b1;
+                    end
+                    if (read_en) begin
+                        rd_ptr <= (rd_ptr == FIFO_DEPTH - 1) ? '0 : rd_ptr + 1'b1;
+                    end
+                    fifo_count <= fifo_count + write_en - read_en;
                 end
             end
 
             always_ff @(posedge clk) begin
-                if (pipe_ready[genvar_i] && pipe_valid[genvar_i-1]) begin
-                    pipe_item[genvar_i] <= pipe_item[genvar_i-1];
+                if (write_en) begin
+                    fifo_mem[wr_ptr] <= in_item;
+                end
+            end
+
+            always_ff @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    out_valid_q <= 1'b0;
+                end
+                else if (read_en) begin
+                    out_valid_q <= 1'b1;
+                end
+                else if (out_ready) begin
+                    out_valid_q <= 1'b0;
+                end
+            end
+
+            always_ff @(posedge clk) begin
+                if (read_en) begin
+                    out_item_q <= fifo_mem[rd_ptr];
                 end
             end
         end
-    end
+    endgenerate
 
 `ifdef SDECODER_RTL_ASSERTIONS_ALL_EN
     `assert_clk(a_out_valid_hold,
                 ((out_valid & !out_ready) |=> out_valid))
     `assert_clk(a_out_item_stable,
                 ((out_valid & !out_ready) |=>
-                 $stable({out_id, out_eid, out_handle_id, out_handle_value,
+                 $stable({out_req_item, out_tag_item, out_data_item,
                           out_sla, out_err, out_flushed})))
 `endif
 
