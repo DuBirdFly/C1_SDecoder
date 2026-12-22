@@ -5,7 +5,7 @@
 //
 // 时序口径 (与 RTL 一致):
 //   查表   : 请求被接受 (valid & ready) 的那一拍按"当时的模型状态"预测结果;
-//            第 1 拍出未命中请求 (miss_item), 第 1 拍也出命中响应 (hit_en + hit_item)
+//            第 1 拍出未命中请求 (miss_item), 第 1 拍也出命中响应 (hit_en + hit_req/tag/data_item)
 //   装填   : 被接受后 3 拍才可见 (T+2 置 valid, T+3 写完 DATA); 在途期间用 occ[] 占住目标,
 //            选目标规则同 sdtlb_fill_pointer (空闲优先取最低位, 满表时用轮转指针并步进)
 //   置无效 : flush_en 是单拍脉冲, 当拍锁存参数, 下一拍清条目, 所以第 2 拍起模型里就查不到;
@@ -200,11 +200,18 @@ class SdtlbScb extends uvm_scoreboard;
     // exp_req: 这一拍是否有一笔"到期的"查表请求; exp.hit: 它是否命中.
     // hit_en 只表示命中响应 (未命中的那笔只有 +1 拍的 miss 请求), 所以只有命中才该有响应
     function void check_one(input string port, input exp_t exp, input bit exp_req,
-                            input logic act_en, input SDTLB_HIT_ITEM_t act_item);
+                            input logic act_en,
+                            input SDTLB_REQ_ITEM_t act_req_item,
+                            input SDTLB_TAG_ITEM_t act_tag_item,
+                            input SDTLB_DATA_ITEM_t act_data_item);
         if (!(exp_req && exp.hit)) begin
             if (act_en) begin
                 err_cnt++;
-                `uvm_error("SCB_HIT", $sformatf("%s 第 %0d 拍多出响应: %h", port, cycle, act_item))
+                `uvm_error(
+                    "SCB_HIT",
+                    $sformatf("%s 第 %0d 拍多出响应: req=%h tag=%h data=%h",
+                              port, cycle, act_req_item, act_tag_item, act_data_item)
+                )
             end
             return;
         end
@@ -219,32 +226,32 @@ class SdtlbScb extends uvm_scoreboard;
         end
 
         hit_cnt++;
-        if (act_item.req_item.id !== exp.id) begin
+        if (act_req_item.id !== exp.id) begin
             err_cnt++;
             `uvm_error(
                 "SCB_HIT",
-                $sformatf("%s 响应的 id 不对: %0d / exp %0d", port, act_item.req_item.id, exp.id)
+                $sformatf("%s 响应的 id 不对: %0d / exp %0d", port, act_req_item.id, exp.id)
             )
         end
-        if (act_item.req_item.pa !== exp.pa) begin
+        if (act_req_item.pa !== exp.pa) begin
             err_cnt++;
             `uvm_error(
                 "SCB_HIT",
-                $sformatf("%s 响应的 pa 不对: 0x%0h / exp 0x%0h", port, act_item.req_item.pa, exp.pa)
+                $sformatf("%s 响应的 pa 不对: 0x%0h / exp 0x%0h", port, act_req_item.pa, exp.pa)
             )
         end
-        if (act_item.tag_item !== exp.tag) begin
+        if (act_tag_item !== exp.tag) begin
             err_cnt++;
             `uvm_error(
                 "SCB_HIT",
-                $sformatf("%s tag 不对: %h / exp %h", port, act_item.tag_item, exp.tag)
+                $sformatf("%s tag 不对: %h / exp %h", port, act_tag_item, exp.tag)
             )
         end
-        if (act_item.data_item !== exp.data) begin
+        if (act_data_item !== exp.data) begin
             err_cnt++;
             `uvm_error(
                 "SCB_HIT",
-                $sformatf("%s data 不对: %h / exp %h", port, act_item.data_item, exp.data)
+                $sformatf("%s data 不对: %h / exp %h", port, act_data_item, exp.data)
             )
         end
     endfunction
@@ -259,7 +266,8 @@ class SdtlbScb extends uvm_scoreboard;
             exp    = hitq0.pop_front();
             exp_en = 1'b1;
         end
-        check_one("cam0", exp, exp_en, tr.cam0_hit_en, tr.cam0_hit_item);
+        check_one("cam0", exp, exp_en, tr.cam0_hit_en,
+                  tr.cam0_hit_req_item, tr.cam0_hit_tag_item, tr.cam0_hit_data_item);
 
         // cam1
         exp_en = 1'b0;
@@ -267,7 +275,8 @@ class SdtlbScb extends uvm_scoreboard;
             exp    = hitq1.pop_front();
             exp_en = 1'b1;
         end
-        check_one("cam1", exp, exp_en, tr.cam1_hit_en, tr.cam1_hit_item);
+        check_one("cam1", exp, exp_en, tr.cam1_hit_en,
+                  tr.cam1_hit_req_item, tr.cam1_hit_tag_item, tr.cam1_hit_data_item);
     endfunction
 
     function void check_miss_one(input string port, input exp_t exp, input bit exp_en,

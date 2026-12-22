@@ -16,7 +16,9 @@ import sdecoder_pkg::*;
     input  logic                    cam0_req_ready,
     input  SDTLB_REQ_ITEM_t         cam0_req_item,
     input  logic                    cam0_hit_en,
-    input  SDTLB_HIT_ITEM_t         cam0_hit_item,
+    input  SDTLB_REQ_ITEM_t         cam0_hit_req_item,
+    input  SDTLB_TAG_ITEM_t         cam0_hit_tag_item,
+    input  SDTLB_DATA_ITEM_t        cam0_hit_data_item,
     input  logic                    cam0_miss_en,
     input  SDTLB_REQ_ITEM_t         cam0_miss_item,
 
@@ -24,7 +26,9 @@ import sdecoder_pkg::*;
     input  logic                    cam1_req_ready,
     input  SDTLB_REQ_ITEM_t         cam1_req_item,
     input  logic                    cam1_hit_en,
-    input  SDTLB_HIT_ITEM_t         cam1_hit_item,
+    input  SDTLB_REQ_ITEM_t         cam1_hit_req_item,
+    input  SDTLB_TAG_ITEM_t         cam1_hit_tag_item,
+    input  SDTLB_DATA_ITEM_t        cam1_hit_data_item,
     input  logic                    cam1_miss_en,
     input  SDTLB_REQ_ITEM_t         cam1_miss_item,
 
@@ -49,7 +53,9 @@ import sdecoder_pkg::*;
         input cam0_req_ready;
         input cam0_req_item;
         input cam0_hit_en;
-        input cam0_hit_item;
+        input cam0_hit_req_item;
+        input cam0_hit_tag_item;
+        input cam0_hit_data_item;
         input cam0_miss_en;
         input cam0_miss_item;
 
@@ -57,7 +63,9 @@ import sdecoder_pkg::*;
         input cam1_req_ready;
         input cam1_req_item;
         input cam1_hit_en;
-        input cam1_hit_item;
+        input cam1_hit_req_item;
+        input cam1_hit_tag_item;
+        input cam1_hit_data_item;
         input cam1_miss_en;
         input cam1_miss_item;
 

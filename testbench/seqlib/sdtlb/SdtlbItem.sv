@@ -32,14 +32,18 @@ class SdtlbItem extends uvm_sequence_item;
         `uvm_field_int (cam0_req_ready,                   UVM_ALL_ON)
         `uvm_field_int (cam0_req_item,                    UVM_ALL_ON)
         `uvm_field_int (cam0_hit_en,                      UVM_ALL_ON)
-        `uvm_field_int (cam0_hit_item,                    UVM_ALL_ON)
+        `uvm_field_int (cam0_hit_req_item,                UVM_ALL_ON)
+        `uvm_field_int (cam0_hit_tag_item,                UVM_ALL_ON)
+        `uvm_field_int (cam0_hit_data_item,               UVM_ALL_ON)
         `uvm_field_int (cam0_miss_en,                     UVM_ALL_ON)
         `uvm_field_int (cam0_miss_item,                   UVM_ALL_ON)
         `uvm_field_int (cam1_req_valid,                   UVM_ALL_ON)
         `uvm_field_int (cam1_req_ready,                   UVM_ALL_ON)
         `uvm_field_int (cam1_req_item,                    UVM_ALL_ON)
         `uvm_field_int (cam1_hit_en,                      UVM_ALL_ON)
-        `uvm_field_int (cam1_hit_item,                    UVM_ALL_ON)
+        `uvm_field_int (cam1_hit_req_item,                UVM_ALL_ON)
+        `uvm_field_int (cam1_hit_tag_item,                UVM_ALL_ON)
+        `uvm_field_int (cam1_hit_data_item,               UVM_ALL_ON)
         `uvm_field_int (cam1_miss_en,                     UVM_ALL_ON)
         `uvm_field_int (cam1_miss_item,                   UVM_ALL_ON)
         `uvm_field_int (fill_valid,                       UVM_ALL_ON)
@@ -80,7 +84,9 @@ class SdtlbItem extends uvm_sequence_item;
     logic                               cam0_req_ready;
     SDTLB_REQ_ITEM_t                    cam0_req_item;
     logic                               cam0_hit_en;
-    SDTLB_HIT_ITEM_t                    cam0_hit_item;
+    SDTLB_REQ_ITEM_t                    cam0_hit_req_item;
+    SDTLB_TAG_ITEM_t                    cam0_hit_tag_item;
+    SDTLB_DATA_ITEM_t                   cam0_hit_data_item;
     logic                               cam0_miss_en;
     SDTLB_REQ_ITEM_t                    cam0_miss_item;
 
@@ -88,7 +94,9 @@ class SdtlbItem extends uvm_sequence_item;
     logic                               cam1_req_ready;
     SDTLB_REQ_ITEM_t                    cam1_req_item;
     logic                               cam1_hit_en;
-    SDTLB_HIT_ITEM_t                    cam1_hit_item;
+    SDTLB_REQ_ITEM_t                    cam1_hit_req_item;
+    SDTLB_TAG_ITEM_t                    cam1_hit_tag_item;
+    SDTLB_DATA_ITEM_t                   cam1_hit_data_item;
     logic                               cam1_miss_en;
     SDTLB_REQ_ITEM_t                    cam1_miss_item;
 

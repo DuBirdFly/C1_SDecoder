@@ -3,7 +3,7 @@
 
 // SDTLB 的 monitor: 逐拍采样 DUT 引脚上的握手与响应, 一拍发一个 item 给 scoreboard
 //   - 请求侧: 采 valid / ready / req_item (scoreboard 用 valid&ready 判"这一拍被接受")
-//   - 响应侧: 采 hit_en / hit_item / miss_en / miss_item (都是 st1 的输出)
+//   - 响应侧: 采 hit_en / hit_req/tag/data_item / miss_en / miss_item (都是 st1 的输出)
 //   - 装填: 采 valid / ready 与 payload; 置无效: 采单拍脉冲 flush_en 与 payload
 //   scoreboard 按拍推进参考模型 (装填 3 拍后可见、查表响应 1 拍、未命中 1 拍、置无效 2 拍生效)
 class SdtlbMon extends uvm_monitor;
@@ -37,25 +37,29 @@ class SdtlbMon extends uvm_monitor;
 
             tr = SdtlbItem::type_id::create("tr");
 
-            tr.cam0_req_valid   = (vif.mon.cam0_req_valid === 1'b1);
-            tr.cam0_req_ready   = (vif.mon.cam0_req_ready === 1'b1);
-            tr.cam0_req_item    = vif.mon.cam0_req_item;
-            tr.cam0_hit_en      = (vif.mon.cam0_hit_en === 1'b1);
-            tr.cam0_hit_item    = vif.mon.cam0_hit_item;
-            tr.cam0_miss_en     = (vif.mon.cam0_miss_en === 1'b1);
-            tr.cam0_miss_item   = vif.mon.cam0_miss_item;
+            tr.cam0_req_valid     = (vif.mon.cam0_req_valid === 1'b1);
+            tr.cam0_req_ready     = (vif.mon.cam0_req_ready === 1'b1);
+            tr.cam0_req_item      = vif.mon.cam0_req_item;
+            tr.cam0_hit_en        = (vif.mon.cam0_hit_en === 1'b1);
+            tr.cam0_hit_req_item  = vif.mon.cam0_hit_req_item;
+            tr.cam0_hit_tag_item  = vif.mon.cam0_hit_tag_item;
+            tr.cam0_hit_data_item = vif.mon.cam0_hit_data_item;
+            tr.cam0_miss_en       = (vif.mon.cam0_miss_en === 1'b1);
+            tr.cam0_miss_item     = vif.mon.cam0_miss_item;
 
-            tr.cam1_req_valid   = (vif.mon.cam1_req_valid === 1'b1);
-            tr.cam1_req_ready   = (vif.mon.cam1_req_ready === 1'b1);
-            tr.cam1_req_item    = vif.mon.cam1_req_item;
-            tr.cam1_hit_en      = (vif.mon.cam1_hit_en === 1'b1);
-            tr.cam1_hit_item    = vif.mon.cam1_hit_item;
-            tr.cam1_miss_en     = (vif.mon.cam1_miss_en === 1'b1);
-            tr.cam1_miss_item   = vif.mon.cam1_miss_item;
+            tr.cam1_req_valid     = (vif.mon.cam1_req_valid === 1'b1);
+            tr.cam1_req_ready     = (vif.mon.cam1_req_ready === 1'b1);
+            tr.cam1_req_item      = vif.mon.cam1_req_item;
+            tr.cam1_hit_en        = (vif.mon.cam1_hit_en === 1'b1);
+            tr.cam1_hit_req_item  = vif.mon.cam1_hit_req_item;
+            tr.cam1_hit_tag_item  = vif.mon.cam1_hit_tag_item;
+            tr.cam1_hit_data_item = vif.mon.cam1_hit_data_item;
+            tr.cam1_miss_en       = (vif.mon.cam1_miss_en === 1'b1);
+            tr.cam1_miss_item     = vif.mon.cam1_miss_item;
 
-            tr.fill_valid       = (vif.mon.fill_valid === 1'b1);
-            tr.fill_ready       = (vif.mon.fill_ready === 1'b1);
-            tr.fill_item        = vif.mon.fill_item;
+            tr.fill_valid = (vif.mon.fill_valid === 1'b1);
+            tr.fill_ready = (vif.mon.fill_ready === 1'b1);
+            tr.fill_item  = vif.mon.fill_item;
 
             tr.flush_en     = (vif.mon.flush_en === 1'b1);
             tr.flush_all    = (vif.mon.flush_all === 1'b1);

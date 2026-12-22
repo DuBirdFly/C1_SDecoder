@@ -17,7 +17,9 @@ import sdecoder_pkg::*;
     input  SDTLB_REQ_ITEM_t                     cam0_req_item,
 
     output logic                                cam0_hit_en,
-    output SDTLB_HIT_ITEM_t                     cam0_hit_item,
+    output SDTLB_REQ_ITEM_t                     cam0_hit_req_item,
+    output SDTLB_TAG_ITEM_t                     cam0_hit_tag_item,
+    output SDTLB_DATA_ITEM_t                    cam0_hit_data_item,
 
     output logic                                cam0_miss_en,
     output SDTLB_REQ_ITEM_t                     cam0_miss_item,
@@ -29,7 +31,9 @@ import sdecoder_pkg::*;
     input  SDTLB_REQ_ITEM_t                     cam1_req_item,
 
     output logic                                cam1_hit_en,
-    output SDTLB_HIT_ITEM_t                     cam1_hit_item,
+    output SDTLB_REQ_ITEM_t                     cam1_hit_req_item,
+    output SDTLB_TAG_ITEM_t                     cam1_hit_tag_item,
+    output SDTLB_DATA_ITEM_t                    cam1_hit_data_item,
 
     output logic                                cam1_miss_en,
     output SDTLB_REQ_ITEM_t                     cam1_miss_item,
@@ -152,19 +156,15 @@ import sdecoder_pkg::*;
     assign cam1_miss_item = cam1_req_item_st1;
 
     // 查表输出 (HIT)
-    assign cam0_hit_en    = cam0_hit_en_st1;
-    assign cam0_hit_item  = '{
-        req_item:  cam0_req_item_st1,
-        tag_item:  cam0_hit_tag_item_st1,
-        data_item: cam0_hit_data_item_st1
-    };
+    assign cam0_hit_en        = cam0_hit_en_st1;
+    assign cam0_hit_req_item  = cam0_req_item_st1;
+    assign cam0_hit_tag_item  = cam0_hit_tag_item_st1;
+    assign cam0_hit_data_item = cam0_hit_data_item_st1;
 
-    assign cam1_hit_en    = cam1_hit_en_st1;
-    assign cam1_hit_item  = '{
-        req_item:  cam1_req_item_st1,
-        tag_item:  cam1_hit_tag_item_st1,
-        data_item: cam1_hit_data_item_st1
-    };
+    assign cam1_hit_en        = cam1_hit_en_st1;
+    assign cam1_hit_req_item  = cam1_req_item_st1;
+    assign cam1_hit_tag_item  = cam1_hit_tag_item_st1;
+    assign cam1_hit_data_item = cam1_hit_data_item_st1;
 
     // 寄存器打拍 (CAM 查表通路)
     always_ff @(posedge clk or negedge rst_n) begin

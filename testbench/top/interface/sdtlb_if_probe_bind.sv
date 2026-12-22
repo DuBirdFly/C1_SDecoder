@@ -10,7 +10,9 @@ bind sdtlb sdtlb_if_probe u_sdtlb_if_probe_bind (
     .cam0_req_ready     (cam0_req_ready),
     .cam0_req_item      (cam0_req_item),
     .cam0_hit_en        (cam0_hit_en),
-    .cam0_hit_item      (cam0_hit_item),
+    .cam0_hit_req_item  (cam0_hit_req_item),
+    .cam0_hit_tag_item  (cam0_hit_tag_item),
+    .cam0_hit_data_item (cam0_hit_data_item),
     .cam0_miss_en       (cam0_miss_en),
     .cam0_miss_item     (cam0_miss_item),
 
@@ -18,7 +20,9 @@ bind sdtlb sdtlb_if_probe u_sdtlb_if_probe_bind (
     .cam1_req_ready     (cam1_req_ready),
     .cam1_req_item      (cam1_req_item),
     .cam1_hit_en        (cam1_hit_en),
-    .cam1_hit_item      (cam1_hit_item),
+    .cam1_hit_req_item  (cam1_hit_req_item),
+    .cam1_hit_tag_item  (cam1_hit_tag_item),
+    .cam1_hit_data_item (cam1_hit_data_item),
     .cam1_miss_en       (cam1_miss_en),
     .cam1_miss_item     (cam1_miss_item),
 

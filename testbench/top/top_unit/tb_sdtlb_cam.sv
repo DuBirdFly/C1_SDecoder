@@ -64,7 +64,9 @@ module tb_sdtlb_cam;
     logic                       cam0_req_ready;
     SDTLB_REQ_ITEM_t            cam0_req_item;
     logic                       cam0_hit_en;
-    SDTLB_HIT_ITEM_t            cam0_hit_item;
+    SDTLB_REQ_ITEM_t            cam0_hit_req_item;
+    SDTLB_TAG_ITEM_t            cam0_hit_tag_item;
+    SDTLB_DATA_ITEM_t           cam0_hit_data_item;
     logic                       cam0_miss_en;
     SDTLB_REQ_ITEM_t            cam0_miss_item;
 
@@ -72,7 +74,9 @@ module tb_sdtlb_cam;
     logic                       cam1_req_ready;
     SDTLB_REQ_ITEM_t            cam1_req_item;
     logic                       cam1_hit_en;
-    SDTLB_HIT_ITEM_t            cam1_hit_item;
+    SDTLB_REQ_ITEM_t            cam1_hit_req_item;
+    SDTLB_TAG_ITEM_t            cam1_hit_tag_item;
+    SDTLB_DATA_ITEM_t           cam1_hit_data_item;
     logic                       cam1_miss_en;
     SDTLB_REQ_ITEM_t            cam1_miss_item;
 
@@ -112,7 +116,9 @@ module tb_sdtlb_cam;
         .cam0_req_ready     (cam0_req_ready     ),
         .cam0_req_item      (cam0_req_item      ),
         .cam0_hit_en        (cam0_hit_en        ),
-        .cam0_hit_item      (cam0_hit_item      ),
+        .cam0_hit_req_item  (cam0_hit_req_item  ),
+        .cam0_hit_tag_item  (cam0_hit_tag_item  ),
+        .cam0_hit_data_item (cam0_hit_data_item ),
         .cam0_miss_en       (cam0_miss_en       ),
         .cam0_miss_item     (cam0_miss_item     ),
 
@@ -120,7 +126,9 @@ module tb_sdtlb_cam;
         .cam1_req_ready     (cam1_req_ready     ),
         .cam1_req_item      (cam1_req_item      ),
         .cam1_hit_en        (cam1_hit_en        ),
-        .cam1_hit_item      (cam1_hit_item      ),
+        .cam1_hit_req_item  (cam1_hit_req_item  ),
+        .cam1_hit_tag_item  (cam1_hit_tag_item  ),
+        .cam1_hit_data_item (cam1_hit_data_item ),
         .cam1_miss_en       (cam1_miss_en       ),
         .cam1_miss_item     (cam1_miss_item     ),
 
@@ -201,16 +209,16 @@ module tb_sdtlb_cam;
             exp_req_v = '{id: stim_id0(i_hit), pa: stim_pa0(i_hit)};
             if (use_cam1) begin
                 chk($sformatf("第 %0d 拍 cam1_hit_en", c), (cam1_hit_en === exp_hit_v));
-                chk($sformatf("第 %0d 拍 cam1_hit_item.req_item", c),
-                    (cam1_hit_item.req_item === exp_req_v));
+                chk($sformatf("第 %0d 拍 cam1_hit_req_item", c),
+                    (cam1_hit_req_item === exp_req_v));
             end
             else begin
                 chk($sformatf("第 %0d 拍 cam0_hit_en", c), (cam0_hit_en === exp_hit_v));
-                chk($sformatf("第 %0d 拍 cam0_hit_item.req_item", c),
-                    (cam0_hit_item.req_item === exp_req_v));
+                chk($sformatf("第 %0d 拍 cam0_hit_req_item", c),
+                    (cam0_hit_req_item === exp_req_v));
                 if (exp_hit_v) begin
-                    chk($sformatf("第 %0d 拍 cam0_hit_item.tag_item", c),  (cam0_hit_item.tag_item  === EXP_TAG));
-                    chk($sformatf("第 %0d 拍 cam0_hit_item.data_item", c), (cam0_hit_item.data_item === EXP_DATA));
+                    chk($sformatf("第 %0d 拍 cam0_hit_tag_item", c),  (cam0_hit_tag_item  === EXP_TAG));
+                    chk($sformatf("第 %0d 拍 cam0_hit_data_item", c), (cam0_hit_data_item === EXP_DATA));
                 end
             end
 
@@ -470,8 +478,8 @@ module tb_sdtlb_cam;
         cam0_req_item  <= '0;
         @(negedge clk);
         chk("淘汰目标: 仍然命中旧映射", (cam0_hit_en === 1'b1));
-        chk("淘汰目标: TAG 没被改",     (cam0_hit_item.tag_item === EXP_TAG_E0));
-        chk("淘汰目标: DATA 没被写坏",  (cam0_hit_item.data_item === EXP_DATA_E0));
+        chk("淘汰目标: TAG 没被改",     (cam0_hit_tag_item  === EXP_TAG_E0));
+        chk("淘汰目标: DATA 没被写坏",  (cam0_hit_data_item === EXP_DATA_E0));
 
         // ------------------------------------------------------------------
         $display("");

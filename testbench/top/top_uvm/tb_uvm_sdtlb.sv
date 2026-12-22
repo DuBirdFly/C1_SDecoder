@@ -29,7 +29,9 @@ module tb_uvm_sdtlb;
         .cam0_req_ready     (sdtlb_if.cam0_req_ready    ),
         .cam0_req_item      (sdtlb_if.cam0_req_item     ),
         .cam0_hit_en        (sdtlb_if.cam0_hit_en       ),
-        .cam0_hit_item      (sdtlb_if.cam0_hit_item     ),
+        .cam0_hit_req_item  (sdtlb_if.cam0_hit_req_item ),
+        .cam0_hit_tag_item  (sdtlb_if.cam0_hit_tag_item ),
+        .cam0_hit_data_item (sdtlb_if.cam0_hit_data_item),
         .cam0_miss_en       (sdtlb_if.cam0_miss_en      ),
         .cam0_miss_item     (sdtlb_if.cam0_miss_item    ),
 
@@ -37,7 +39,9 @@ module tb_uvm_sdtlb;
         .cam1_req_ready     (sdtlb_if.cam1_req_ready    ),
         .cam1_req_item      (sdtlb_if.cam1_req_item     ),
         .cam1_hit_en        (sdtlb_if.cam1_hit_en       ),
-        .cam1_hit_item      (sdtlb_if.cam1_hit_item     ),
+        .cam1_hit_req_item  (sdtlb_if.cam1_hit_req_item ),
+        .cam1_hit_tag_item  (sdtlb_if.cam1_hit_tag_item ),
+        .cam1_hit_data_item (sdtlb_if.cam1_hit_data_item),
         .cam1_miss_en       (sdtlb_if.cam1_miss_en      ),
         .cam1_miss_item     (sdtlb_if.cam1_miss_item    ),
 
