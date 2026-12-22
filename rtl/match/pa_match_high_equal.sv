@@ -4,7 +4,7 @@
 
 // PA 高 13 位 (PA[47:35]) 完全匹配, 即 32GB 段号相等
 // pa 为全宽 PA, pa_base 为 PA[47:30] 形式
-module pa_high_eq_match
+module pa_match_high_equal
 import sdecoder_pkg::*;
 (
     input  logic [PA_BASE_WIDTH-1:0]    pa_base,

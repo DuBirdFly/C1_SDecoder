@@ -65,9 +65,9 @@ import sdpwu_pkg::*;
 
     wire pte_l1_illegal;
     wire pte_l1_hit;
-    wire pte_l1_range_match;
-    wire pte_l1_high_match;
-    wire pte_l1_low_match;
+    wire pte_l1_match;
+    wire pte_l1_match_high_equal;
+    wire pte_l1_match_low_range;
 
     wire [PA_WIDTH-1:0] sdt_l2_base;
 
@@ -115,25 +115,25 @@ import sdpwu_pkg::*;
         .pw_finish_item     (pw_finish_item_l2    )
     );
 
-    pa_high_eq_match u_pte_l1_high_match (
+    pa_match_high_equal u_pte_l1_match_high_equal (
         .pa_base (pw_finish_item_l1.tag_item.pa_base),
         .pa      (pw_start_item_r.pa),
-        .match   (pte_l1_high_match)
+        .match   (pte_l1_match_high_equal)
     );
 
-    pa_low_range_match u_pte_l1_low_match (
+    pa_match_low_range u_pte_l1_match_low_range (
         .pa_base (pw_finish_item_l1.tag_item.pa_base),
         .pa_up   (pw_finish_item_l1.tag_item.pa_up  ),
         .pa      (pw_start_item_r.pa),
-        .match   (pte_l1_low_match)
+        .match   (pte_l1_match_low_range)
     );
 
-    assign pte_l1_range_match = pte_l1_high_match & pte_l1_low_match;
+    assign pte_l1_match = pte_l1_match_high_equal & pte_l1_match_low_range;
 
     assign pte_l1_hit =
         (pte_l1.valid == 1'b1) &
         (pte_l1.type_bit == 1'b1) &
-        pte_l1_range_match;
+        pte_l1_match;
 
     typedef enum logic [3:0] {
         S_IDLE,

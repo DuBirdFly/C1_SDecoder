@@ -38,9 +38,9 @@ import sdecoder_pkg::*;
 );
 
     logic flush_sel_match;
-    logic pw_finish_range_match;
-    wire  pw_finish_high_match;
-    wire  pw_finish_low_match;
+    logic pw_finish_match;
+    wire  pw_finish_match_high_equal;
+    wire  pw_finish_match_low_range;
 
     wire pop_en = pop_valid & pop_ready;
 
@@ -49,26 +49,26 @@ import sdecoder_pkg::*;
     wire page_walk_done =  item.pw_start &  item.pw_finish;
 
     // 无论是段式还是页式, 都按段式 (32GB) 进行刷新
-    pa_high_eq_match u_flush_match (
+    pa_match_high_equal u_flush_match (
         .pa_base        (flush_sel_pa   ),
         .pa             (item.req_pa    ),
         .match          (flush_sel_match)
     );
 
-    pa_high_eq_match u_pte_high_match (
+    pa_match_high_equal u_pte_match_high_equal (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base),
         .pa             (item.req_pa    ),
-        .match          (pw_finish_high_match)
+        .match          (pw_finish_match_high_equal)
     );
 
-    pa_low_range_match u_pte_low_match (
+    pa_match_low_range u_pte_match_low_range (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base),
         .pa_up          (pw_finish_mark_item.tag_item.pa_up),
         .pa             (item.req_pa    ),
-        .match          (pw_finish_low_match)
+        .match          (pw_finish_match_low_range)
     );
 
-    assign pw_finish_range_match = pw_finish_high_match & pw_finish_low_match;
+    assign pw_finish_match = pw_finish_match_high_equal & pw_finish_match_low_range;
 
     // =====================================================================
     // 控制类字段
@@ -141,7 +141,7 @@ import sdecoder_pkg::*;
             end
         end
         else if (pw_finish_mark_en) begin
-            if (item.valid & (pw_finish_mark_item.err == '0) & pw_finish_range_match) begin
+            if (item.valid & (pw_finish_mark_item.err == '0) & pw_finish_match) begin
                 item.pte_hit <= 1'b1;
             end
         end
@@ -161,7 +161,7 @@ import sdecoder_pkg::*;
         if (pw_finish_mark_en) begin
             if (pw_finish_mark_self |
                 apply_pte_hit |
-                (item.valid & (pw_finish_mark_item.err == '0) & pw_finish_range_match)
+                (item.valid & (pw_finish_mark_item.err == '0) & pw_finish_match)
             ) begin
                 item.pw_pa_base      <= pw_finish_mark_item.tag_item.pa_base;
                 item.pw_eid          <= pw_finish_mark_item.data_item.eid;

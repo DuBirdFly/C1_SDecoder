@@ -56,10 +56,10 @@ import sdecoder_pkg::*;
     logic                  cam0_pw_finish_match;
     logic                  cam1_pw_finish_match;
 
-    wire                   cam0_pw_finish_high_match;
-    wire                   cam0_pw_finish_low_match;
-    wire                   cam1_pw_finish_high_match;
-    wire                   cam1_pw_finish_low_match;
+    wire                   cam0_pw_finish_match_high_equal;
+    wire                   cam0_pw_finish_match_low_range;
+    wire                   cam1_pw_finish_match_high_equal;
+    wire                   cam1_pw_finish_match_low_range;
 
     logic [SDMQ_DEPTH-1:0] cam0_apply_flushed_vector;
     logic [SDMQ_DEPTH-1:0] cam1_apply_flushed_vector;
@@ -81,13 +81,13 @@ import sdecoder_pkg::*;
     // =====================================================================
     // 判断当拍 flush_en 是否恰好刷新在途 apply
     // =====================================================================
-    pa_high_eq_match u_cam0_flush_match_apply (
+    pa_match_high_equal u_cam0_flush_match_apply (
         .pa_base        (flush_sel_pa           ),
         .pa             (cam0_apply_item.pa     ),
         .match          (cam0_flush_match       )
     );
 
-    pa_high_eq_match u_cam1_flush_match_apply (
+    pa_match_high_equal u_cam1_flush_match_apply (
         .pa_base        (flush_sel_pa           ),
         .pa             (cam1_apply_item.pa     ),
         .match          (cam1_flush_match       )
@@ -112,35 +112,35 @@ import sdecoder_pkg::*;
     // =====================================================================
     // 判断当拍 pw_finish_mark_en 是否恰好命中在途 apply
     // =====================================================================
-    pa_high_eq_match u_cam0_pw_finish_high_match_apply (
+    pa_match_high_equal u_cam0_pw_finish_match_high_equal_apply (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base           ),
         .pa             (cam0_apply_item.pa                             ),
-        .match          (cam0_pw_finish_high_match                      )
+        .match          (cam0_pw_finish_match_high_equal                   )
     );
 
-    pa_low_range_match u_cam0_pw_finish_low_match_apply (
+    pa_match_low_range u_cam0_pw_finish_match_low_range_apply (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base           ),
         .pa_up          (pw_finish_mark_item.tag_item.pa_up             ),
         .pa             (cam0_apply_item.pa                             ),
-        .match          (cam0_pw_finish_low_match                       )
+        .match          (cam0_pw_finish_match_low_range                 )
     );
 
-    assign cam0_pw_finish_match = cam0_pw_finish_high_match & cam0_pw_finish_low_match;
+    assign cam0_pw_finish_match = cam0_pw_finish_match_high_equal & cam0_pw_finish_match_low_range;
 
-    pa_high_eq_match u_cam1_pw_finish_high_match_apply (
+    pa_match_high_equal u_cam1_pw_finish_match_high_equal_apply (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base           ),
         .pa             (cam1_apply_item.pa                             ),
-        .match          (cam1_pw_finish_high_match                      )
+        .match          (cam1_pw_finish_match_high_equal                   )
     );
 
-    pa_low_range_match u_cam1_pw_finish_low_match_apply (
+    pa_match_low_range u_cam1_pw_finish_match_low_range_apply (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base           ),
         .pa_up          (pw_finish_mark_item.tag_item.pa_up             ),
         .pa             (cam1_apply_item.pa                             ),
-        .match          (cam1_pw_finish_low_match                       )
+        .match          (cam1_pw_finish_match_low_range                 )
     );
 
-    assign cam1_pw_finish_match = cam1_pw_finish_high_match & cam1_pw_finish_low_match;
+    assign cam1_pw_finish_match = cam1_pw_finish_match_high_equal & cam1_pw_finish_match_low_range;
 
     always_comb begin
         if (pw_finish_mark_en & (pw_finish_mark_item.err == '0) & cam0_pw_finish_match)
