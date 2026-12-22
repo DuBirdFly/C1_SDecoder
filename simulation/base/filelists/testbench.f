@@ -49,3 +49,4 @@
 ./testbench/top/top_unit/tb_sdmq.sv
 ./testbench/top/top_unit/tb_sdpwu.sv
 ./testbench/top/top_unit/tb_sdpwu_top.sv
+./testbench/top/top_unit/tb_utils_pkg.sv
