@@ -93,5 +93,7 @@ end
 
 - `rtl/` 下的设计代码**禁用 function / task** (不去挑战 EDA 工具)
 - `testbench/` 下的验证代码可以不受限使用 Verilog / SystemVerilog 新语法特性
+- `parameter` / `localparam` 不显式写类型和位宽, 使用默认的 `int unsigned`, 如 `parameter ITEM_DEPTH = 8` (不写 `parameter int unsigned ITEM_DEPTH = 8`)
+  - `testbench/` 中需要保留位宽或结构体类型的常量, 用 `const` 声明, 不写成带类型的 `localparam`
 - `virtual interface` 使用 `_vif` 结尾
 - 普通 `for` 循环的变量用 `int i/j/k`, `generative for` 的变量用 `genvar_i/j/k`
