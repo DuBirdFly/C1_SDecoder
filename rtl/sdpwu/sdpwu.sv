@@ -227,6 +227,10 @@ import sdpwu_pkg::*;
     assign pw_mem_raddr_id      = PWU_ID;
     assign pw_mem_raddr_valid   = (state_curr == S_SDT_L1_RD_ADDR) |
                                   (state_curr == S_SDT_L2_RD_ADDR);
+
+    // [INFO] 如果 pw_mem_rdata_valid 能做到在 pw_mem_raddr 握手后才发出,
+    //        且确实能做到根据 PWU_ID 进行匹配, 则 pw_mem_rdata_ready 可以
+    //        置为恒 1 (或是在例化时悬空 pw_mem_rdata_ready 信号)
     assign pw_mem_rdata_ready   = ((state_curr == S_SDT_L1_RD_DATA) |
                                    (state_curr == S_SDT_L2_RD_DATA)) &
                                   (pw_mem_rdata_id == PWU_ID);
@@ -292,9 +296,19 @@ import sdpwu_pkg::*;
     `assert_clk(a_pw_finish_item_stable,
                 ((pw_finish_valid & !pw_finish_ready) |=> $stable(pw_finish_item)))
 
-    // 读数据 ready 只在 id 匹配时拉高
-    `assert_clk(a_pw_mem_rdata_ready_id,
-                (pw_mem_rdata_ready |-> (pw_mem_rdata_id == PWU_ID)))
+    // 读数据 valid 只在 id 匹配时拉高
+    `assert_clk(a_pw_mem_rdata_valid_id,
+                (pw_mem_rdata_valid |-> (pw_mem_rdata_id == PWU_ID)))
+
+    // 访存读地址 ready 只能在读地址状态拉高
+    `assert_clk(a_pw_mem_raddr_ready_only_rd_addr,
+                (pw_mem_raddr_ready |->
+                 ((state_curr == S_SDT_L1_RD_ADDR) || (state_curr == S_SDT_L2_RD_ADDR))))
+
+    // 访存读数据 valid 只能在读数据状态拉高
+    `assert_clk(a_pw_mem_rdata_valid_only_rd_data,
+                (pw_mem_rdata_valid |->
+                 ((state_curr == S_SDT_L1_RD_DATA) || (state_curr == S_SDT_L2_RD_DATA))))
 
     // =====================================================================
     // 页表基地址约束
