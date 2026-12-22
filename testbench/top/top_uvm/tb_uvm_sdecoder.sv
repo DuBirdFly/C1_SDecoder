@@ -1,17 +1,7 @@
 `timescale 1ns/1ps
 
-// SDecoder 的 UVM 顶层 (骨架)
-//   写法参考 backup/testbench/tb_sdecoder.sv: crg_model + 接口 + DUT + config_db + run_test.
-//
-//   注: rtl/ 下还没有 SDecoder 顶层, 所以 DUT 例化先注释掉. 顶层实现后按设计方案
-//   "接口信号" 一节接线:
-//     cam0 / cam1 请求 (valid / ready / pa / id) 与响应 (valid / ready / id / eid /
-//       handle_id / handle_value / sla / err)
-//     sdmq_rsp (valid / ready / id / eid / handle_id / handle_value / sla / err / flushed)
-//     pw_mem_raddr (id / addr / valid / ready) 与 pw_mem_rdata (data / id / valid / ready / err)
-//     ior (wen / waddr / wdata / raddr / rdata)
-//     异常统计 (pw_ctrl_err / pw_data_ecc_err / pw_oob_access / pw_pte_malformed /
-//       pw_pte_page_fault / tlb_multi_hit)
+// SDecoder 的 UVM 顶层: crg_model + sdecoder_if + sdecoder + run_test
+//   用例名由 +UVM_TESTNAME 决定 (Makefile 里 TB_TOP=tb_uvm_sdecoder 时默认 SDecoderTestBase)
 module tb_uvm_sdecoder;
 
     import uvm_pkg::*;
@@ -30,12 +20,62 @@ module tb_uvm_sdecoder;
 
     sdecoder_if sdecoder_if (.clk(clk), .rst_n(rst_n));
 
-    // TODO: SDecoder 顶层实现后在这里例化, 端口按设计方案 "接口信号" 一节接 sdecoder_if
-    // sdecoder dut (
-    //     .clk    (clk),
-    //     .rst_n  (rst_n),
-    //     ...
-    // );
+    sdecoder dut (
+        .clk                    (clk                            ),
+        .rst_n                  (rst_n                          ),
+
+        .cam0_req_valid         (sdecoder_if.cam0_req_valid     ),
+        .cam0_req_ready         (sdecoder_if.cam0_req_ready     ),
+        .cam0_req_id            (sdecoder_if.cam0_req_id        ),
+        .cam0_req_pa            (sdecoder_if.cam0_req_pa        ),
+        .cam0_rsp_ready         (sdecoder_if.cam0_rsp_ready     ),
+        .cam0_rsp_valid         (sdecoder_if.cam0_rsp_valid     ),
+        .cam0_rsp_id            (sdecoder_if.cam0_rsp_id        ),
+        .cam0_rsp_eid           (sdecoder_if.cam0_rsp_eid       ),
+        .cam0_rsp_handle_id     (sdecoder_if.cam0_rsp_handle_id ),
+        .cam0_rsp_handle_value  (sdecoder_if.cam0_rsp_handle_value),
+        .cam0_rsp_sla           (sdecoder_if.cam0_rsp_sla       ),
+
+        .cam1_req_valid         (sdecoder_if.cam1_req_valid     ),
+        .cam1_req_ready         (sdecoder_if.cam1_req_ready     ),
+        .cam1_req_id            (sdecoder_if.cam1_req_id        ),
+        .cam1_req_pa            (sdecoder_if.cam1_req_pa        ),
+        .cam1_rsp_ready         (sdecoder_if.cam1_rsp_ready     ),
+        .cam1_rsp_valid         (sdecoder_if.cam1_rsp_valid     ),
+        .cam1_rsp_id            (sdecoder_if.cam1_rsp_id        ),
+        .cam1_rsp_eid           (sdecoder_if.cam1_rsp_eid       ),
+        .cam1_rsp_handle_id     (sdecoder_if.cam1_rsp_handle_id ),
+        .cam1_rsp_handle_value  (sdecoder_if.cam1_rsp_handle_value),
+        .cam1_rsp_sla           (sdecoder_if.cam1_rsp_sla       ),
+
+        .sdmq_rsp_ready         (sdecoder_if.sdmq_rsp_ready     ),
+        .sdmq_rsp_valid         (sdecoder_if.sdmq_rsp_valid     ),
+        .sdmq_rsp_id            (sdecoder_if.sdmq_rsp_id        ),
+        .sdmq_rsp_eid           (sdecoder_if.sdmq_rsp_eid       ),
+        .sdmq_rsp_handle_id     (sdecoder_if.sdmq_rsp_handle_id ),
+        .sdmq_rsp_handle_value  (sdecoder_if.sdmq_rsp_handle_value),
+        .sdmq_rsp_sla           (sdecoder_if.sdmq_rsp_sla       ),
+        .sdmq_rsp_err           (sdecoder_if.sdmq_rsp_err       ),
+        .sdmq_rsp_flushed       (sdecoder_if.sdmq_rsp_flushed   ),
+
+        .pw_mem_raddr_id        (sdecoder_if.pw_mem_raddr_id    ),
+        .pw_mem_raddr           (sdecoder_if.pw_mem_raddr       ),
+        .pw_mem_raddr_valid     (sdecoder_if.pw_mem_raddr_valid ),
+        .pw_mem_raddr_ready     (sdecoder_if.pw_mem_raddr_ready ),
+
+        .pw_mem_rdata_id        (sdecoder_if.pw_mem_rdata_id    ),
+        .pw_mem_rdata           (sdecoder_if.pw_mem_rdata       ),
+        .pw_mem_rdata_err       (sdecoder_if.pw_mem_rdata_err   ),
+        .pw_mem_rdata_valid     (sdecoder_if.pw_mem_rdata_valid ),
+        .pw_mem_rdata_ready     (sdecoder_if.pw_mem_rdata_ready ),
+
+        .ior_en                 (sdecoder_if.ior_en             ),
+        .ior_write              (sdecoder_if.ior_write          ),
+        .ior_waddr              (sdecoder_if.ior_waddr          ),
+        .ior_wdata              (sdecoder_if.ior_wdata          ),
+        .ior_raddr              (sdecoder_if.ior_raddr          ),
+        .ior_rdata              (sdecoder_if.ior_rdata          )
+    );
 
     // 本地 SDT 表模型在 testbench/env 下, 由 SdecoderEnv 创建
 

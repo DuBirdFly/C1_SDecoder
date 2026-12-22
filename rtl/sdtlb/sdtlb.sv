@@ -12,6 +12,8 @@ import sdecoder_pkg::*;
 
     // =====================================================================
     // CAM[0] 查表接口
+    //   ready_en 由顶层给出, 只用于拉低 ready 做反压, valid 仍由上游保持
+    input  logic                                cam0_req_ready_en,
     input  logic                                cam0_req_valid,
     output logic                                cam0_req_ready,
     input  SDTLB_REQ_ITEM_t                     cam0_req_item,
@@ -26,6 +28,8 @@ import sdecoder_pkg::*;
 
     // =====================================================================
     // CAM[1] 查表接口
+    //   ready_en 由顶层给出, 只用于拉低 ready 做反压, valid 仍由上游保持
+    input  logic                                cam1_req_ready_en,
     input  logic                                cam1_req_valid,
     output logic                                cam1_req_ready,
     input  SDTLB_REQ_ITEM_t                     cam1_req_item,
@@ -145,8 +149,9 @@ import sdecoder_pkg::*;
     assign cam1_hit_en_st0 = |cam1_hit_vector_st0;
 
     // 查表握手
-    assign cam0_req_ready = ~(fill_busy | flush_busy);
-    assign cam1_req_ready = ~(fill_busy | flush_busy);
+    // 顶层用 ready_en 做响应 FIFO / SDMQ 将满的反压, 只影响 ready, 不影响 valid
+    assign cam0_req_ready = ~(fill_busy | flush_busy) & cam0_req_ready_en;
+    assign cam1_req_ready = ~(fill_busy | flush_busy) & cam1_req_ready_en;
     assign cam0_req_en    = cam0_req_valid & cam0_req_ready;
     assign cam1_req_en    = cam1_req_valid & cam1_req_ready;
 

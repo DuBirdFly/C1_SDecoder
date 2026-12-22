@@ -46,4 +46,8 @@
 ./rtl/sdpwu/sdpwu.sv
 ./rtl/sdpwu/sdpwu_top.sv
 
+./rtl/slmd_calc/slmd_calc.sv
+
+./rtl/sdecoder.sv
+
 ./rtl/sdecoder-undef.svh

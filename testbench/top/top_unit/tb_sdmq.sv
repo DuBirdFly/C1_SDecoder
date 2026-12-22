@@ -475,6 +475,7 @@ module tb_sdmq;
             loop_id = REQ_ID_WIDTH'(8'h40) + i[REQ_ID_WIDTH-1:0];
             do_miss0(PA_A, loop_id);
         end
+        wait_cycle();                   // 等第 14 笔申请落进 used_cnt, 再采样 almost_full
         chk("场景6: 14 个已用时 almost_full = 0", almost_full === 1'b0);
 
         do_miss0(PA_A, REQ_ID_WIDTH'(8'h4e));

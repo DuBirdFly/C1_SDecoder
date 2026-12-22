@@ -25,6 +25,7 @@ module tb_uvm_sdtlb;
         .clk                (clk                        ),
         .rst_n              (rst_n                      ),
 
+        .cam0_req_ready_en  (1'b1                       ),
         .cam0_req_valid     (sdtlb_if.cam0_req_valid    ),
         .cam0_req_ready     (sdtlb_if.cam0_req_ready    ),
         .cam0_req_item      (sdtlb_if.cam0_req_item     ),
@@ -35,6 +36,7 @@ module tb_uvm_sdtlb;
         .cam0_miss_en       (sdtlb_if.cam0_miss_en      ),
         .cam0_miss_item     (sdtlb_if.cam0_miss_item    ),
 
+        .cam1_req_ready_en  (1'b1                       ),
         .cam1_req_valid     (sdtlb_if.cam1_req_valid    ),
         .cam1_req_ready     (sdtlb_if.cam1_req_ready    ),
         .cam1_req_item      (sdtlb_if.cam1_req_item     ),

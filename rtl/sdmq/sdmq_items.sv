@@ -36,7 +36,8 @@ import sdecoder_pkg::*;
     output SDMQ_ITEM_t                  items [SDMQ_DEPTH],
     output logic [SDMQ_DEPTH-1:0]       items_age_matrix [SDMQ_DEPTH],
 
-    // 将满: 还剩 0 或 1 个空闲条目 (有效深度 SDMQ_DEPTH-1), 顶层据此反压两路 cam 请求
+    // 将满: 本拍申请装填后还剩 0 或 1 个空闲条目 (有效深度 SDMQ_DEPTH-1),
+    //       顶层据此反压两路 cam 请求
     output logic                        almost_full
 );
 
@@ -194,6 +195,11 @@ import sdecoder_pkg::*;
     // 占用条目计数 ([TODO] 可能用 4 级加法器会更好? 但可能导致反压的时序变差)
     // =====================================================================
     logic [CNT_WIDTH-1:0] used_cnt;
+    wire  [CNT_WIDTH-1:0] apply_cnt;
+    wire  [CNT_WIDTH-1:0] used_cnt_after_apply;
+
+    assign apply_cnt             = (|cam0_apply_en_vector) + (|cam1_apply_en_vector);
+    assign used_cnt_after_apply = used_cnt + apply_cnt;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -205,7 +211,8 @@ import sdecoder_pkg::*;
         end
     end
 
-    assign almost_full = (used_cnt >= (SDMQ_DEPTH - 1));
+    // 包含本拍正在装填的申请, 避免顶层在申请落地的这一拍仍看到旧的 used_cnt
+    assign almost_full = (used_cnt_after_apply >= (SDMQ_DEPTH - 1));
 
     // =====================================================================
     // 例化 SDMQ 条目
@@ -274,7 +281,8 @@ import sdecoder_pkg::*;
     `assert_clk(a_used_cnt_match, (used_cnt == $countones(items_valid_vector)))
 
     // 将满时确实只剩 0 或 1 个空闲条目
-    `assert_clk(a_almost_full_slots, (almost_full |-> ($countones(~items_valid_vector) <= 1)))
+    `assert_clk(a_almost_full_slots,
+                (almost_full |-> ($countones(~items_valid_vector) <= (1 + apply_cnt))))
 
     `assert_clk(a_pop_ready_onehot0, $onehot0(pop_ready_vector))
     `assert_clk(a_pw_start_valid_onehot0, $onehot0(pw_start_valid_vector))

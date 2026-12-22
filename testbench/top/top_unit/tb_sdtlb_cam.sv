@@ -113,6 +113,7 @@ module tb_sdtlb_cam;
         .clk                (clk                ),
         .rst_n              (rst_n              ),
 
+        .cam0_req_ready_en  (1'b1               ),
         .cam0_req_valid     (cam0_req_valid     ),
         .cam0_req_ready     (cam0_req_ready     ),
         .cam0_req_item      (cam0_req_item      ),
@@ -123,6 +124,7 @@ module tb_sdtlb_cam;
         .cam0_miss_en       (cam0_miss_en       ),
         .cam0_miss_item     (cam0_miss_item     ),
 
+        .cam1_req_ready_en  (1'b1               ),
         .cam1_req_valid     (cam1_req_valid     ),
         .cam1_req_ready     (cam1_req_ready     ),
         .cam1_req_item      (cam1_req_item      ),

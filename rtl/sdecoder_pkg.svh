@@ -13,6 +13,7 @@ package sdecoder_pkg;
     localparam S_PFN_WIDTH          = 23; // S_PFN[52:30]
 
     localparam PA_BASE_LSB   = PA_WIDTH - PA_BASE_WIDTH;    // 30: PA[47:30] 的 LSB
+    localparam SLA_WIDTH     = S_PFN_WIDTH + PA_BASE_LSB;   // 53: SLA[52:0]
     localparam PA_HIGH_LSB   = PA_BASE_LSB + PA_UP_WIDTH;   // 35: PA[47:35] 的 LSB
     localparam PA_HIGH_WIDTH = PA_BASE_WIDTH - PA_UP_WIDTH; // 13, PA[47:35]
 
