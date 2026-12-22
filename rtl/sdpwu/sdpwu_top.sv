@@ -124,18 +124,16 @@ import sdpwu_pkg::*;
 
     assign pw_finish_valid = |pw_finish_grant;
 
-    always_comb begin
-        pw_finish_item = '0;
-        for (int i = 0; i < PWU_NUM; i++) begin
-            if (pw_finish_grant[i]) begin
-                pw_finish_item = pw_finish_item_group[i];
-            end
-        end
-    end
+    sdecoder_mux_onehot0 #(
+        .N     (PWU_NUM               ),
+        .WIDTH ($bits(SDPWU_FINISH_t) )
+    ) u_finish_item_mux (
+        .sel  (pw_finish_grant      ),
+        .din  (pw_finish_item_group ),
+        .dout (pw_finish_item       )
+    );
 
-    for (genvar genvar_i = 0; genvar_i < PWU_NUM; genvar_i++) begin : g_finish_ready
-        assign pw_finish_ready_vector[genvar_i] = pw_finish_grant[genvar_i] & pw_finish_ready;
-    end
+    assign pw_finish_ready_vector = pw_finish_ready ? pw_finish_grant : '0;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -176,21 +174,25 @@ import sdpwu_pkg::*;
 
     assign pw_mem_raddr_valid = |pw_mem_raddr_grant;
 
-    always_comb begin
-        pw_mem_raddr    = '0;
-        pw_mem_raddr_id = '0;
-        for (int i = 0; i < PWU_NUM; i++) begin
-            if (pw_mem_raddr_grant[i]) begin
-                pw_mem_raddr    = pw_mem_raddr_group[i];
-                pw_mem_raddr_id = pw_mem_raddr_id_group[i];
-            end
-        end
-    end
+    sdecoder_mux_onehot0 #(
+        .N     (PWU_NUM  ),
+        .WIDTH (PA_WIDTH )
+    ) u_mem_raddr_mux (
+        .sel  (pw_mem_raddr_grant ),
+        .din  (pw_mem_raddr_group ),
+        .dout (pw_mem_raddr       )
+    );
 
-    for (genvar genvar_i = 0; genvar_i < PWU_NUM; genvar_i++) begin : g_mem_raddr_ready
-        assign pw_mem_raddr_ready_vector[genvar_i] =
-            pw_mem_raddr_grant[genvar_i] & pw_mem_raddr_ready;
-    end
+    sdecoder_mux_onehot0 #(
+        .N     (PWU_NUM     ),
+        .WIDTH (PW_ID_WIDTH )
+    ) u_mem_raddr_id_mux (
+        .sel  (pw_mem_raddr_grant    ),
+        .din  (pw_mem_raddr_id_group ),
+        .dout (pw_mem_raddr_id       )
+    );
+
+    assign pw_mem_raddr_ready_vector = pw_mem_raddr_ready ? pw_mem_raddr_grant : '0;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -212,19 +214,15 @@ import sdpwu_pkg::*;
     // =====================================================================
     // 访存读数据: 按 pw_mem_rdata_id 路由回对应的 SDPWU
     // =====================================================================
-    for (genvar genvar_i = 0; genvar_i < PWU_NUM; genvar_i++) begin : g_mem_rdata_valid
-        assign pw_mem_rdata_valid_vector[genvar_i] = pw_mem_rdata_valid &
-                                                     (pw_mem_rdata_id == PW_ID_WIDTH'(genvar_i));
-    end
+    sdecoder_bin2onehot #(
+        .BIN_WIDTH (PW_ID_WIDTH)
+    ) u_mem_rdata_id_bin2onehot (
+        .bin    (pw_mem_rdata_id           ),
+        .en     (pw_mem_rdata_valid        ),
+        .onehot (pw_mem_rdata_valid_vector )
+    );
 
-    always_comb begin
-        pw_mem_rdata_ready = 1'b0;
-        for (int i = 0; i < PWU_NUM; i++) begin
-            if (pw_mem_rdata_id == PW_ID_WIDTH'(i)) begin
-                pw_mem_rdata_ready = pw_mem_rdata_ready_vector[i];
-            end
-        end
-    end
+    assign pw_mem_rdata_ready = |pw_mem_rdata_ready_vector;
 
 `ifdef SDECODER_RTL_ASSERTIONS_ALL_EN
 
