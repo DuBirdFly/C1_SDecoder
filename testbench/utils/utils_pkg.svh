@@ -15,46 +15,52 @@ package utils_pkg;
         return $sformatf("\033[%0d;%0d;%0dm%s\033[0m", attr, fg, bg, msg);
     endfunction
 
-    function automatic logic [31:0] get_bit_field (
-        input logic [31:0] data,
-        input int offset,
-        input int width
-    );
-        logic [31:0] mask;
+    // 位域操作: WIDTH 为 data/value 的位宽
+    // 用法: BitField#(48)::get_bit_field(data, offset, width)
+    class BitField #(parameter WIDTH = 32);
 
-        if (offset < 0 || offset > 31 || width < 1 || width > 32 || (offset + width) > 32) begin
-            $fatal(1, "[FATAL] get_bit_field: 非法参数: offset=%0d, width=%0d", offset, width);
-        end
+        static function automatic logic [WIDTH-1:0] get_bit_field (
+            input logic [WIDTH-1:0] data,
+            input int offset,
+            input int width
+        );
+            logic [WIDTH-1:0] mask;
 
-        mask = (32'hFFFFFFFF >> (32 - width)) << offset;
-        return (data & mask) >> offset;
+            if (offset < 0 || offset >= WIDTH || width < 1 || width > WIDTH || (offset + width) > WIDTH) begin
+                $fatal(1, "[FATAL] get_bit_field: 非法参数: offset=%0d, width=%0d, WIDTH=%0d", offset, width, WIDTH);
+            end
 
-    endfunction
+            mask = ({WIDTH{1'b1}} >> (WIDTH - width)) << offset;
+            return (data & mask) >> offset;
 
-    function automatic logic [31:0] set_bit_field (
-        input logic [31:0] data,
-        input int offset,
-        input int width,
-        input logic [31:0] value
-    );
-        logic [31:0] mask;
+        endfunction
 
-        if (offset < 0 || offset > 31 || width < 1 || width > 32 || (offset + width) > 32) begin
-            $fatal(1, "[FATAL] set_bit_field: 非法参数: offset=%0d, width=%0d", offset, width);
-        end
+        static function automatic logic [WIDTH-1:0] set_bit_field (
+            input logic [WIDTH-1:0] data,
+            input int offset,
+            input int width,
+            input logic [WIDTH-1:0] value
+        );
+            logic [WIDTH-1:0] mask;
 
-        // value 超出字段宽度 (width) 时，多余高位会被截断，给出 warning 但不 stop
-        if (width < 32 && (value >> width) != 0) begin
-            $warning(
-                "[WARN] set_bit_field: value=0x%h 超出字段宽度 (width=%0d, offset=%0d), 多余高位将被截断",
-                value, width, offset
-            );
-        end
+            if (offset < 0 || offset >= WIDTH || width < 1 || width > WIDTH || (offset + width) > WIDTH) begin
+                $fatal(1, "[FATAL] set_bit_field: 非法参数: offset=%0d, width=%0d, WIDTH=%0d", offset, width, WIDTH);
+            end
 
-        mask = (32'hFFFFFFFF >> (32 - width)) << offset;
-        return (data & ~mask) | ((value << offset) & mask);
-    
-    endfunction
+            // value 超出字段宽度 (width) 时，多余高位会被截断，给出 warning 但不 stop
+            if (width < WIDTH && (value >> width) != 0) begin
+                $warning(
+                    "[WARN] set_bit_field: value=0x%h 超出字段宽度 (width=%0d, offset=%0d), 多余高位将被截断",
+                    value, width, offset
+                );
+            end
+
+            mask = ({WIDTH{1'b1}} >> (WIDTH - width)) << offset;
+            return (data & ~mask) | ((value << offset) & mask);
+
+        endfunction
+
+    endclass
 
 endpackage
 
