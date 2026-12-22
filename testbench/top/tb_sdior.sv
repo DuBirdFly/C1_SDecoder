@@ -20,8 +20,23 @@ module tb_sdior;
 
     sdior_if sdior_if (.clk(clk), .rst_n(rst_n));
 
-    // DUT 走 wrapper: 所有 input 打 1 拍, tb/env 只跟 sdior_if 打交道
-    wrapper_sdior dut (.sdior_if(sdior_if));
+    sdior dut (
+        .clk            (clk                    ),
+        .rst_n          (rst_n                  ),
+
+        .ior_en         (sdior_if.ior_en        ),
+        .ior_write      (sdior_if.ior_write     ),
+        .ior_waddr      (sdior_if.ior_waddr     ),
+        .ior_wdata      (sdior_if.ior_wdata     ),
+        .ior_raddr      (sdior_if.ior_raddr     ),
+        .ior_rdata      (sdior_if.ior_rdata     ),
+
+        .sdt_l1_base    (sdior_if.sdt_l1_base   ),
+        .flush_en       (sdior_if.flush_en      ),
+        .flush_all      (sdior_if.flush_all     ),
+        .flush_sel      (sdior_if.flush_sel     ),
+        .flush_sel_pa   (sdior_if.flush_sel_pa  )
+    );
 
 `ifdef DUMP_FSDB
     initial begin
