@@ -65,7 +65,7 @@ module sdtlb_fill_pointer #(
     // 没有装填请求时全 0, 有请求时就是选中的那一条 (严格 one-hot)
     assign fill_en_vector = fill_en ? fill_vector : '0;
 
-`ifdef ASSERT_ON
+`ifdef SDECODER_RTL_ASSERTIONS_ALL_EN
     // 装填目标必须是严格 one-hot (否则这次装填会漏填 / 多填条目)
     `assert_clk(a_fill_sel_onehot, (fill_en |-> $onehot(fill_en_vector)))
 

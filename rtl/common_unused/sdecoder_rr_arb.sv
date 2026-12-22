@@ -53,7 +53,7 @@ module sdecoder_rr_arb #(
         end
     end
 
-`ifdef ASSERT_ON
+`ifdef SDECODER_RTL_ASSERTIONS_ALL_EN
     // 授权至多 1 路, 且只能落在有请求的那一路上
     `assert_clk(a_grant_onehot0, ($onehot0(grant)))
     `assert_clk(a_grant_from_req, ((grant & ~req) == '0))

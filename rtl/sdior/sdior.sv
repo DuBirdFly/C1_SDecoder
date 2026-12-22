@@ -71,7 +71,7 @@ import sdior_pkg::*;
         endcase
     end
 
-`ifdef ASSERT_ON
+`ifdef SDECODER_RTL_ASSERTIONS_ALL_EN
     // 只定义了 0/1/2 三个寄存器, 写别的地址是软件错误 (读未定义地址读回 0, 不报错)
     `assert_clk(a_ior_waddr_known, ((ior_en && ior_write) |-> (ior_waddr <= ADDR_SDECODER_PTBR)))
     // SDecoder 只处理 Mem 空间 (PA[47] = 1 是 IO 空间):

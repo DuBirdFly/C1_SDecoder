@@ -232,7 +232,7 @@ import sdpwu_pkg::*;
         end
     end
 
-`ifdef ASSERT_ON
+`ifdef SDECODER_RTL_ASSERTIONS_ALL_EN
 
     // =====================================================================
     // 仲裁与握手协议

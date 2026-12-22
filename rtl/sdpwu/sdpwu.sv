@@ -273,7 +273,7 @@ import sdpwu_pkg::*;
         end
     end
 
-`ifdef ASSERT_ON
+`ifdef SDECODER_RTL_ASSERTIONS_ALL_EN
 
     // =====================================================================
     // valid / ready 握手协议

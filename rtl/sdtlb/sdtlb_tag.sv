@@ -77,7 +77,7 @@ import sdecoder_pkg::*;
         end
     endgenerate
 
-`ifdef ASSERT_ON
+`ifdef SDECODER_RTL_ASSERTIONS_ALL_EN
     logic [SDTLB_ITEM_NUM-1:0] flush_match_vector;
 
     for (genvar_i = 0; genvar_i < SDTLB_ITEM_NUM; genvar_i++) begin : gen_flush_match

@@ -47,7 +47,7 @@ import sdecoder_pkg::*;
         .dout (pw_start_oldest_item)
     );
 
-`ifdef ASSERT_ON
+`ifdef SDECODER_RTL_ASSERTIONS_ALL_EN
     // =====================================================================
     // valid / ready 握手协议
     // =====================================================================

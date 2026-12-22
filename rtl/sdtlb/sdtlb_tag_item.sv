@@ -102,7 +102,7 @@ import sdecoder_pkg::*;
     assign cam0_hit = cam0_req_en && tag_valid && cam0_req_match;
     assign cam1_hit = cam1_req_en && tag_valid && cam1_req_match;
 
-`ifdef ASSERT_ON
+`ifdef SDECODER_RTL_ASSERTIONS_ALL_EN
     // fill_en 装填的当拍, 不允许 cam (因为 Latch 正在被写、camN_req_match 的比较结果不可信)
     // 装填在途那几拍由外层 camN_req_ready 握手挡住, 这里只查条目自己看到的使能
     `assert_clk(a_fill_cam_exclusive,      (fill_en |-> !(cam0_req_en || cam1_req_en)))
