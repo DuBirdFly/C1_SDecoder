@@ -17,8 +17,8 @@
 ./rtl/common/sdecoder_mux.sv
 ./rtl/common/sdecoder_mux_onehot0.sv
 
-./rtl/match/pa_match_high_equal.sv
-./rtl/match/pa_match_low_range.sv
+./rtl/match/sdecoder_pa_match_high_equal.sv
+./rtl/match/sdecoder_pa_match_low_range.sv
 
 ./rtl/sdior/sdior.sv
 

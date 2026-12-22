@@ -115,13 +115,13 @@ import sdpwu_pkg::*;
         .pw_finish_item     (pw_finish_item_l2    )
     );
 
-    pa_match_high_equal u_pte_l1_match_high_equal (
+    sdecoder_pa_match_high_equal u_pte_l1_match_high_equal (
         .pa_base (pw_finish_item_l1.tag_item.pa_base),
         .pa      (pw_start_item_r.pa),
         .match   (pte_l1_match_high_equal)
     );
 
-    pa_match_low_range u_pte_l1_match_low_range (
+    sdecoder_pa_match_low_range u_pte_l1_match_low_range (
         .pa_base (pw_finish_item_l1.tag_item.pa_base),
         .pa_up   (pw_finish_item_l1.tag_item.pa_up  ),
         .pa      (pw_start_item_r.pa),

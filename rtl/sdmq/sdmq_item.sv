@@ -49,19 +49,19 @@ import sdecoder_pkg::*;
     wire page_walk_done =  item.pw_start &  item.pw_finish;
 
     // 无论是段式还是页式, 都按段式 (32GB) 进行刷新
-    pa_match_high_equal u_flush_match (
+    sdecoder_pa_match_high_equal u_flush_match (
         .pa_base        (flush_sel_pa   ),
         .pa             (item.req_pa    ),
         .match          (flush_sel_match)
     );
 
-    pa_match_high_equal u_pte_match_high_equal (
+    sdecoder_pa_match_high_equal u_pte_match_high_equal (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base),
         .pa             (item.req_pa    ),
         .match          (pw_finish_match_high_equal)
     );
 
-    pa_match_low_range u_pte_match_low_range (
+    sdecoder_pa_match_low_range u_pte_match_low_range (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base),
         .pa_up          (pw_finish_mark_item.tag_item.pa_up),
         .pa             (item.req_pa    ),

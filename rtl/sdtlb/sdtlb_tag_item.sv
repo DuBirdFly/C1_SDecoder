@@ -67,13 +67,13 @@ import sdecoder_pkg::*;
     // flush_sel_pa 是 PA[47:30] 形式, 拼成全宽 PA 以复用全宽匹配模块 (低 30 位不参与比较)
     wire [PA_WIDTH-1:0] flush_sel_pa_full = {flush_sel_pa, {PA_BASE_LSB{1'b0}}};
 
-    pa_match_high_equal u_cam0_match_high_equal (
+    sdecoder_pa_match_high_equal u_cam0_match_high_equal (
         .pa_base     (tag_item.pa_base),
         .pa          (cam0_req_pa),
         .match       (cam0_req_match_high_equal)
     );
 
-    pa_match_low_range u_cam0_match_low_range (
+    sdecoder_pa_match_low_range u_cam0_match_low_range (
         .pa_base     (tag_item.pa_base),
         .pa_up       (tag_item.pa_up),
         .pa          (cam0_req_pa),
@@ -82,13 +82,13 @@ import sdecoder_pkg::*;
 
     assign cam0_req_match = cam0_req_match_high_equal & cam0_req_match_low_range;
 
-    pa_match_high_equal u_cam1_match_high_equal (
+    sdecoder_pa_match_high_equal u_cam1_match_high_equal (
         .pa_base     (tag_item.pa_base),
         .pa          (cam1_req_pa),
         .match       (cam1_req_match_high_equal)
     );
 
-    pa_match_low_range u_cam1_match_low_range (
+    sdecoder_pa_match_low_range u_cam1_match_low_range (
         .pa_base     (tag_item.pa_base),
         .pa_up       (tag_item.pa_up),
         .pa          (cam1_req_pa),
@@ -97,13 +97,13 @@ import sdecoder_pkg::*;
 
     assign cam1_req_match = cam1_req_match_high_equal & cam1_req_match_low_range;
 
-    pa_match_high_equal u_flush_match_high_equal (
+    sdecoder_pa_match_high_equal u_flush_match_high_equal (
         .pa_base     (tag_item.pa_base),
         .pa          (flush_sel_pa_full),
         .match       (flush_sel_match_high_equal)
     );
 
-    pa_match_low_range u_flush_match_low_range (
+    sdecoder_pa_match_low_range u_flush_match_low_range (
         .pa_base     (tag_item.pa_base),
         .pa_up       (tag_item.pa_up),
         .pa          (flush_sel_pa_full),

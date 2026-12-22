@@ -81,13 +81,13 @@ import sdecoder_pkg::*;
     // =====================================================================
     // 判断当拍 flush_en 是否恰好刷新在途 apply
     // =====================================================================
-    pa_match_high_equal u_cam0_flush_match_apply (
+    sdecoder_pa_match_high_equal u_cam0_flush_match_apply (
         .pa_base        (flush_sel_pa           ),
         .pa             (cam0_apply_item.pa     ),
         .match          (cam0_flush_match       )
     );
 
-    pa_match_high_equal u_cam1_flush_match_apply (
+    sdecoder_pa_match_high_equal u_cam1_flush_match_apply (
         .pa_base        (flush_sel_pa           ),
         .pa             (cam1_apply_item.pa     ),
         .match          (cam1_flush_match       )
@@ -112,13 +112,13 @@ import sdecoder_pkg::*;
     // =====================================================================
     // 判断当拍 pw_finish_mark_en 是否恰好命中在途 apply
     // =====================================================================
-    pa_match_high_equal u_cam0_pw_finish_match_high_equal_apply (
+    sdecoder_pa_match_high_equal u_cam0_pw_finish_match_high_equal_apply (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base           ),
         .pa             (cam0_apply_item.pa                             ),
         .match          (cam0_pw_finish_match_high_equal                   )
     );
 
-    pa_match_low_range u_cam0_pw_finish_match_low_range_apply (
+    sdecoder_pa_match_low_range u_cam0_pw_finish_match_low_range_apply (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base           ),
         .pa_up          (pw_finish_mark_item.tag_item.pa_up             ),
         .pa             (cam0_apply_item.pa                             ),
@@ -127,13 +127,13 @@ import sdecoder_pkg::*;
 
     assign cam0_pw_finish_match = cam0_pw_finish_match_high_equal & cam0_pw_finish_match_low_range;
 
-    pa_match_high_equal u_cam1_pw_finish_match_high_equal_apply (
+    sdecoder_pa_match_high_equal u_cam1_pw_finish_match_high_equal_apply (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base           ),
         .pa             (cam1_apply_item.pa                             ),
         .match          (cam1_pw_finish_match_high_equal                   )
     );
 
-    pa_match_low_range u_cam1_pw_finish_match_low_range_apply (
+    sdecoder_pa_match_low_range u_cam1_pw_finish_match_low_range_apply (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base           ),
         .pa_up          (pw_finish_mark_item.tag_item.pa_up             ),
         .pa             (cam1_apply_item.pa                             ),

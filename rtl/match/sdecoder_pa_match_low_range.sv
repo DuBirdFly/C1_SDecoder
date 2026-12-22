@@ -4,7 +4,7 @@
 
 // PA 低 5 位 (PA[34:30]) 范围匹配: pa_base 低 5 位 <= pa 低 5 位 <= pa_up
 // pa 为全宽 PA, pa_base 为 PA[47:30] 形式
-module pa_match_low_range
+module sdecoder_pa_match_low_range
 import sdecoder_pkg::*;
 (
     input  logic [PA_BASE_WIDTH-1:0]    pa_base,
