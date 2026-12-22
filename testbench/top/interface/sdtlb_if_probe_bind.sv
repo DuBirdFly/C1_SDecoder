@@ -28,7 +28,8 @@ bind sdtlb sdtlb_if_probe u_sdtlb_if_probe_bind (
 
     .fill_valid         (fill_valid),
     .fill_ready         (fill_ready),
-    .fill_item          (fill_item),
+    .fill_tag_item      (fill_tag_item),
+    .fill_data_item     (fill_data_item),
 
     .flush_en           (flush_en),
     .flush_all          (flush_all),

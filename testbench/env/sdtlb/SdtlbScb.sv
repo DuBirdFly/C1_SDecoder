@@ -369,7 +369,7 @@ class SdtlbScb extends uvm_scoreboard;
             `uvm_info(
                 "SCB_FILL",
                 $sformatf("cycle=%0d: 丢弃刷新期间挂起的装填 (pa_base=0x%0h)",
-                          cycle, tr.fill_item.tag_item.pa_base),
+                          cycle, tr.fill_tag_item.pa_base),
                 UVM_HIGH
             )
             return;
@@ -387,12 +387,12 @@ class SdtlbScb extends uvm_scoreboard;
         end
 
         f.entry.valid        = 1'b1;
-        f.entry.pa_base      = tr.fill_item.tag_item.pa_base;
-        f.entry.pa_up        = tr.fill_item.tag_item.pa_up;
-        f.entry.eid          = tr.fill_item.data_item.eid;
-        f.entry.handle_id    = tr.fill_item.data_item.handle_id;
-        f.entry.handle_value = tr.fill_item.data_item.handle_value;
-        f.entry.s_pfn        = tr.fill_item.data_item.s_pfn;
+        f.entry.pa_base      = tr.fill_tag_item.pa_base;
+        f.entry.pa_up        = tr.fill_tag_item.pa_up;
+        f.entry.eid          = tr.fill_data_item.eid;
+        f.entry.handle_id    = tr.fill_data_item.handle_id;
+        f.entry.handle_value = tr.fill_data_item.handle_value;
+        f.entry.s_pfn        = tr.fill_data_item.s_pfn;
 
         if (free_idx >= 0) begin
             f.target = free_idx;

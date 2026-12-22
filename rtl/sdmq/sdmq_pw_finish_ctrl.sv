@@ -23,7 +23,8 @@ import sdecoder_pkg::*;
     // 装填 SDTLB
     output logic                    fill_sdtlb_valid,
     input  logic                    fill_sdtlb_ready,
-    output SDTLB_FILL_ITEM_t        fill_sdtlb_item
+    output SDTLB_TAG_ITEM_t         fill_sdtlb_tag_item,
+    output SDTLB_DATA_ITEM_t        fill_sdtlb_data_item
 );
 
     typedef enum logic [1:0] {
@@ -73,10 +74,8 @@ import sdecoder_pkg::*;
     // 无需装填时, 进入 FILL 第一拍就发标记
     assign pw_finish_mark_en = (state == S_FILL) & (!fill_sdtlb_need | fill_sdtlb_ready);
 
-    always_comb begin
-        fill_sdtlb_item.tag_item  = pw_finish_mark_item.tag_item;
-        fill_sdtlb_item.data_item = pw_finish_mark_item.data_item;
-    end
+    assign fill_sdtlb_tag_item  = pw_finish_mark_item.tag_item;
+    assign fill_sdtlb_data_item = pw_finish_mark_item.data_item;
 
     // =====================================================================
     // 状态机
@@ -120,7 +119,7 @@ import sdecoder_pkg::*;
     // =====================================================================
     // fill_sdtlb: valid 拉高后不撤销, 荷载稳定; 等待期间来 flush 也不撤
     `assert_clk(a_fill_valid_hold, ((fill_sdtlb_valid & !fill_sdtlb_ready) |=> fill_sdtlb_valid))
-    `assert_clk(a_fill_item_stable, ((fill_sdtlb_valid & !fill_sdtlb_ready) |=> $stable(fill_sdtlb_item)))
+    `assert_clk(a_fill_item_stable, ((fill_sdtlb_valid & !fill_sdtlb_ready) |=> $stable({fill_sdtlb_tag_item, fill_sdtlb_data_item})))
 
     // pw_finish 从 SDPWU 进来: valid 拉高后到握手前不能撤销, 荷载保持不变
     `assert_clk(a_pw_finish_valid_hold,  ((pw_finish_valid & !pw_finish_ready) |=> pw_finish_valid))

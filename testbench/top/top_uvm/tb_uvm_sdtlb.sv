@@ -47,7 +47,8 @@ module tb_uvm_sdtlb;
 
         .fill_valid         (sdtlb_if.fill_valid        ),
         .fill_ready         (sdtlb_if.fill_ready        ),
-        .fill_item          (sdtlb_if.fill_item         ),
+        .fill_tag_item      (sdtlb_if.fill_tag_item     ),
+        .fill_data_item     (sdtlb_if.fill_data_item    ),
 
         .flush_en           (sdtlb_if.flush_en          ),
         .flush_all          (sdtlb_if.flush_all         ),

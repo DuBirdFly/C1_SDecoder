@@ -82,7 +82,8 @@ module tb_sdtlb_cam;
 
     logic                       fill_valid;
     logic                       fill_ready;
-    SDTLB_FILL_ITEM_t           fill_item;
+    SDTLB_TAG_ITEM_t            fill_tag_item;
+    SDTLB_DATA_ITEM_t           fill_data_item;
 
     logic                       flush_en;
     logic                       flush_all;
@@ -134,7 +135,8 @@ module tb_sdtlb_cam;
 
         .fill_valid         (fill_valid         ),
         .fill_ready         (fill_ready         ),
-        .fill_item          (fill_item          ),
+        .fill_tag_item      (fill_tag_item      ),
+        .fill_data_item     (fill_data_item     ),
 
         .flush_en           (flush_en           ),
         .flush_all          (flush_all          ),
@@ -270,7 +272,8 @@ module tb_sdtlb_cam;
         cam1_req_valid = 1'b0;
         cam1_req_item  = '0;
         fill_valid     = 1'b0;
-        fill_item      = '0;
+        fill_tag_item  = '0;
+        fill_data_item = '0;
         flush_en       = 1'b0;
         flush_all      = 1'b0;
         flush_sel      = 1'b0;
@@ -286,7 +289,8 @@ module tb_sdtlb_cam;
         $display("装填一个段: PA[47:35]=0x100, PA[34:30]=%0d..%0d", SEG_BASE, SEG_END);
         @(posedge clk);                     // T+0: 发起装填 (空闲, fill_ready 当拍就有效)
         fill_valid <= 1'b1;
-        fill_item  <= '{tag_item: EXP_TAG, data_item: EXP_DATA};   // 赋值语境, 合法
+        fill_tag_item  <= EXP_TAG;
+        fill_data_item <= EXP_DATA;
         @(negedge clk);
         chk("空闲时 fill_ready 立即有效", (fill_ready === 1'b1));
         @(posedge clk);                     // T+1: 装填进流水
@@ -341,7 +345,8 @@ module tb_sdtlb_cam;
         flush_sel    <= 1'b1;
         flush_sel_pa <= FILL_PA_BASE;
         fill_valid   <= 1'b1;
-        fill_item    <= '{tag_item: EXP_TAG2, data_item: EXP_DATA};
+        fill_tag_item  <= EXP_TAG2;
+        fill_data_item <= EXP_DATA;
         @(negedge clk);                     // c: 置无效当拍 fill_ready 就被拉低
         chk("置无效当拍 fill_ready 就拉低",     (fill_ready === 1'b0));
         chk("装填还没进流水",                   (dut.fill_busy_cnt === 2'd0));
@@ -366,7 +371,8 @@ module tb_sdtlb_cam;
         // (场景 6 按 0x200 段清条目 0), 所以这里补一笔正常装填把它填回去
         @(posedge clk);
         fill_valid <= 1'b1;
-        fill_item  <= '{tag_item: EXP_TAG2, data_item: EXP_DATA};
+        fill_tag_item  <= EXP_TAG2;
+        fill_data_item <= EXP_DATA;
         @(negedge clk);
         chk("补的装填: fill_ready 有效",         (fill_ready === 1'b1));
         @(posedge clk);                     // 握手
@@ -383,7 +389,8 @@ module tb_sdtlb_cam;
         $display("装填在途的置无效: 在途装填被丢弃");
         @(posedge clk);                     // T+0: 发起装填 (进最低空闲条目 1)
         fill_valid <= 1'b1;
-        fill_item  <= '{tag_item: EXP_TAG, data_item: EXP_DATA};
+        fill_tag_item  <= EXP_TAG;
+        fill_data_item <= EXP_DATA;
         @(posedge clk);                     // T+1: 装填在途 (这拍本来要写 TAG), 给一拍置无效
         fill_valid   <= 1'b0;
         flush_en     <= 1'b1;
@@ -408,7 +415,8 @@ module tb_sdtlb_cam;
         $display("连续 2 拍置无效: 两笔都生效, fill_ready 低 3 拍");
         @(posedge clk);                     // 先补一条 0x070 的条目 (落在最低空闲条目 1)
         fill_valid <= 1'b1;
-        fill_item  <= '{tag_item: '{pa_base: {12'h070, 5'd1}, pa_up: 5'd1}, data_item: EXP_DATA};
+        fill_tag_item  <= '{pa_base: {12'h070, 5'd1}, pa_up: 5'd1};
+        fill_data_item <= EXP_DATA;
         @(negedge clk);
         chk("补齐第二条: fill_ready 有效", (fill_ready === 1'b1));
         @(posedge clk);
@@ -449,18 +457,15 @@ module tb_sdtlb_cam;
         @(posedge clk);                     // 连续装填 128 条, 第 i 笔落在 entry i (空闲优先取最低位)
         fill_valid <= 1'b1;
         for (int i = 0; i < SDTLB_ITEM_NUM; i++) begin
-            fill_item <= '{
-                tag_item : '{pa_base: {13'(i), 5'd0}, pa_up: 5'd0},
-                data_item: '{eid: 11'(i + 1), handle_id: 11'(i + 1),
-                             handle_value: 10'(i), s_pfn: 23'(i + 1)}
-            };
+            fill_tag_item  <= '{pa_base: {13'(i), 5'd0}, pa_up: 5'd0};
+            fill_data_item <= '{eid: 11'(i + 1), handle_id: 11'(i + 1),
+                                handle_value: 10'(i), s_pfn: 23'(i + 1)};
             @(posedge clk);
         end
         // 表已经满了, 这一笔会淘汰 entry 0 (轮转指针的初始位置)
-        fill_item <= '{
-            tag_item : '{pa_base: {13'h0fff, 5'd0}, pa_up: 5'd0},
-            data_item: '{eid: 11'h7aa, handle_id: 11'h7bb, handle_value: 10'h2aa, s_pfn: 23'h5aa5a}
-        };
+        fill_tag_item  <= '{pa_base: {13'h0fff, 5'd0}, pa_up: 5'd0};
+        fill_data_item <= '{eid: 11'h7aa, handle_id: 11'h7bb, handle_value: 10'h2aa,
+                            s_pfn: 23'h5aa5a};
         @(posedge clk);                     // 上一拍接受了这笔; 这一拍给它一拍不匹配的置无效
         fill_valid   <= 1'b0;
         flush_en     <= 1'b1;

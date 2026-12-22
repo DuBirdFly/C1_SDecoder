@@ -47,7 +47,8 @@ module tb_sdmq;
 
     logic                       fill_sdtlb_valid;
     logic                       fill_sdtlb_ready;
-    SDTLB_FILL_ITEM_t           fill_sdtlb_item;
+    SDTLB_TAG_ITEM_t            fill_sdtlb_tag_item;
+    SDTLB_DATA_ITEM_t           fill_sdtlb_data_item;
 
     logic                       sdmq_pop_valid;
     logic                       sdmq_pop_ready;
@@ -71,7 +72,8 @@ module tb_sdmq;
 
     // 装填握手统计 (看 fill_sdtlb_valid & fill_sdtlb_ready)
     int                 n_fill;
-    SDTLB_FILL_ITEM_t   fill_got;
+    SDTLB_TAG_ITEM_t    fill_got_tag_item;
+    SDTLB_DATA_ITEM_t   fill_got_data_item;
 
     // 当前场景号: 场景之间打空拍时停在上一场景号上, 波形上便于定位
     int scenario_num;
@@ -84,43 +86,45 @@ module tb_sdmq;
     );
 
     sdmq dut (
-        .clk              (clk              ),
-        .rst_n            (rst_n            ),
+        .clk                  (clk                  ),
+        .rst_n                (rst_n                ),
 
-        .cam0_miss_en     (cam0_miss_en     ),
-        .cam0_miss_item   (cam0_miss_item   ),
-        .cam1_miss_en     (cam1_miss_en     ),
-        .cam1_miss_item   (cam1_miss_item   ),
+        .cam0_miss_en         (cam0_miss_en         ),
+        .cam0_miss_item       (cam0_miss_item       ),
+        .cam1_miss_en         (cam1_miss_en         ),
+        .cam1_miss_item       (cam1_miss_item       ),
 
-        .almost_full      (almost_full      ),
+        .almost_full          (almost_full          ),
 
-        .fill_sdtlb_valid (fill_sdtlb_valid ),
-        .fill_sdtlb_ready (fill_sdtlb_ready ),
-        .fill_sdtlb_item  (fill_sdtlb_item  ),
+        .fill_sdtlb_valid     (fill_sdtlb_valid     ),
+        .fill_sdtlb_ready     (fill_sdtlb_ready     ),
+        .fill_sdtlb_tag_item  (fill_sdtlb_tag_item  ),
+        .fill_sdtlb_data_item (fill_sdtlb_data_item ),
 
-        .sdmq_pop_valid   (sdmq_pop_valid   ),
-        .sdmq_pop_ready   (sdmq_pop_ready   ),
-        .sdmq_pop_item    (sdmq_pop_item    ),
+        .sdmq_pop_valid       (sdmq_pop_valid       ),
+        .sdmq_pop_ready       (sdmq_pop_ready       ),
+        .sdmq_pop_item        (sdmq_pop_item        ),
 
-        .pw_start_valid   (pw_start_valid   ),
-        .pw_start_ready   (pw_start_ready   ),
-        .pw_start_item    (pw_start_item    ),
+        .pw_start_valid       (pw_start_valid       ),
+        .pw_start_ready       (pw_start_ready       ),
+        .pw_start_item        (pw_start_item        ),
 
-        .pw_finish_valid  (pw_finish_valid  ),
-        .pw_finish_ready  (pw_finish_ready  ),
-        .pw_finish_item   (pw_finish_item   ),
+        .pw_finish_valid      (pw_finish_valid      ),
+        .pw_finish_ready      (pw_finish_ready      ),
+        .pw_finish_item       (pw_finish_item       ),
 
-        .flush_en         (flush_en         ),
-        .flush_all        (flush_all        ),
-        .flush_sel        (flush_sel        ),
-        .flush_sel_pa     (flush_sel_pa     )
+        .flush_en             (flush_en             ),
+        .flush_all            (flush_all            ),
+        .flush_sel            (flush_sel            ),
+        .flush_sel_pa         (flush_sel_pa         )
     );
 
     // 监视 SDTLB 装填握手: 记握手次数和最近一次的装填内容
     always @(posedge clk) begin
         if ((fill_sdtlb_valid === 1'b1) && (fill_sdtlb_ready === 1'b1)) begin
             n_fill   = n_fill + 1;
-            fill_got = fill_sdtlb_item;
+            fill_got_tag_item  = fill_sdtlb_tag_item;
+            fill_got_data_item = fill_sdtlb_data_item;
         end
     end
 
@@ -617,12 +621,12 @@ module tb_sdmq;
         chk("场景8: 握手后 mark_en 落下",             dut.pw_finish_mark_en === 1'b0);
 
         chk("场景8: 只装填了一次",                    n_fill == 1);
-        chk("场景8: 装填 pa_base 正确",               fill_got.tag_item.pa_base === PTE_AB_BASE);
-        chk("场景8: 装填 pa_up 正确",                 fill_got.tag_item.pa_up === PTE_AB_UP);
-        chk("场景8: 装填 eid 正确",                   fill_got.data_item.eid === 11'h444);
-        chk("场景8: 装填 handle_id 正确",              fill_got.data_item.handle_id === 11'h222);
-        chk("场景8: 装填 handle_value 正确",           fill_got.data_item.handle_value === 10'h0aa);
-        chk("场景8: 装填 s_pfn 正确",                 fill_got.data_item.s_pfn === 23'h04000);
+        chk("场景8: 装填 pa_base 正确",               fill_got_tag_item.pa_base === PTE_AB_BASE);
+        chk("场景8: 装填 pa_up 正确",                 fill_got_tag_item.pa_up === PTE_AB_UP);
+        chk("场景8: 装填 eid 正确",                   fill_got_data_item.eid === 11'h444);
+        chk("场景8: 装填 handle_id 正确",              fill_got_data_item.handle_id === 11'h222);
+        chk("场景8: 装填 handle_value 正确",           fill_got_data_item.handle_value === 10'h0aa);
+        chk("场景8: 装填 s_pfn 正确",                 fill_got_data_item.s_pfn === 23'h04000);
         chk("场景8: 条目已标记完成",                  dut.items[idx].pw_finish === 1'b1);
         chk("场景8: 条目被 PTE 命中",                 dut.items[idx].pte_hit === 1'b1);
 
@@ -666,8 +670,8 @@ module tb_sdmq;
         chk("场景9: mark_en 在装填握手拍发出",        dut.pw_finish_mark_en === 1'b1);
         wait_cycle();                       // 这一沿装填握手
         chk("场景9: 握手成立, 装填一次",              n_fill == 1);
-        chk("场景9: 装填内容取锁存的 PTE",            (fill_got.data_item.eid === 11'h555) &&
-                                                      (fill_got.data_item.s_pfn === 23'h05000));
+        chk("场景9: 装填内容取锁存的 PTE",            (fill_got_data_item.eid === 11'h555) &&
+                                                      (fill_got_data_item.s_pfn === 23'h05000));
         chk("场景9: 握手后 valid 落下",               fill_sdtlb_valid === 1'b0);
         chk("场景9: 仍然标记 pw_finish",              dut.items[idx].pw_finish === 1'b1);
 

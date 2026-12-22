@@ -34,7 +34,8 @@ import sdecoder_pkg::*;
 
     input  logic                    fill_valid,
     input  logic                    fill_ready,
-    input  SDTLB_FILL_ITEM_t        fill_item,
+    input  SDTLB_TAG_ITEM_t         fill_tag_item,
+    input  SDTLB_DATA_ITEM_t        fill_data_item,
 
     input  logic                    flush_en,
     input  logic                    flush_all,
@@ -71,7 +72,8 @@ import sdecoder_pkg::*;
 
         input fill_valid;
         input fill_ready;
-        input fill_item;
+        input fill_tag_item;
+        input fill_data_item;
 
         input flush_en;
         input flush_all;

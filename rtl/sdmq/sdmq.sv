@@ -31,7 +31,8 @@ import sdecoder_pkg::*;
     // =====================================================================
     output logic                                fill_sdtlb_valid,
     input  logic                                fill_sdtlb_ready,
-    output SDTLB_FILL_ITEM_t                    fill_sdtlb_item,
+    output SDTLB_TAG_ITEM_t                     fill_sdtlb_tag_item,
+    output SDTLB_DATA_ITEM_t                    fill_sdtlb_data_item,
 
     // =====================================================================
     // 弹出可响应的最老条目: 与 SLMD_CALC_SDMQ 握手
@@ -164,7 +165,8 @@ import sdecoder_pkg::*;
 
         .fill_sdtlb_valid       (fill_sdtlb_valid       ),
         .fill_sdtlb_ready       (fill_sdtlb_ready       ),
-        .fill_sdtlb_item        (fill_sdtlb_item        )
+        .fill_sdtlb_tag_item    (fill_sdtlb_tag_item    ),
+        .fill_sdtlb_data_item   (fill_sdtlb_data_item   )
     );
 
 `ifdef SDECODER_RTL_ASSERTIONS_ALL_EN
@@ -173,7 +175,7 @@ import sdecoder_pkg::*;
     // =====================================================================
     // fill_sdtlb
     `assert_clk(a_fill_sdtlb_valid_hold, ((fill_sdtlb_valid & !fill_sdtlb_ready) |=> fill_sdtlb_valid))
-    `assert_clk(a_fill_sdtlb_item_stable, ((fill_sdtlb_valid & !fill_sdtlb_ready) |=> $stable(fill_sdtlb_item)))
+    `assert_clk(a_fill_sdtlb_item_stable, ((fill_sdtlb_valid & !fill_sdtlb_ready) |=> $stable({fill_sdtlb_tag_item, fill_sdtlb_data_item})))
 
     // sdmq_pop
     `assert_clk(a_sdmq_pop_valid_hold, ((sdmq_pop_valid & !sdmq_pop_ready) |=> sdmq_pop_valid))

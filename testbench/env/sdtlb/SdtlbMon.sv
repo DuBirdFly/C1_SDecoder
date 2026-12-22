@@ -57,9 +57,10 @@ class SdtlbMon extends uvm_monitor;
             tr.cam1_miss_en       = (vif.mon.cam1_miss_en === 1'b1);
             tr.cam1_miss_item     = vif.mon.cam1_miss_item;
 
-            tr.fill_valid = (vif.mon.fill_valid === 1'b1);
-            tr.fill_ready = (vif.mon.fill_ready === 1'b1);
-            tr.fill_item  = vif.mon.fill_item;
+            tr.fill_valid     = (vif.mon.fill_valid === 1'b1);
+            tr.fill_ready     = (vif.mon.fill_ready === 1'b1);
+            tr.fill_tag_item  = vif.mon.fill_tag_item;
+            tr.fill_data_item = vif.mon.fill_data_item;
 
             tr.flush_en     = (vif.mon.flush_en === 1'b1);
             tr.flush_all    = (vif.mon.flush_all === 1'b1);
@@ -80,10 +81,10 @@ class SdtlbMon extends uvm_monitor;
         if (tr.cam1_req_valid && tr.cam1_req_item.pa[PA_WIDTH-1]) begin
             `uvm_warning("PA47", $sformatf("cam1 请求地址在 IO 空间: 0x%0h", tr.cam1_req_item.pa))
         end
-        if (tr.fill_valid && tr.fill_item.tag_item.pa_base[PA_BASE_WIDTH-1]) begin
+        if (tr.fill_valid && tr.fill_tag_item.pa_base[PA_BASE_WIDTH-1]) begin
             `uvm_warning(
                 "PA47",
-                $sformatf("装填地址在 IO 空间: 0x%0h", tr.fill_item.tag_item.pa_base)
+                $sformatf("装填地址在 IO 空间: 0x%0h", tr.fill_tag_item.pa_base)
             )
         end
         if (tr.flush_en && tr.flush_sel && vif.mon.flush_sel_pa[PA_BASE_WIDTH-1]) begin

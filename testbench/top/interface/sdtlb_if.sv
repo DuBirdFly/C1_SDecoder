@@ -3,7 +3,7 @@
 // 查表 / 装填是 valid / ready 握手, 置无效是单拍 flush_en 脉冲:
 //   查表 : camN_req_valid / camN_req_ready, 请求内容是 SDTLB_REQ_ITEM_t (id + pa);
 //          响应比请求晚 1 拍 (camN_hit_en + camN_hit_req/tag/data_item), 未命中请求也晚 1 拍
-//   装填 : fill_valid / fill_ready, 内容是 SDTLB_FILL_ITEM_t (tag + data), 4 拍装完
+//   装填 : fill_valid / fill_ready, 内容是 fill_tag_item / fill_data_item (tag + data), 4 拍装完
 //   置无效: flush_en 单拍脉冲, flush_all / flush_sel / flush_sel_pa 在本拍被 DUT 锁存,
 //           下一拍才真正去清条目 (参数锁存的那一拍不需要 ready)
 interface sdtlb_if
@@ -42,7 +42,8 @@ import sdecoder_pkg::*;
     // 装填请求 (Page Walk 结果)
     logic                               fill_valid;
     logic                               fill_ready;
-    SDTLB_FILL_ITEM_t                   fill_item;
+    SDTLB_TAG_ITEM_t                    fill_tag_item;
+    SDTLB_DATA_ITEM_t                   fill_data_item;
 
     // 置无效 (刷新) 请求: flush_en 是单拍脉冲, flush_all / flush_sel 只在它有效的当拍起作用
     logic                               flush_en;
@@ -60,7 +61,8 @@ import sdecoder_pkg::*;
         output cam1_req_item;
 
         output fill_valid;
-        output fill_item;
+        output fill_tag_item;
+        output fill_data_item;
 
         output flush_en;
         output flush_all;
@@ -111,7 +113,8 @@ import sdecoder_pkg::*;
 
         input  fill_valid;
         input  fill_ready;
-        input  fill_item;
+        input  fill_tag_item;
+        input  fill_data_item;
 
         input  flush_en;
         input  flush_all;

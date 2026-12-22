@@ -42,7 +42,8 @@ import sdecoder_pkg::*;
     // 装填接口
     input  logic                                fill_valid,
     output logic                                fill_ready,
-    input  SDTLB_FILL_ITEM_t                    fill_item,
+    input  SDTLB_TAG_ITEM_t                     fill_tag_item,
+    input  SDTLB_DATA_ITEM_t                    fill_data_item,
 
     // =====================================================================
     // 置无效 (刷新) 接口
@@ -114,8 +115,9 @@ import sdecoder_pkg::*;
     logic [SDTLB_ITEM_NUM-1:0]      fill_en_vector_st1;     // comb
     logic [SDTLB_ITEM_NUM-1:0]      fill_en_vector_st2;     // ff
 
-    SDTLB_FILL_ITEM_t               fill_item_st1;          // ff
-    SDTLB_FILL_ITEM_t               fill_item_st2;          // ff
+    SDTLB_TAG_ITEM_t                fill_tag_item_st1;      // ff
+    SDTLB_DATA_ITEM_t               fill_data_item_st1;     // ff
+    SDTLB_DATA_ITEM_t               fill_data_item_st2;     // ff
 
     logic [FILL_BUSY_CNT_WIDTH-1:0] fill_busy_cnt;
     logic                           fill_busy;
@@ -233,8 +235,9 @@ import sdecoder_pkg::*;
     end
 
     always_ff @(posedge clk) begin
-        fill_item_st1 <= fill_item;
-        fill_item_st2 <= fill_item_st1;
+        fill_tag_item_st1  <= fill_tag_item;
+        fill_data_item_st1 <= fill_data_item;
+        fill_data_item_st2 <= fill_data_item_st1;
     end
 
     always_ff @(posedge clk or negedge rst_n) begin
@@ -316,7 +319,7 @@ import sdecoder_pkg::*;
         .cam1_hit_vector    (cam1_hit_vector_st0),
 
         .fill_en_vector     (fill_en_vector_st1                 ),
-        .fill_tag_item      (fill_item_st1.tag_item             ),
+        .fill_tag_item      (fill_tag_item_st1                  ),
 
         .flush_en           (flush_en_st1       ),
         .flush_all          (flush_all_st1      ),
@@ -332,7 +335,7 @@ import sdecoder_pkg::*;
         .rst_n              (rst_n              ),
 
         .fill_en_vector     (fill_en_vector_st2                 ),
-        .fill_data_item     (fill_item_st2.data_item            ),
+        .fill_data_item     (fill_data_item_st2                 ),
 
         .data_item          (data_item          )
     );
@@ -387,7 +390,7 @@ import sdecoder_pkg::*;
 
     // fill
     `assert_clk(a_fill_valid_hold, ((fill_valid & !fill_ready) |=> fill_valid))
-    `assert_clk(a_fill_item_stable, ((fill_valid & !fill_ready) |=> $stable(fill_item)))
+    `assert_clk(a_fill_item_stable, ((fill_valid & !fill_ready) |=> $stable({fill_tag_item, fill_data_item})))
 
     // 装填目标必须严格 one-hot (否则这次装填会漏填 / 多填条目)
     `assert_clk(a_fill_onehot0, (fill_en |-> $onehot(fill_en_vector_st0)))
@@ -412,15 +415,15 @@ import sdecoder_pkg::*;
 
     // SDecoder 只处理 Mem 空间 (PA[47] = 1 是 IO 空间): 查表 / 装填 / 置无效地址的 PA[47] 都必须为 0.
     // 口径: camN_req_item.pa 是整条 PA[47:0] (bit[PA_WIDTH-1] 就是 PA[47]),
-    //       fill_item.tag_item.pa_base 是 PA[47:30] (bit[PA_BASE_WIDTH-1] 才是 PA[47])
+    //       fill_tag_item.pa_base 是 PA[47:30] (bit[PA_BASE_WIDTH-1] 才是 PA[47])
     `assert_clk(a_cam0_pa47_zero, (cam0_req_valid |-> !cam0_req_item.pa[PA_WIDTH-1]))
     `assert_clk(a_cam1_pa47_zero, (cam1_req_valid |-> !cam1_req_item.pa[PA_WIDTH-1]))
-    `assert_clk(a_fill_pa47_zero, (fill_en |-> !fill_item.tag_item.pa_base[PA_BASE_WIDTH-1]))
+    `assert_clk(a_fill_pa47_zero, (fill_en |-> !fill_tag_item.pa_base[PA_BASE_WIDTH-1]))
 
     // 装填的时候, fill_pa_up 必须大于等于 fill_pa_base 的低位 (否则就是非法的装填请求)
     // 口径: 看被接受的那笔装填 (fill_en) 的原始 item; Tag 里的 fill_pa_*_r 比 fill_en 晚一拍,
     //       fill_en 当拍它还是上一笔的值, 不能拿它来查"这笔请求是否合法"
-    `assert_clk(a_fill_pa_range_valid, (fill_en |-> (fill_item.tag_item.pa_up >= fill_item.tag_item.pa_base[PA_UP_WIDTH-1:0])))
+    `assert_clk(a_fill_pa_range_valid, (fill_en |-> (fill_tag_item.pa_up >= fill_tag_item.pa_base[PA_UP_WIDTH-1:0])))
     `assert_clk(a_flush_sel_pa47_zero,  ((flush_en && flush_sel) |-> !flush_sel_pa[PA_BASE_WIDTH-1]))
 
     // 同一次软件刷新只允许一种方式: flush_en 当拍 flush_all 与 flush_sel 不能同时为 1

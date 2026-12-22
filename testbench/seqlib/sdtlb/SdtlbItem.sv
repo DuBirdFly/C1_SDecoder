@@ -48,7 +48,8 @@ class SdtlbItem extends uvm_sequence_item;
         `uvm_field_int (cam1_miss_item,                   UVM_ALL_ON)
         `uvm_field_int (fill_valid,                       UVM_ALL_ON)
         `uvm_field_int (fill_ready,                       UVM_ALL_ON)
-        `uvm_field_int (fill_item,                        UVM_ALL_ON)
+        `uvm_field_int (fill_tag_item,                    UVM_ALL_ON)
+        `uvm_field_int (fill_data_item,                   UVM_ALL_ON)
     `uvm_object_utils_end
 
     // ---------------------------------------------------------------
@@ -102,7 +103,8 @@ class SdtlbItem extends uvm_sequence_item;
 
     logic                               fill_valid;
     logic                               fill_ready;
-    SDTLB_FILL_ITEM_t                   fill_item;
+    SDTLB_TAG_ITEM_t                    fill_tag_item;
+    SDTLB_DATA_ITEM_t                   fill_data_item;
 
     function new(string name = "SdtlbItem");
         super.new(name);
