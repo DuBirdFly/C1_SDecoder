@@ -57,26 +57,60 @@ import sdecoder_pkg::*;
     wire cam1_req_match;
     wire flush_sel_match;
 
-    pa_in_range_match u_cam0_match (
+    wire cam0_req_high_match;
+    wire cam0_req_low_match;
+    wire cam1_req_high_match;
+    wire cam1_req_low_match;
+    wire flush_sel_high_match;
+    wire flush_sel_low_match;
+
+    // flush_sel_pa 是 PA[47:30] 形式, 拼成全宽 PA 以复用全宽匹配模块 (低 30 位不参与比较)
+    wire [PA_WIDTH-1:0] flush_sel_pa_full = {flush_sel_pa, {PA_BASE_LSB{1'b0}}};
+
+    pa_high_eq_match u_cam0_high_match (
         .pa_base     (tag_item.pa_base),
-        .pa_up       (tag_item.pa_up),
-        .pa          (cam0_req_pa[PA_WIDTH-1:PA_BASE_LSB]),
-        .match       (cam0_req_match)
+        .pa          (cam0_req_pa),
+        .match       (cam0_req_high_match)
     );
 
-    pa_in_range_match u_cam1_match (
+    pa_low_range_match u_cam0_low_match (
         .pa_base     (tag_item.pa_base),
         .pa_up       (tag_item.pa_up),
-        .pa          (cam1_req_pa[PA_WIDTH-1:PA_BASE_LSB]),
-        .match       (cam1_req_match)
+        .pa          (cam0_req_pa),
+        .match       (cam0_req_low_match)
     );
 
-    pa_in_range_match u_flush_match (
+    assign cam0_req_match = cam0_req_high_match & cam0_req_low_match;
+
+    pa_high_eq_match u_cam1_high_match (
+        .pa_base     (tag_item.pa_base),
+        .pa          (cam1_req_pa),
+        .match       (cam1_req_high_match)
+    );
+
+    pa_low_range_match u_cam1_low_match (
         .pa_base     (tag_item.pa_base),
         .pa_up       (tag_item.pa_up),
-        .pa          (flush_sel_pa),
-        .match       (flush_sel_match)
+        .pa          (cam1_req_pa),
+        .match       (cam1_req_low_match)
     );
+
+    assign cam1_req_match = cam1_req_high_match & cam1_req_low_match;
+
+    pa_high_eq_match u_flush_high_match (
+        .pa_base     (tag_item.pa_base),
+        .pa          (flush_sel_pa_full),
+        .match       (flush_sel_high_match)
+    );
+
+    pa_low_range_match u_flush_low_match (
+        .pa_base     (tag_item.pa_base),
+        .pa_up       (tag_item.pa_up),
+        .pa          (flush_sel_pa_full),
+        .match       (flush_sel_low_match)
+    );
+
+    assign flush_sel_match = flush_sel_high_match & flush_sel_low_match;
 
     // 同拍 flush + fill: 置无效优先, 本次装填丢弃.
     // note: flush 分支刻意不带 tag_valid, 否则条目当前 !valid 时 flush 分支不会被选中

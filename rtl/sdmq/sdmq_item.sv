@@ -39,6 +39,8 @@ import sdecoder_pkg::*;
 
     logic flush_sel_match;
     logic pw_finish_range_match;
+    wire  pw_finish_high_match;
+    wire  pw_finish_low_match;
 
     wire pop_en = pop_valid & pop_ready;
 
@@ -47,18 +49,26 @@ import sdecoder_pkg::*;
     wire page_walk_done =  item.pw_start &  item.pw_finish;
 
     // 无论是段式还是页式, 都按段式 (32GB) 进行刷新
-    sdmq_flush_match u_flush_match (
-        .req_pa         (item.req_pa    ),
-        .flush_sel_pa   (flush_sel_pa   ),
+    pa_high_eq_match u_flush_match (
+        .pa_base        (flush_sel_pa   ),
+        .pa             (item.req_pa    ),
         .match          (flush_sel_match)
     );
 
-    pa_in_range_match u_pte_range_match (
+    pa_high_eq_match u_pte_high_match (
+        .pa_base        (pw_finish_mark_item.tag_item.pa_base),
+        .pa             (item.req_pa    ),
+        .match          (pw_finish_high_match)
+    );
+
+    pa_low_range_match u_pte_low_match (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base),
         .pa_up          (pw_finish_mark_item.tag_item.pa_up),
-        .pa             (item.req_pa[PA_WIDTH-1:PA_BASE_LSB]),
-        .match          (pw_finish_range_match)
+        .pa             (item.req_pa    ),
+        .match          (pw_finish_low_match)
     );
+
+    assign pw_finish_range_match = pw_finish_high_match & pw_finish_low_match;
 
     // =====================================================================
     // 控制类字段

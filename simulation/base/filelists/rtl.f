@@ -17,7 +17,8 @@
 ./rtl/common/sdecoder_mux.sv
 ./rtl/common/sdecoder_mux_onehot0.sv
 
-./rtl/pa_in_range_match.sv
+./rtl/match/pa_high_eq_match.sv
+./rtl/match/pa_low_range_match.sv
 
 ./rtl/sdior/sdior.sv
 
@@ -28,7 +29,6 @@
 ./rtl/sdtlb/sdtlb_data_items.sv
 ./rtl/sdtlb/sdtlb.sv
 
-./rtl/sdmq/sdmq_flush_match.sv
 ./rtl/sdmq/sdmq_item.sv
 ./rtl/sdmq/sdmq_items.sv
 ./rtl/sdmq/sdmq_pop_ctrl.sv

@@ -66,6 +66,8 @@ import sdpwu_pkg::*;
     wire pte_l1_illegal;
     wire pte_l1_hit;
     wire pte_l1_range_match;
+    wire pte_l1_high_match;
+    wire pte_l1_low_match;
 
     wire [PA_WIDTH-1:0] sdt_l2_base;
 
@@ -113,12 +115,20 @@ import sdpwu_pkg::*;
         .pw_finish_item     (pw_finish_item_l2    )
     );
 
-    pa_in_range_match u_pte_l1_range_match (
+    pa_high_eq_match u_pte_l1_high_match (
+        .pa_base (pw_finish_item_l1.tag_item.pa_base),
+        .pa      (pw_start_item_r.pa),
+        .match   (pte_l1_high_match)
+    );
+
+    pa_low_range_match u_pte_l1_low_match (
         .pa_base (pw_finish_item_l1.tag_item.pa_base),
         .pa_up   (pw_finish_item_l1.tag_item.pa_up  ),
-        .pa      (pw_start_item_r.pa[PA_WIDTH-1:PA_BASE_LSB]),
-        .match   (pte_l1_range_match)
+        .pa      (pw_start_item_r.pa),
+        .match   (pte_l1_low_match)
     );
+
+    assign pte_l1_range_match = pte_l1_high_match & pte_l1_low_match;
 
     assign pte_l1_hit =
         (pte_l1.valid == 1'b1) &
