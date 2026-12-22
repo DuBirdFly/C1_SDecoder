@@ -303,7 +303,7 @@ import sdecoder_pkg::*;
         .fill_en_vector     (fill_en_vector_st0 )
     );
 
-    sdtlb_tag u_sdtlb_tag (
+    sdtlb_tag_items u_sdtlb_tag_items (
         .clk                (clk                ),
         .rst_n              (rst_n              ),
 
@@ -327,7 +327,7 @@ import sdecoder_pkg::*;
         .tag_valid_vector   (tag_valid_vector   )
     );
 
-    sdtlb_data u_sdtlb_data (
+    sdtlb_data_items u_sdtlb_data_items (
         .clk                (clk                ),
         .rst_n              (rst_n              ),
 

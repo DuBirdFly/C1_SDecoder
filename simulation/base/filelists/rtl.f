@@ -24,8 +24,8 @@
 ./rtl/sdtlb/sdtlb_fill_pointer.sv
 ./rtl/sdtlb/sdtlb_tag_item.sv
 ./rtl/sdtlb/sdtlb_data_item.sv
-./rtl/sdtlb/sdtlb_tag.sv
-./rtl/sdtlb/sdtlb_data.sv
+./rtl/sdtlb/sdtlb_tag_items.sv
+./rtl/sdtlb/sdtlb_data_items.sv
 ./rtl/sdtlb/sdtlb.sv
 
 ./rtl/sdmq/sdmq_flush_match.sv

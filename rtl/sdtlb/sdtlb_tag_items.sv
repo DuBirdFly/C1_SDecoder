@@ -2,7 +2,7 @@
 `include "sdecoder_pkg.svh"
 `default_nettype none
 
-module sdtlb_tag
+module sdtlb_tag_items
 import sdecoder_pkg::*;
 (
     input  logic                                clk,

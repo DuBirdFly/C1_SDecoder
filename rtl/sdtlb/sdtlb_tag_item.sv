@@ -111,7 +111,7 @@ import sdecoder_pkg::*;
     // flush_sel 置无效的当拍, 不允许 fill (因为 Latch flush_sel_match 的比较结果不可信)
     `assert_clk(a_flush_sel_fill_exclusive, (flush_en & flush_sel) |-> !fill_en)
 
-    // 给 sdtlb_tag 模块用的
+    // 给 sdtlb_tag_items 模块用的
     wire flush_match_for_assert = tag_valid & flush_en & flush_sel & flush_sel_match;
 `endif
 
