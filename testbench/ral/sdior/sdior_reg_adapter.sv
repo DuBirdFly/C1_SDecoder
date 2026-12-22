@@ -7,7 +7,7 @@ class sdior_reg_adapter extends uvm_reg_adapter;
 
     `uvm_object_utils(sdior_reg_adapter)
 
-    localparam int unsigned ADDR_UNIT = SDIOR_DATA_WIDTH / 8;   // 一个寄存器 = 8 字节
+    localparam ADDR_UNIT = SDIOR_DATA_WIDTH / 8;   // 一个寄存器 = 8 字节
 
     function new(string name = "sdior_reg_adapter");
         super.new(name);

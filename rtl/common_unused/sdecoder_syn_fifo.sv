@@ -7,10 +7,10 @@
 //   - 存储用寄存器堆 (深度通常很小, 不做 RAM 推断)
 //   - empty 时 rd_data 是无效的旧值 (内容 X 或上次读出的数据), 调用方必须先看 empty
 module sdecoder_syn_fifo #(
-    parameter int unsigned WIDTH              = 8,
-    parameter int unsigned DEPTH              = 4,
-    parameter int unsigned ALMOST_FULL_LEVEL  = (DEPTH > 1) ? (DEPTH - 1) : 1,
-    parameter int unsigned ALMOST_EMPTY_LEVEL = 1
+    parameter WIDTH              = 8,
+    parameter DEPTH              = 4,
+    parameter ALMOST_FULL_LEVEL  = (DEPTH > 1) ? (DEPTH - 1) : 1,
+    parameter ALMOST_EMPTY_LEVEL = 1
 ) (
     input  logic                    clk,
     input  logic                    rst_n,
@@ -30,8 +30,8 @@ module sdecoder_syn_fifo #(
     output logic                    almost_empty
 );
 
-    localparam int unsigned PTR_WIDTH = (DEPTH <= 1) ? 1 : $clog2(DEPTH);
-    localparam int unsigned CNT_WIDTH = (DEPTH <= 1) ? 1 : $clog2(DEPTH + 1);
+    localparam PTR_WIDTH = (DEPTH <= 1) ? 1 : $clog2(DEPTH);
+    localparam CNT_WIDTH = (DEPTH <= 1) ? 1 : $clog2(DEPTH + 1);
 
     logic [WIDTH-1:0]       mem [DEPTH];
     logic [PTR_WIDTH-1:0]   wr_ptr;

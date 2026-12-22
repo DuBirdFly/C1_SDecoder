@@ -12,10 +12,10 @@ module tb_sdtlb_tag_item;
 
     import sdecoder_pkg::*;
 
-    localparam logic [PA_BASE_WIDTH-1:0] TAG_A    = {12'h100, 5'd8};
-    localparam logic [PA_UP_WIDTH-1:0]   TAG_A_UP = 5'd8;
-    localparam logic [PA_BASE_WIDTH-1:0] TAG_B    = {12'h200, 5'd8};   // 与 TAG_A 不同段高位
-    localparam logic [PA_UP_WIDTH-1:0]   TAG_B_UP = 5'd8;
+    const logic [PA_BASE_WIDTH-1:0] TAG_A    = {12'h100, 5'd8};
+    const logic [PA_UP_WIDTH-1:0]   TAG_A_UP = 5'd8;
+    const logic [PA_BASE_WIDTH-1:0] TAG_B    = {12'h200, 5'd8};   // 与 TAG_A 不同段高位
+    const logic [PA_UP_WIDTH-1:0]   TAG_B_UP = 5'd8;
 
     logic                       clk;
     logic                       rst_n;

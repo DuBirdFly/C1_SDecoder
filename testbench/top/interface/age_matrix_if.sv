@@ -1,7 +1,7 @@
 `default_nettype none
 
 interface age_matrix_if #(
-    parameter int unsigned ITEM_DEPTH = 16
+    parameter ITEM_DEPTH = 16
 ) (
     input  logic            clk
 );

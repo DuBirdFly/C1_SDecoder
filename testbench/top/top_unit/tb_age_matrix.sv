@@ -4,7 +4,7 @@
 
 module tb_age_matrix;
 
-    localparam int unsigned ITEM_DEPTH = sdecoder_pkg::SDMQ_DEPTH;
+    localparam ITEM_DEPTH = sdecoder_pkg::SDMQ_DEPTH;
 
     logic clk;
 

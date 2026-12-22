@@ -40,7 +40,7 @@ import sdecoder_pkg::*;
     output logic                        almost_full
 );
 
-    localparam int unsigned CNT_WIDTH = $clog2(SDMQ_DEPTH + 1);
+    localparam CNT_WIDTH = $clog2(SDMQ_DEPTH + 1);
 
     logic [SDMQ_DEPTH-1:0] items_valid_vector;
 

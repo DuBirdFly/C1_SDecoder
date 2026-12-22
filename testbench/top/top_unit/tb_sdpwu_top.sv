@@ -8,11 +8,11 @@ module tb_sdpwu_top;
     import sdecoder_pkg::*;
     import sdpwu_pkg::*;
 
-    localparam int unsigned CLK_PERIOD_NS = 10;
-    localparam logic [PA_WIDTH-1:0] L1_BASE = 48'h0000_0010_0000;
-    localparam logic [PA_WIDTH-1:0] L2_BASE = 48'h0000_0002_0000;
-    localparam logic [PA_WIDTH-1:0] PA1     = 48'h0000_8000_0000; // PA[34:30] = 2
-    localparam logic [PA_WIDTH-1:0] PA2     = 48'h0010_0000_0000; // PA[46:35] = 2, PA[34:30] = 0
+    localparam CLK_PERIOD_NS = 10;
+    const logic [PA_WIDTH-1:0] L1_BASE = 48'h0000_0010_0000;
+    const logic [PA_WIDTH-1:0] L2_BASE = 48'h0000_0002_0000;
+    const logic [PA_WIDTH-1:0] PA1     = 48'h0000_8000_0000; // PA[34:30] = 2
+    const logic [PA_WIDTH-1:0] PA2     = 48'h0010_0000_0000; // PA[46:35] = 2, PA[34:30] = 0
 
     logic clk;
     logic rst_n;

@@ -24,37 +24,37 @@ module tb_sdtlb_cam;
 
     import sdecoder_pkg::*;
 
-    localparam int LAT_HIT  = 1;        // 响应延迟
-    localparam int LAT_MISS = 1;        // 未命中请求延迟
+    localparam LAT_HIT  = 1;        // 响应延迟
+    localparam LAT_MISS = 1;        // 未命中请求延迟
 
-    localparam logic [PA_BASE_WIDTH-PA_UP_WIDTH-1:0] SEG_HI   = 13'h100;   // PA[47:35]
-    localparam logic [PA_BASE_WIDTH-PA_UP_WIDTH-1:0] OTHER_HI = 13'h200;
-    localparam logic [PA_UP_WIDTH-1:0]               SEG_BASE = 5'd3;      // PA[34:30]
-    localparam logic [PA_UP_WIDTH-1:0]               SEG_END  = 5'd5;
+    const logic [PA_BASE_WIDTH-PA_UP_WIDTH-1:0] SEG_HI   = 13'h100;   // PA[47:35]
+    const logic [PA_BASE_WIDTH-PA_UP_WIDTH-1:0] OTHER_HI = 13'h200;
+    const logic [PA_UP_WIDTH-1:0]               SEG_BASE = 5'd3;      // PA[34:30]
+    const logic [PA_UP_WIDTH-1:0]               SEG_END  = 5'd5;
 
     // 装填内容
-    localparam logic [PA_BASE_WIDTH-1:0]      FILL_PA_BASE      = {SEG_HI, SEG_BASE};
-    localparam logic [PA_UP_WIDTH-1:0]        FILL_PA_UP        = SEG_END;
-    localparam logic [EID_WIDTH-1:0]          FILL_EID          = 11'h123;
-    localparam logic [HANDLE_ID_WIDTH-1:0]    FILL_HANDLE_ID    = 11'h456;
-    localparam logic [HANDLE_VALUE_WIDTH-1:0] FILL_HANDLE_VALUE = 10'h0ab;
-    localparam logic [S_PFN_WIDTH-1:0]        FILL_S_PFN        = 23'h55555;
+    const logic [PA_BASE_WIDTH-1:0]      FILL_PA_BASE      = {SEG_HI, SEG_BASE};
+    const logic [PA_UP_WIDTH-1:0]        FILL_PA_UP        = SEG_END;
+    const logic [EID_WIDTH-1:0]          FILL_EID          = 11'h123;
+    const logic [HANDLE_ID_WIDTH-1:0]    FILL_HANDLE_ID    = 11'h456;
+    const logic [HANDLE_VALUE_WIDTH-1:0] FILL_HANDLE_VALUE = 10'h0ab;
+    const logic [S_PFN_WIDTH-1:0]        FILL_S_PFN        = 23'h55555;
 
     // 段内 / 段外地址 (PA[47:35] + PA[34:30] + PA[29:0]=0)
-    localparam logic [PA_WIDTH-1:0] PA_IN  = {SEG_HI,   5'd4, {(PA_WIDTH-PA_BASE_WIDTH){1'b0}}};
-    localparam logic [PA_WIDTH-1:0] PA_IN2 = {SEG_HI,   5'd5, {(PA_WIDTH-PA_BASE_WIDTH){1'b0}}};
-    localparam logic [PA_WIDTH-1:0] PA_OUT = {OTHER_HI, 5'd4, {(PA_WIDTH-PA_BASE_WIDTH){1'b0}}};
+    const logic [PA_WIDTH-1:0] PA_IN  = {SEG_HI,   5'd4, {(PA_WIDTH-PA_BASE_WIDTH){1'b0}}};
+    const logic [PA_WIDTH-1:0] PA_IN2 = {SEG_HI,   5'd5, {(PA_WIDTH-PA_BASE_WIDTH){1'b0}}};
+    const logic [PA_WIDTH-1:0] PA_OUT = {OTHER_HI, 5'd4, {(PA_WIDTH-PA_BASE_WIDTH){1'b0}}};
 
     // 期望的 Tag / Data
-    localparam SDTLB_TAG_ITEM_t  EXP_TAG  = '{pa_base: FILL_PA_BASE, pa_up: FILL_PA_UP};
-    localparam SDTLB_DATA_ITEM_t EXP_DATA = '{eid: FILL_EID, handle_id: FILL_HANDLE_ID,
+    const SDTLB_TAG_ITEM_t  EXP_TAG  = '{pa_base: FILL_PA_BASE, pa_up: FILL_PA_UP};
+    const SDTLB_DATA_ITEM_t EXP_DATA = '{eid: FILL_EID, handle_id: FILL_HANDLE_ID,
                                              handle_value: FILL_HANDLE_VALUE, s_pfn: FILL_S_PFN};
     // 第二笔装填换个段 (段外地址那一侧的), 这样置无效 (只命中第一段) 不会把它清掉
-    localparam SDTLB_TAG_ITEM_t  EXP_TAG2 = '{pa_base: {OTHER_HI, 5'd3}, pa_up: 5'd5};
+    const SDTLB_TAG_ITEM_t  EXP_TAG2 = '{pa_base: {OTHER_HI, 5'd3}, pa_up: 5'd5};
 
     // 满表淘汰用例里 entry 0 的期望值 (第 i 笔装填的 eid / handle_id / s_pfn 都是 i+1)
-    localparam SDTLB_TAG_ITEM_t  EXP_TAG_E0  = '{pa_base: '0, pa_up: '0};
-    localparam SDTLB_DATA_ITEM_t EXP_DATA_E0 = '{eid: 11'h001, handle_id: 11'h001,
+    const SDTLB_TAG_ITEM_t  EXP_TAG_E0  = '{pa_base: '0, pa_up: '0};
+    const SDTLB_DATA_ITEM_t EXP_DATA_E0 = '{eid: 11'h001, handle_id: 11'h001,
                                                  handle_value: 10'h000, s_pfn: 23'h00001};
 
     logic                       clk;
@@ -89,8 +89,8 @@ module tb_sdtlb_cam;
     int unsigned                errors = 0;
 
     // 一拍一条激励, 跑完后再多跑几拍把流水排空
-    localparam int NSTIM  = 6;
-    localparam int NCHECK = NSTIM + LAT_HIT + 1;
+    localparam NSTIM  = 6;
+    localparam NCHECK = NSTIM + LAT_HIT + 1;
 
     logic                stim_en  [NSTIM];
     logic [PA_WIDTH-1:0] stim_pa  [NSTIM];

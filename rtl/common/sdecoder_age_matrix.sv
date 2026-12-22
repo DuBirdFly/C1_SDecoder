@@ -5,7 +5,7 @@
 // 支持一拍最多两条请求同时到达, 此时默认分配条目号较大的请求更年轻
 
 module sdecoder_age_matrix #(
-    parameter int unsigned ITEM_DEPTH = 8
+    parameter ITEM_DEPTH = 8
 ) (
     input  logic                    clk,
 

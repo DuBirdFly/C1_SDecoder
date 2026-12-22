@@ -1,8 +1,8 @@
 `default_nettype none
 
 module sdecoder_mux_onehot0 #(
-    parameter int unsigned N     = 128,     // 输入路数 (>= 1)
-    parameter int unsigned WIDTH = 8        // 每路数据位宽 (>= 1)
+    parameter N     = 128,     // 输入路数 (>= 1)
+    parameter WIDTH = 8        // 每路数据位宽 (>= 1)
 ) (
     input  logic [N-1:0]        sel,        // 选中 (one-hot, 允许全 0)
     input  logic [WIDTH-1:0]    din [N],    // N 路数据

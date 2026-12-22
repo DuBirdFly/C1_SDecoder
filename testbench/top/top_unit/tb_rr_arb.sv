@@ -16,8 +16,8 @@
 // (此时本沿的 NBA 还没更新 ptr), 与参考模型同拍比对; tb 内不使用 #NUM 延时.
 module tb_rr_arb;
 
-    localparam int unsigned N             = 4;
-    localparam int unsigned RANDOM_ROUNDS = 300;
+    localparam N             = 4;
+    localparam RANDOM_ROUNDS = 300;
 
     logic           clk;
     logic           rst_n;

@@ -10,7 +10,7 @@
 //     - 注: a 全 1 时 dec = 0
 
 module sdecoder_find_first_zero #(
-    parameter int unsigned A_WIDTH = 8
+    parameter A_WIDTH = 8
 ) (
     input  logic [A_WIDTH-1:0]      a,
     input  logic                    direction,

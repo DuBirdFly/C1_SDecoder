@@ -34,9 +34,9 @@ Output port dec has the same width as the a input.
 //   a = 8'b0000_0000, dec = 8'b1000_0000, enc = 4'h0
 
 module sdecoder_lod #(
-    parameter int unsigned A_WIDTH = 8,
+    parameter A_WIDTH = 8,
 
-    localparam int unsigned ENC_WIDTH = $clog2(A_WIDTH) + 1
+    localparam ENC_WIDTH = $clog2(A_WIDTH) + 1
 ) (
     input  logic [A_WIDTH-1:0]      a,
     output logic [A_WIDTH-1:0]      dec,

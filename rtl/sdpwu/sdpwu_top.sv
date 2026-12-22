@@ -11,7 +11,7 @@ module sdpwu_top
 import sdecoder_pkg::*;
 import sdpwu_pkg::*;
 #(
-    parameter int unsigned PWU_NUM = SDPWU_NUM
+    parameter PWU_NUM = SDPWU_NUM
 )(
     input  logic                                clk,
     input  logic                                rst_n,

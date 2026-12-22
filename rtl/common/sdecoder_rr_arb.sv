@@ -16,7 +16,7 @@
 //   回绕到整条 req 的最低位 1; 授权后 mask <= ~((grant << 1) - 1),
 //   把被授权路及其低位屏蔽掉, 下一拍自然从下一位开始
 module sdecoder_rr_arb #(
-    parameter int unsigned N = 4        // 请求路数 (>= 1)
+    parameter N = 4        // 请求路数 (>= 1)
 )(
     input  logic            clk,
     input  logic            rst_n,

@@ -60,7 +60,7 @@ class SdtlbScb extends uvm_scoreboard;
     int unsigned victim;                // 满表时的轮转指针
 
     // 与 DUT 同构的刷新窗口: flush_en 当拍 + 后 FLUSH_BUSY_CNT_MAX 拍 (sdtlb 里的 localparam)
-    localparam int unsigned FLUSH_BUSY_CNT_MAX = 1;
+    localparam FLUSH_BUSY_CNT_MAX = 1;
 
     int unsigned flush_busy_cnt = 0;    // 下一拍的刷新窗口计数
     bit          fill_drop_q    = 1'b0; // 上一拍是 "fill_valid & flush_busy" -> 这一拍握手就丢

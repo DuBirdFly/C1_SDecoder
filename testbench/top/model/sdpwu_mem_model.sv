@@ -9,7 +9,7 @@
 module sdpwu_mem_model
 import sdecoder_pkg::*;
 #(
-    parameter int unsigned LAT_MAX = 3      // 读地址通道随机等待 0..LAT_MAX 拍
+    parameter LAT_MAX = 3      // 读地址通道随机等待 0..LAT_MAX 拍
 )(
     input  logic                            clk,
     input  logic                            rst_n,

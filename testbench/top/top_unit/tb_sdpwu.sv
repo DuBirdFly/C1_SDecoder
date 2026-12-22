@@ -8,8 +8,8 @@ module tb_sdpwu;
     import sdecoder_pkg::*;
     import sdpwu_pkg::*;
 
-    localparam int unsigned PWU = 1;
-    localparam int unsigned CLK_PERIOD_NS = 10;
+    localparam PWU = 1;
+    localparam CLK_PERIOD_NS = 10;
 
     logic clk;
     logic rst_n;
