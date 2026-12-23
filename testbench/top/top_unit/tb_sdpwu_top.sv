@@ -296,7 +296,8 @@ module tb_sdpwu_top;
         exp.data_item.handle_value = pte_l1_pa1.handle_value;
         exp.data_item.s_pfn      = pte_l1_pa1.s_pfn;
         exp.err                  = '0;
-        exp.sdmq_start_vector    = vec1;
+        exp.sdpwu_start_item.pa                = PA1;
+        exp.sdpwu_start_item.sdmq_start_vector = vec1;
         check(got === exp, "first finish (PA1 segment hit)");
 
         wait_finish(got, 1);
@@ -308,7 +309,8 @@ module tb_sdpwu_top;
         exp.data_item.handle_value = pte_l2_pa2.handle_value;
         exp.data_item.s_pfn      = pte_l2_pa2.s_pfn;
         exp.err                  = '0;
-        exp.sdmq_start_vector    = vec2;
+        exp.sdpwu_start_item.pa                = PA2;
+        exp.sdpwu_start_item.sdmq_start_vector = vec2;
         check(got === exp, "second finish (PA2 page hit)");
 
         // 访存读地址 id: 两次 L1 读 + 一次 L2 读

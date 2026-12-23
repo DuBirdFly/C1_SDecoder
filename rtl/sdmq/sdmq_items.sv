@@ -240,7 +240,7 @@ import sdecoder_pkg::*;
                 .pw_start_valid       (pw_start_valid_vector[genvar_i]                  ),
 
                 .pw_finish_mark_en    (pw_finish_mark_en                                ),
-                .pw_finish_mark_self  (pw_finish_mark_item.sdmq_start_vector[genvar_i]  ),
+                .pw_finish_mark_self  (pw_finish_mark_item.sdpwu_start_item.sdmq_start_vector[genvar_i]),
                 .pw_finish_mark_item  (pw_finish_mark_item                              ),
 
                 .flush_en             (flush_en                                         ),
@@ -288,7 +288,8 @@ import sdecoder_pkg::*;
     `assert_clk(a_pw_start_valid_onehot0, $onehot0(pw_start_valid_vector))
 
     // 返回握手当拍, start 向量必须恰好指向 1 个条目 (全 0 会让结果无人认领)
-    `assert_clk(a_pw_finish_mark_self_onehot, (pw_finish_mark_en |-> $onehot(pw_finish_mark_item.sdmq_start_vector)))
+    `assert_clk(a_pw_finish_mark_self_onehot,
+                (pw_finish_mark_en |-> $onehot(pw_finish_mark_item.sdpwu_start_item.sdmq_start_vector)))
 
     // 刷新命中的申请最多 1 笔 (与 camN_apply_en_vector 的 onehot0 一致)
     `assert_clk(a_cam0_apply_flushed_onehot0, $onehot0(cam0_apply_flushed_vector))

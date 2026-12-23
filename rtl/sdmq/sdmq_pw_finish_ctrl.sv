@@ -47,7 +47,7 @@ import sdecoder_pkg::*;
         .N     (SDMQ_DEPTH     ),
         .WIDTH ($bits(SDMQ_ITEM_t))
     ) u_onehot0_mux (
-        .sel  (pw_finish_item.sdmq_start_vector),
+        .sel  (pw_finish_item.sdpwu_start_item.sdmq_start_vector),
         .din  (items),
         .dout (pw_finish_self_item)
     );
@@ -149,7 +149,7 @@ import sdecoder_pkg::*;
 
     // 锁存的 start 向量必然 one-hot
     `assert_clk(a_pw_finish_mark_start_onehot,
-                (pw_finish_mark_en |-> $onehot(pw_finish_mark_item.sdmq_start_vector)))
+                (pw_finish_mark_en |-> $onehot(pw_finish_mark_item.sdpwu_start_item.sdmq_start_vector)))
 `endif
 
 endmodule

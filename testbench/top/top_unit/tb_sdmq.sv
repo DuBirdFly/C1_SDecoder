@@ -385,7 +385,7 @@ module tb_sdmq;
         chk("场景2: 在途时不能弹出",              sdmq_pop_valid === 1'b0);
 
         pte = make_pte(PTE_AB_BASE, PTE_AB_UP, '0, 11'h111, 23'h01000);
-        pte.sdmq_start_vector = start.sdmq_start_vector;
+        pte.sdpwu_start_item = start;
         do_pw_finish(pte);
         chk("场景2: pw_finish 置 1",              dut.items[idx].pw_finish === 1'b1);
         chk("场景2: pte_hit 置 1",          dut.items[idx].pte_hit === 1'b1);
@@ -412,7 +412,7 @@ module tb_sdmq;
         chk("场景3: start 向量只选一条",          start.sdmq_start_vector[idx_b] === 1'b0);
 
         pte = make_pte(PTE_AB_BASE, PTE_AB_UP, '0, 11'h222, 23'h02000);
-        pte.sdmq_start_vector = start.sdmq_start_vector;
+        pte.sdpwu_start_item = start;
         do_pw_finish(pte);
         chk("场景3: 两条都被 PTE 命中",           (dut.items[idx_a].pte_hit === 1'b1) &&
                                                   (dut.items[idx_b].pte_hit === 1'b1));
@@ -433,7 +433,7 @@ module tb_sdmq;
 
         do_pw_start(start);
         pte = make_pte(PTE_AB_BASE, PTE_AB_UP, ERR_PAGE_FAULT, 11'h333, 23'h03000);
-        pte.sdmq_start_vector = start.sdmq_start_vector;
+        pte.sdpwu_start_item = start;
         do_pw_finish(pte);
         chk("场景4: 非法 PTE 不置 pte_hit", dut.items[idx].pte_hit === 1'b0);
         chk("场景4: 非法 PTE 仍置 pw_finish",     dut.items[idx].pw_finish === 1'b1);
@@ -539,7 +539,7 @@ module tb_sdmq;
 
         // 后发起 PW 的条目 (idx_b) 先返回: 只有它自己 pw_finish, 最老的 idx_a 还在途
         pte = make_pte(PTE_AB_BASE, PTE_AB_UP, '0, 11'h222, 23'h02000);
-        pte.sdmq_start_vector = start_b.sdmq_start_vector;
+        pte.sdpwu_start_item = start_b;
         do_pw_finish(pte);
         wait_cycle();                   // pop_ctrl 寄存一拍
 
@@ -561,7 +561,7 @@ module tb_sdmq;
         chk("场景7: 可弹的 15 条弹完后 pop_valid = 0", sdmq_pop_valid === 1'b0);
 
         // 先发起 PW 的最老条目这时才返回 (两个 pw 里它第二个完成)
-        pte.sdmq_start_vector = start.sdmq_start_vector;
+        pte.sdpwu_start_item = start;
         do_pw_finish(pte);
         wait_cycle();                       // pop_ctrl 装进这条
 
@@ -594,7 +594,7 @@ module tb_sdmq;
 
         n_fill = 0;
         pte = make_pte(PTE_AB_BASE, PTE_AB_UP, '0, 11'h444, 23'h04000);
-        pte.sdmq_start_vector = start.sdmq_start_vector;
+        pte.sdpwu_start_item = start;
 
         wait_cycle();
         pw_finish_item  <= pte;
@@ -648,7 +648,7 @@ module tb_sdmq;
 
         n_fill = 0;
         pte = make_pte(PTE_AB_BASE, PTE_AB_UP, '0, 11'h555, 23'h05000);
-        pte.sdmq_start_vector = start.sdmq_start_vector;
+        pte.sdpwu_start_item = start;
 
         wait_cycle();
         pw_finish_item  <= pte;
@@ -732,7 +732,7 @@ module tb_sdmq;
         do_pw_start(start);
 
         pte = make_pte(PTE_AB_BASE, PTE_AB_UP, '0, 11'h666, 23'h06000);
-        pte.sdmq_start_vector = start.sdmq_start_vector;
+        pte.sdpwu_start_item = start;
 
         wait (pw_finish_ready === 1'b1);
         wait_cycle();

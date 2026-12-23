@@ -15,7 +15,7 @@ import sdpwu_pkg::*;
 
     always_comb begin
         pw_finish_item = '0;
-        pw_finish_item.sdmq_start_vector = pw_start_item.sdmq_start_vector;
+        pw_finish_item.sdpwu_start_item = pw_start_item;
 
         pw_finish_item.err[PW_FINISH_ERR_BIT_CTRL]        = pw_mem_rdata_err[PW_RDATA_ERR_BIT_CTRL];
         pw_finish_item.err[PW_FINISH_ERR_BIT_ECC]         = pw_mem_rdata_err[PW_RDATA_ERR_BIT_ECC];

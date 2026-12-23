@@ -273,7 +273,7 @@ import sdpwu_pkg::*;
         end
     end
 
-    // 注: pw_finish_item.err 只要有任意 1 位为 1, 则 pw_finish_item 除 err 的其他字段都不可信
+    // 注: pw_finish_item.err 只要有任意 1 位为 1, 则除 err 和 sdpwu_start_item 外的字段都不可信
     always_ff @(posedge clk) begin
         if (state_curr == S_SDT_L1_ITEM_CHK && state_next == S_FINISH) begin
             pw_finish_item <= pw_finish_item_l1;

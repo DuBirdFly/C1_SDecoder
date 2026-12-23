@@ -165,8 +165,10 @@ module tb_sdpwu;
                             input logic [SDMQ_DEPTH-1:0] vec,
                             input SDPWU_FINISH_t exp);
         SDPWU_FINISH_t got;
+        exp.sdpwu_start_item.pa                = pa;
+        exp.sdpwu_start_item.sdmq_start_vector = vec;
         do_walk(pa, vec, got);
-        // err 非 0 时, 除 err 和 sdmq_start_vector 外的字段不可信
+        // err 非 0 时, 除 err 和 sdpwu_start_item 外的字段不可信
         if (got.err != '0) begin
             got.tag_item  = '0;
             got.data_item = '0;
@@ -213,7 +215,6 @@ module tb_sdpwu;
 
         vec = 16'hA5A5;
         exp = '0;
-        exp.sdmq_start_vector = vec;
         exp.tag_item.pa_base  = {1'b0, 12'h001, 5'd3};
         exp.tag_item.pa_up    = 5'd5;
         exp.data_item.eid          = 11'h123;
@@ -243,7 +244,6 @@ module tb_sdpwu;
 
         vec = 16'h5A5A;
         exp = '0;
-        exp.sdmq_start_vector = vec;
         exp.tag_item.pa_base  = {13'h0000, 5'd7};
         exp.tag_item.pa_up    = 5'd7;
         exp.data_item.eid          = 11'h0ab;
@@ -265,7 +265,6 @@ module tb_sdpwu;
 
         vec = 16'h1111;
         exp = '0;
-        exp.sdmq_start_vector = vec;
         exp.err = 4'b0001;                  // pw_pte_invalid
         run_case("l1_invalid", make_pa(12'h002, 5'd1), vec, exp);
 
@@ -286,7 +285,6 @@ module tb_sdpwu;
 
         vec = 16'h2222;
         exp = '0;
-        exp.sdmq_start_vector = vec;
         exp.err = 4'b0001;
         run_case("l2_invalid", make_pa(12'h003, 5'd5), vec, exp);
 
@@ -306,7 +304,6 @@ module tb_sdpwu;
         vec = 16'h3333;
         l1_rd_err = 3'b100;
         exp = '0;
-        exp.sdmq_start_vector = vec;
         exp.err = 4'b1000;                  // ctrl
         run_case("l1_read_err_ctrl", make_pa(12'h004, 5'd2), vec, exp);
         l1_rd_err = '0;
@@ -331,7 +328,6 @@ module tb_sdpwu;
         vec = 16'h4444;
         l2_rd_err = 3'b010;
         exp = '0;
-        exp.sdmq_start_vector = vec;
         exp.err = 4'b0100;                  // ecc
         run_case("l2_read_err_ecc", make_pa(12'h005, 5'd6), vec, exp);
         l2_rd_err = '0;
@@ -342,7 +338,6 @@ module tb_sdpwu;
         vec = 16'h5555;
         l1_rd_err = 3'b100;
         exp = '0;
-        exp.sdmq_start_vector = vec;
         exp.err = 4'b1001;
         run_case("l1_invalid_with_ctrl_err", make_pa(12'h002, 5'd1), vec, exp);
         l1_rd_err = '0;
