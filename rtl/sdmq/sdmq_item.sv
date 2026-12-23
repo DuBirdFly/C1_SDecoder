@@ -51,20 +51,20 @@ import sdecoder_pkg::*;
     // 无论是段式还是页式, 都按段式 (32GB) 进行刷新
     sdecoder_pa_match_high_equal u_flush_match (
         .pa_base        (flush_sel_pa   ),
-        .pa             (item.req_pa    ),
+        .pa             (item.req_item.pa),
         .match          (flush_sel_match)
     );
 
     sdecoder_pa_match_high_equal u_pte_match_high_equal (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base),
-        .pa             (item.req_pa    ),
+        .pa             (item.req_item.pa),
         .match          (pw_finish_match_high_equal)
     );
 
     sdecoder_pa_match_low_range u_pte_match_low_range (
         .pa_base        (pw_finish_mark_item.tag_item.pa_base),
         .pa_up          (pw_finish_mark_item.tag_item.pa_up),
-        .pa             (item.req_pa    ),
+        .pa             (item.req_item.pa),
         .match          (pw_finish_match_low_range)
     );
 
@@ -152,8 +152,7 @@ import sdecoder_pkg::*;
     // =====================================================================
     always_ff @(posedge clk) begin
         if (apply_en) begin
-            item.req_pa     <= apply_item.pa;
-            item.req_id     <= apply_item.id;
+            item.req_item <= apply_item;
         end
     end
 
@@ -163,12 +162,9 @@ import sdecoder_pkg::*;
                 apply_pte_hit |
                 (item.valid & (pw_finish_mark_item.err == '0) & pw_finish_match)
             ) begin
-                item.pw_pa_base      <= pw_finish_mark_item.tag_item.pa_base;
-                item.pw_eid          <= pw_finish_mark_item.data_item.eid;
-                item.pw_handle_id    <= pw_finish_mark_item.data_item.handle_id;
-                item.pw_handle_value <= pw_finish_mark_item.data_item.handle_value;
-                item.pw_s_pfn        <= pw_finish_mark_item.data_item.s_pfn;
-                item.pw_err          <= pw_finish_mark_item.err;
+                item.tag_item  <= pw_finish_mark_item.tag_item;
+                item.data_item <= pw_finish_mark_item.data_item;
+                item.pw_err    <= pw_finish_mark_item.err;
             end
         end
     end

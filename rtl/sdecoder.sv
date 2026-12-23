@@ -186,14 +186,9 @@ import sdior_pkg::*;
     assign cam1_req_ready_en = !cam1_slmd_almost_full && !sdmq_almost_full;
 
     // SDMQ 响应拼成 SLMD_CALC 的 req/tag/data item
-    assign sdmq_slmd_in_req_item.id            = sdmq_pop_item.req_id;
-    assign sdmq_slmd_in_req_item.pa            = sdmq_pop_item.req_pa;
-    assign sdmq_slmd_in_tag_item.pa_base       = sdmq_pop_item.pw_pa_base;
-    assign sdmq_slmd_in_tag_item.pa_up         = '0; // SDMQ 条目未保存 pa_up, SLA 计算不需要
-    assign sdmq_slmd_in_data_item.eid          = sdmq_pop_item.pw_eid;
-    assign sdmq_slmd_in_data_item.handle_id    = sdmq_pop_item.pw_handle_id;
-    assign sdmq_slmd_in_data_item.handle_value = sdmq_pop_item.pw_handle_value;
-    assign sdmq_slmd_in_data_item.s_pfn        = sdmq_pop_item.pw_s_pfn;
+    assign sdmq_slmd_in_req_item  = sdmq_pop_item.req_item;
+    assign sdmq_slmd_in_tag_item  = sdmq_pop_item.tag_item;
+    assign sdmq_slmd_in_data_item = sdmq_pop_item.data_item;
 
     // SLMD_CALC 输出 item 拼成响应接口字段
     assign cam0_rsp_id           = cam0_slmd_out_req_item.id;

@@ -27,7 +27,7 @@ import sdecoder_pkg::*;
     assign pw_start_ready = |pw_start_oldest_vector;
     assign pw_start_valid_vector = pw_start_en ? pw_start_oldest_vector : '0;
 
-    assign pw_start_item.pa                = pw_start_en ? pw_start_oldest_item.req_pa : '0;
+    assign pw_start_item.pa                = pw_start_en ? pw_start_oldest_item.req_item.pa : '0;
     assign pw_start_item.sdmq_start_vector = pw_start_valid_vector;
 
     sdecoder_age_matrix_find_oldest #(

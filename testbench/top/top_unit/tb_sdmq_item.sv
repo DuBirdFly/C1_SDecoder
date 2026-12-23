@@ -230,8 +230,8 @@ module tb_sdmq_item;
         // ====================================================================
         do_apply(PA_A, ID_A);
         chk("场景1: 申请后 valid = 1",           item.valid === 1'b1);
-        chk("场景1: 申请后 req_pa 正确",         item.req_pa === PA_A);
-        chk("场景1: 申请后 req_id 正确",         item.req_id === ID_A);
+        chk("场景1: 申请后 req_pa 正确",         item.req_item.pa === PA_A);
+        chk("场景1: 申请后 req_id 正确",         item.req_item.id === ID_A);
         chk("场景1: 申请后 pw_start = 0",        item.pw_start === 1'b0);
         chk("场景1: 申请后 pw_finish = 0",       item.pw_finish === 1'b0);
         chk("场景1: 申请后 pte_hit = 0",   item.pte_hit === 1'b0);
@@ -246,9 +246,9 @@ module tb_sdmq_item;
         do_pw_finish(1'b1, make_pte(PTE_HIT_BASE, PTE_HIT_UP, '0, 11'h111, 23'h01000));
         chk("场景1: pw_finish = 1",              item.pw_finish === 1'b1);
         chk("场景1: pte_hit = 1",          item.pte_hit === 1'b1);
-        chk("场景1: 写入 PTE 的 pa_base",        item.pw_pa_base === PTE_HIT_BASE);
-        chk("场景1: 写入 PTE 的 eid",            item.pw_eid === 11'h111);
-        chk("场景1: 写入 PTE 的 s_pfn",          item.pw_s_pfn === 23'h01000);
+        chk("场景1: 写入 PTE 的 pa_base",        item.tag_item.pa_base === PTE_HIT_BASE);
+        chk("场景1: 写入 PTE 的 eid",            item.data_item.eid === 11'h111);
+        chk("场景1: 写入 PTE 的 s_pfn",          item.data_item.s_pfn === 23'h01000);
         chk("场景1: 写入 PTE 的 err = 0",        item.pw_err === '0);
         chk("场景1: 完成后 pop_valid = 1",       pop_valid === 1'b1);
         chk("场景1: 弹出前 valid 仍为 1",        item.valid === 1'b1);
@@ -296,21 +296,21 @@ module tb_sdmq_item;
         // 3-3 合法返回, 且命中该条目
         do_pw_finish(1'b0, make_pte(PTE_HIT_BASE, PTE_HIT_UP, '0, 11'h0aa, 23'h02000));
         chk("场景3: 合法命中后 hit = 1",         item.pte_hit === 1'b1);
-        chk("场景3: 命中写入对方的 pte 数据",    (item.pw_eid === 11'h0aa) && (item.pw_s_pfn === 23'h02000));
+        chk("场景3: 命中写入对方的 pte 数据",    (item.data_item.eid === 11'h0aa) && (item.data_item.s_pfn === 23'h02000));
         chk("场景3: 在途时 pop_valid = 0",       pop_valid === 1'b0);
 
         // 3-4 再来的非法返回 / 合法不命中, 既不置 hit 也不改写已有数据
         do_pw_finish(1'b0, make_pte(PTE_HIT_BASE, PTE_HIT_UP, ERR_PAGE_FAULT, 11'h0cc, 23'h04000));
-        chk("场景3: 非法返回不改写数据",         item.pw_s_pfn === 23'h02000);
+        chk("场景3: 非法返回不改写数据",         item.data_item.s_pfn === 23'h02000);
 
         do_pw_finish(1'b0, make_pte(PTE_MISS_BASE, PTE_MISS_UP, '0, 11'h0bb, 23'h03000));
         chk("场景3: 再不命中后 hit 保持 1",      item.pte_hit === 1'b1);
-        chk("场景3: 再不命中不改写数据",         item.pw_s_pfn === 23'h02000);
+        chk("场景3: 再不命中不改写数据",         item.data_item.s_pfn === 23'h02000);
 
         // 3-5 自己完成, 返回合法 PTE
         do_pw_finish(1'b1, make_pte(PTE_HIT_BASE, PTE_HIT_UP, '0, 11'h111, 23'h01000));
         chk("场景3: 自己完成 pw_finish = 1",     item.pw_finish === 1'b1);
-        chk("场景3: 自己完成覆盖数据",           item.pw_s_pfn === 23'h01000);
+        chk("场景3: 自己完成覆盖数据",           item.data_item.s_pfn === 23'h01000);
         chk("场景3: 弹出条件满足",               pop_valid === 1'b1);
 
         do_pop();
@@ -381,7 +381,7 @@ module tb_sdmq_item;
         pw_finish_mark_item  <= make_pte('0, '0, '0, '0, '0);
         chk("场景7: 申请后 valid = 1",            item.valid === 1'b1);
         chk("场景7: 申请当拍被 PTE 命中",         item.pte_hit === 1'b1);
-        chk("场景7: 写入 PTE 数据",               (item.pw_eid === 11'h333) && (item.pw_s_pfn === 23'h03000));
+        chk("场景7: 写入 PTE 数据",               (item.data_item.eid === 11'h333) && (item.data_item.s_pfn === 23'h03000));
         chk("场景7: 新条目没有发起过 Page Walk",  (item.pw_start === 1'b0) && (item.pw_finish === 1'b0));
         chk("场景7: 命中后可直接弹出",            pop_valid === 1'b1);
 

@@ -208,7 +208,7 @@ module tb_sdmq;
     function automatic int find_item(input logic [REQ_ID_WIDTH-1:0] id);
         find_item = -1;
         for (int i = 0; i < SDMQ_DEPTH; i++) begin
-            if (dut.items[i].valid === 1'b1 && dut.items[i].req_id === id) begin
+            if (dut.items[i].valid === 1'b1 && dut.items[i].req_item.id === id) begin
                 find_item = i;
             end
         end
@@ -363,11 +363,11 @@ module tb_sdmq;
         chk("场景1: flushed 后可弹出",            sdmq_pop_valid === 1'b1);
 
         do_pop(got);
-        chk("场景1: 先弹出更老的 cam0 申请",      got.req_id === ID_A);
+        chk("场景1: 先弹出更老的 cam0 申请",      got.req_item.id === ID_A);
         chk("场景1: 弹出后该条目 valid = 0",      dut.items[idx_a].valid === 1'b0);
 
         do_pop(got);
-        chk("场景1: 再弹出 cam1 申请",            got.req_id === ID_B);
+        chk("场景1: 再弹出 cam1 申请",            got.req_item.id === ID_B);
 
         next_scenario(2);
 
@@ -389,14 +389,14 @@ module tb_sdmq;
         do_pw_finish(pte);
         chk("场景2: pw_finish 置 1",              dut.items[idx].pw_finish === 1'b1);
         chk("场景2: pte_hit 置 1",          dut.items[idx].pte_hit === 1'b1);
-        chk("场景2: 写入 PTE 数据",               dut.items[idx].pw_s_pfn === 23'h01000);
+        chk("场景2: 写入 PTE 数据",               dut.items[idx].data_item.s_pfn === 23'h01000);
         wait_cycle();                   // pop_ctrl 寄存一拍
         chk("场景2: 完成后可弹出",                sdmq_pop_valid === 1'b1);
 
         do_pop(got);
-        chk("场景2: 弹出的 id 正确",              got.req_id === ID_A);
+        chk("场景2: 弹出的 id 正确",              got.req_item.id === ID_A);
         chk("场景2: 弹出的条目带命中标记",        got.pte_hit === 1'b1);
-        chk("场景2: 弹出的条目带 PTE 数据",       got.pw_s_pfn === 23'h01000);
+        chk("场景2: 弹出的条目带 PTE 数据",       got.data_item.s_pfn === 23'h01000);
 
         next_scenario(3);
 
@@ -416,12 +416,12 @@ module tb_sdmq;
         do_pw_finish(pte);
         chk("场景3: 两条都被 PTE 命中",           (dut.items[idx_a].pte_hit === 1'b1) &&
                                                   (dut.items[idx_b].pte_hit === 1'b1));
-        chk("场景3: 后面的条目也写入 PTE 数据",   dut.items[idx_b].pw_s_pfn === 23'h02000);
+        chk("场景3: 后面的条目也写入 PTE 数据",   dut.items[idx_b].data_item.s_pfn === 23'h02000);
 
         do_pop(got);
-        chk("场景3: 先弹出更老的",                got.req_id === ID_A);
+        chk("场景3: 先弹出更老的",                got.req_item.id === ID_A);
         do_pop(got);
-        chk("场景3: 再弹出年轻的",                got.req_id === ID_B);
+        chk("场景3: 再弹出年轻的",                got.req_item.id === ID_B);
 
         next_scenario(4);
 
@@ -459,12 +459,12 @@ module tb_sdmq;
         chk("场景5: 只有 flushed 的条目可弹出",   sdmq_pop_valid === 1'b1);
 
         do_pop(got);
-        chk("场景5: 弹出的是被刷的条目",          got.req_id === ID_A);
+        chk("场景5: 弹出的是被刷的条目",          got.req_item.id === ID_A);
         chk("场景5: 弹出的条目带 flushed",        got.flushed === 1'b1);
 
         do_flush_all();
         do_pop(got);
-        chk("场景5: flush_all 后另一条也可弹出",    got.req_id === ID_C);
+        chk("场景5: flush_all 后另一条也可弹出",    got.req_item.id === ID_C);
 
         next_scenario(6);
 
@@ -555,7 +555,7 @@ module tb_sdmq;
         // 在途的最老条目不能被弹, 其余 15 条按年龄依次被取走 (idx1 .. idx15)
         for (int i = 0; i < 15; i++) begin
             do_pop_ready_high(got);
-            chk($sformatf("场景7: 第 %0d 个弹出的条目按年龄", i + 1), got.req_id === (REQ_ID_WIDTH'(8'h21) + i[REQ_ID_WIDTH-1:0]));
+            chk($sformatf("场景7: 第 %0d 个弹出的条目按年龄", i + 1), got.req_item.id === (REQ_ID_WIDTH'(8'h21) + i[REQ_ID_WIDTH-1:0]));
         end
         sdmq_pop_ready = 1'b0;              // 15 条弹完后把 ready 拉低
         chk("场景7: 可弹的 15 条弹完后 pop_valid = 0", sdmq_pop_valid === 1'b0);
@@ -573,7 +573,7 @@ module tb_sdmq;
         repeat (8) wait_cycle();
         chk("场景7: ready 低 8 拍里 pop_item 不变",   sdmq_pop_item === got);
         chk("场景7: ready 低 8 拍里 pop_valid 保持 1", sdmq_pop_valid === 1'b1);
-        chk("场景7: 待弹出的是最老的 idx0",           got.req_id === REQ_ID_WIDTH'(8'h20));
+        chk("场景7: 待弹出的是最老的 idx0",           got.req_item.id === REQ_ID_WIDTH'(8'h20));
 
         // ready 拉高一拍, 这一拍把它取走
         sdmq_pop_ready = 1'b1;
@@ -633,7 +633,7 @@ module tb_sdmq;
 
         wait_cycle();                       // pop_ctrl 寄存一拍
         do_pop(got);
-        chk("场景8: 弹出的 id 正确",                  got.req_id === ID_A);
+        chk("场景8: 弹出的 id 正确",                  got.req_item.id === ID_A);
 
         next_scenario(9);
 
@@ -714,12 +714,12 @@ module tb_sdmq;
         wait_cycle();                       // pop_ctrl 寄存一拍
         chk("场景10: 刷新条目可弹出",             sdmq_pop_valid === 1'b1);
         do_pop(got);
-        chk("场景10: 先弹出被刷新的更老条目",     got.req_id === REQ_ID_WIDTH'(8'h30));
+        chk("场景10: 先弹出被刷新的更老条目",     got.req_item.id === REQ_ID_WIDTH'(8'h30));
         chk("场景10: 弹出的条目带 flushed",       got.flushed === 1'b1);
 
         do_flush_all();
         do_pop(got);
-        chk("场景10: 另一条也按 flushed 弹出",    (got.req_id === REQ_ID_WIDTH'(8'h31)) && (got.flushed === 1'b1));
+        chk("场景10: 另一条也按 flushed 弹出",    (got.req_item.id === REQ_ID_WIDTH'(8'h31)) && (got.flushed === 1'b1));
 
         next_scenario(11);
 
@@ -752,17 +752,17 @@ module tb_sdmq;
         idx = find_item(REQ_ID_WIDTH'(8'h41));
         chk("场景11: 当拍申请装填成功",            idx >= 0);
         chk("场景11: 新申请被当拍 PTE 命中",       dut.items[idx].pte_hit === 1'b1);
-        chk("场景11: 新申请写入 PTE 数据",         dut.items[idx].pw_s_pfn === 23'h06000);
+        chk("场景11: 新申请写入 PTE 数据",         dut.items[idx].data_item.s_pfn === 23'h06000);
         chk("场景11: 新申请不发起 Page Walk",      (dut.items[idx].pw_start === 1'b0) &&
                                                   (dut.items[idx].pw_finish === 1'b0));
 
         wait_cycle();                       // pop_ctrl 寄存一拍
         do_pop(got);
-        chk("场景11: 先弹出更老的发起条目",        got.req_id === REQ_ID_WIDTH'(8'h40));
+        chk("场景11: 先弹出更老的发起条目",        got.req_item.id === REQ_ID_WIDTH'(8'h40));
         do_pop(got);
-        chk("场景11: 再弹出被命中的新申请",        got.req_id === REQ_ID_WIDTH'(8'h41));
+        chk("场景11: 再弹出被命中的新申请",        got.req_item.id === REQ_ID_WIDTH'(8'h41));
         chk("场景11: 新申请带 hit 与 PTE 数据",    (got.pte_hit === 1'b1) &&
-                                                  (got.pw_s_pfn === 23'h06000));
+                                                  (got.data_item.s_pfn === 23'h06000));
 
         repeat (2) wait_cycle();            // 排空流水, 免得断言在仿真结束前还挂着
 
