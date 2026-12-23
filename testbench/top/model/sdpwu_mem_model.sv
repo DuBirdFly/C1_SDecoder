@@ -8,6 +8,7 @@
 //       这个模型只按绝对地址存取, 谁来算条目地址由用例决定.
 module sdpwu_mem_model
 import sdecoder_pkg::*;
+import sdpwu_pkg::*;
 #(
     parameter LAT_MAX = 3      // 读地址通道随机等待 0..LAT_MAX 拍
 )(

@@ -37,6 +37,7 @@
 
 // Testbench model / top files
 ./testbench/top/model/crg_model.sv
+./testbench/top/model/sdpwu_mem_model.sv
 ./testbench/top/top_uvm/tb_uvm_sdtlb.sv
 ./testbench/top/top_uvm/tb_uvm_sdecoder.sv
 ./testbench/top/top_unit/tb_sdtlb_tag_item.sv
@@ -48,6 +49,7 @@
 ./testbench/top/top_unit/tb_slmd_calc.sv
 ./testbench/top/top_unit/tb_sdmq_item.sv
 ./testbench/top/top_unit/tb_sdmq.sv
+./testbench/top/top_unit/tb_sdecoder.sv
 ./testbench/top/top_unit/tb_sdpwu.sv
 ./testbench/top/top_unit/tb_sdpwu_top.sv
 ./testbench/top/top_unit/tb_utils_pkg.sv

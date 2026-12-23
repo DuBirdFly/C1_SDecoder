@@ -42,6 +42,16 @@ package sdecoder_pkg;
     } SDTLB_DATA_ITEM_t;
 
     typedef struct packed {
+        logic [REQ_ID_WIDTH-1:0]        id;
+        logic [EID_WIDTH-1:0]           eid;
+        logic [HANDLE_ID_WIDTH-1:0]     handle_id;
+        logic [HANDLE_VALUE_WIDTH-1:0]  handle_value;
+        logic [SLA_WIDTH-1:0]           sla;
+        logic                           flushed;
+        logic [SDMQ_RSP_ERR_WIDTH-1:0]  pw_err;
+    } SLMD_ITEM_t;
+
+    typedef struct packed {
         logic [PA_WIDTH-1:0]            pa;
         logic [SDMQ_DEPTH-1:0]          sdmq_start_vector;
     } SDPWU_START_t;

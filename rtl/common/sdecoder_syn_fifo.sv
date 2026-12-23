@@ -1,3 +1,4 @@
+`include "sdecoder_constants.svh"
 `default_nettype none
 
 // 同步 FIFO (单时钟域, 首字直通 FWFT):
@@ -73,6 +74,12 @@ module sdecoder_syn_fifo #(
             endcase
         end
     end
+
+`ifdef SDECODER_RTL_ASSERTIONS_ALL_EN
+    // 满时不能写, 空时不能读 (上游按 full / empty 自己保证不越界)
+    `assert_clk(a_no_wr_when_full,  !(full & wr_en))
+    `assert_clk(a_no_rd_when_empty, !(empty & rd_en))
+`endif
 
 endmodule
 

@@ -6,7 +6,6 @@
 ./rtl/common_unused/sdecoder_lod.sv
 ./rtl/common_unused/sdecoder_lod_find_first_zero.sv
 ./rtl/common_unused/sdecoder_onehot2bin.sv
-./rtl/common_unused/sdecoder_syn_fifo.sv
 
 ./rtl/common/sdecoder_age_matrix_find_oldest.sv
 ./rtl/common/sdecoder_age_matrix.sv
@@ -16,6 +15,7 @@
 ./rtl/common/sdecoder_mux.sv
 ./rtl/common/sdecoder_mux_onehot0.sv
 ./rtl/common/sdecoder_rr_arb.sv
+./rtl/common/sdecoder_syn_fifo.sv
 
 ./rtl/match/sdecoder_pa_match_high_equal.sv
 ./rtl/match/sdecoder_pa_match_low_range.sv

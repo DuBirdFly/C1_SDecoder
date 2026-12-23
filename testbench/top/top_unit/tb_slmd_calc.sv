@@ -8,7 +8,7 @@
 //   1. CAM 命中时, id / eid / handle_id / handle_value 正确透传;
 //   2. SLA 高 23 位由 S_PFN + (PA[34:30] - PA_Base[34:30]) 计算,
 //      低 30 位取 req_item.pa[29:0];
-//   3. req_en = 0 时 rsp_en = 0.
+//   3. req_en = 0 时 rsp_slmd_en = 0.
 
 module tb_slmd_calc;
 
@@ -31,14 +31,8 @@ module tb_slmd_calc;
     logic                           req_flushed;
     logic [SDMQ_RSP_ERR_WIDTH-1:0]  req_pw_err;
 
-    logic                           rsp_en;
-    logic [REQ_ID_WIDTH-1:0]        rsp_id;
-    logic [EID_WIDTH-1:0]           rsp_eid;
-    logic [HANDLE_ID_WIDTH-1:0]     rsp_handle_id;
-    logic [HANDLE_VALUE_WIDTH-1:0]  rsp_handle_value;
-    logic [SLA_WIDTH-1:0]           rsp_sla;
-    logic                           rsp_flushed;
-    logic [SDMQ_RSP_ERR_WIDTH-1:0]  rsp_pw_err;
+    logic                           rsp_slmd_en;
+    SLMD_ITEM_t                     rsp_slmd_item;
 
     int unsigned                    checks = 0;
     int unsigned                    errors = 0;
@@ -61,14 +55,8 @@ module tb_slmd_calc;
         .req_flushed        (req_flushed        ),
         .req_pw_err         (req_pw_err         ),
 
-        .rsp_en             (rsp_en             ),
-        .rsp_id             (rsp_id             ),
-        .rsp_eid            (rsp_eid            ),
-        .rsp_handle_id      (rsp_handle_id      ),
-        .rsp_handle_value   (rsp_handle_value   ),
-        .rsp_sla            (rsp_sla            ),
-        .rsp_flushed        (rsp_flushed        ),
-        .rsp_pw_err         (rsp_pw_err         )
+        .rsp_slmd_en        (rsp_slmd_en        ),
+        .rsp_slmd_item      (rsp_slmd_item      )
     );
 
 `ifdef DUMP_FSDB
@@ -153,15 +141,15 @@ module tb_slmd_calc;
         req_flushed_v = 1'b1;
         req_pw_err_v  = 4'h5;
         step();
-        chk("命中 rsp_en = 1", rsp_en === 1'b1);
-        chk("命中 id",         rsp_id === 4'h1);
-        chk("命中 eid",        rsp_eid === 11'h123);
-        chk("命中 handle_id",  rsp_handle_id === 11'h456);
-        chk("命中 handle_value", rsp_handle_value === 10'h0ab);
-        chk("命中 SLA",        rsp_sla === calc_sla(
+        chk("命中 rsp_slmd_en = 1", rsp_slmd_en === 1'b1);
+        chk("命中 id",         rsp_slmd_item.id === 4'h1);
+        chk("命中 eid",        rsp_slmd_item.eid === 11'h123);
+        chk("命中 handle_id",  rsp_slmd_item.handle_id === 11'h456);
+        chk("命中 handle_value", rsp_slmd_item.handle_value === 10'h0ab);
+        chk("命中 SLA",        rsp_slmd_item.sla === calc_sla(
             req_item_v.pa, req_tag_item_v.pa_base, req_data_item_v.s_pfn));
-        chk("命中 flushed",    rsp_flushed === 1'b1);
-        chk("命中 pw_err",     rsp_pw_err === 4'h5);
+        chk("命中 flushed",    rsp_slmd_item.flushed === 1'b1);
+        chk("命中 pw_err",     rsp_slmd_item.pw_err === 4'h5);
 
         // ------------------------------------------------------------------
         // 命中: 第二组数据
@@ -180,15 +168,15 @@ module tb_slmd_calc;
         req_flushed_v = 1'b0;
         req_pw_err_v  = 4'h2;
         step();
-        chk("第二组命中 rsp_en = 1", rsp_en === 1'b1);
-        chk("第二组命中 id",         rsp_id === 4'h2);
-        chk("第二组命中 eid",        rsp_eid === 11'h234);
-        chk("第二组命中 handle_id",  rsp_handle_id === 11'h567);
-        chk("第二组命中 handle_value", rsp_handle_value === 10'h1bc);
-        chk("第二组命中 SLA",        rsp_sla === calc_sla(
+        chk("第二组命中 rsp_slmd_en = 1", rsp_slmd_en === 1'b1);
+        chk("第二组命中 id",         rsp_slmd_item.id === 4'h2);
+        chk("第二组命中 eid",        rsp_slmd_item.eid === 11'h234);
+        chk("第二组命中 handle_id",  rsp_slmd_item.handle_id === 11'h567);
+        chk("第二组命中 handle_value", rsp_slmd_item.handle_value === 10'h1bc);
+        chk("第二组命中 SLA",        rsp_slmd_item.sla === calc_sla(
             req_item_v.pa, req_tag_item_v.pa_base, req_data_item_v.s_pfn));
-        chk("第二组命中 flushed",    rsp_flushed === 1'b0);
-        chk("第二组命中 pw_err",     rsp_pw_err === 4'h2);
+        chk("第二组命中 flushed",    rsp_slmd_item.flushed === 1'b0);
+        chk("第二组命中 pw_err",     rsp_slmd_item.pw_err === 4'h2);
 
         // ------------------------------------------------------------------
         // 未命中
@@ -197,9 +185,9 @@ module tb_slmd_calc;
         req_flushed_v = 1'b1;
         req_pw_err_v  = 4'h3;
         step();
-        chk("未命中 rsp_en = 0", rsp_en === 1'b0);
-        chk("未命中 flushed 透传", rsp_flushed === 1'b1);
-        chk("未命中 pw_err 透传",  rsp_pw_err === 4'h3);
+        chk("未命中 rsp_slmd_en = 0", rsp_slmd_en === 1'b0);
+        chk("未命中 flushed 透传", rsp_slmd_item.flushed === 1'b1);
+        chk("未命中 pw_err 透传",  rsp_slmd_item.pw_err === 4'h3);
 
         // ------------------------------------------------------------------
         $display("\n--------------------------------------------------------------");
