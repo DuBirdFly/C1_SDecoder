@@ -45,7 +45,7 @@ import sdecoder_pkg::*;
     // =====================================================================
     sdecoder_mux_onehot0 #(
         .N     (SDMQ_DEPTH     ),
-        .WIDTH (SDMQ_ITEM_WIDTH)
+        .WIDTH ($bits(SDMQ_ITEM_t))
     ) u_onehot0_mux (
         .sel  (pw_finish_item.sdmq_start_vector),
         .din  (items),
